@@ -251,9 +251,4 @@ export const positionLabel: Record<string, string> = {
   ER: 'Emergency ruck',
 }
 
-export const scoringRule: Record<string, string> = {
-  F: '6 per goal, 1 per behind',
-  M: '1 per disposal',
-  T: '4 per tackle',
-  R: '1 per hit-out, 2 per mark',
-}
+

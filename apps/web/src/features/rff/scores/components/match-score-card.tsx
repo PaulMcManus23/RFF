@@ -6,9 +6,10 @@ import { Input } from '@/components/ui/input'
 import { CoachAvatar } from '../../components/coach-avatar'
 import type { MatchSideVm } from '../use-score-entry'
 
-type Props = { home: MatchSideVm; away: MatchSideVm; locked: boolean; isAdmin: boolean }
+type Props = { home: MatchSideVm; away: MatchSideVm; locked: boolean; isAdmin: boolean; entersStats: boolean }
+type SlotVm = MatchSideVm['slots'][number]
 
-export function MatchScoreCard({ home, away, locked, isAdmin }: Props) {
+export function MatchScoreCard({ home, away, locked, isAdmin, entersStats }: Props) {
   return (
     <Card className='gap-0 py-0'>
       <CardHeader className='flex flex-row items-center gap-3 border-b py-3'>
@@ -16,9 +17,9 @@ export function MatchScoreCard({ home, away, locked, isAdmin }: Props) {
         <span className='text-xs text-muted-foreground'>v</span>
         <SideHeader side={away} reverse />
       </CardHeader>
-      <CardContent className='grid gap-x-6 gap-y-4 p-4 sm:grid-cols-2'>
-        <SlotList side={home} locked={locked} isAdmin={isAdmin} />
-        <SlotList side={away} locked={locked} isAdmin={isAdmin} />
+      <CardContent className='grid gap-x-6 gap-y-4 p-4 sm:grid-cols-2 sm:[&>*]:min-w-0'>
+        <SlotList side={home} locked={locked} isAdmin={isAdmin} entersStats={entersStats} />
+        <SlotList side={away} locked={locked} isAdmin={isAdmin} entersStats={entersStats} />
       </CardContent>
     </Card>
   )
@@ -34,9 +35,9 @@ function SideHeader({ side, reverse }: { side: MatchSideVm; reverse?: boolean })
   )
 }
 
-function SlotList({ side, locked, isAdmin }: { side: MatchSideVm; locked: boolean; isAdmin: boolean }) {
+function SlotList({ side, locked, isAdmin, entersStats }: { side: MatchSideVm; locked: boolean; isAdmin: boolean; entersStats: boolean }) {
   return (
-    <ol className='grid gap-1' aria-label={`${side.coach.name}'s team`}>
+    <ol className='grid min-w-0 gap-1' aria-label={`${side.coach.name}'s team`}>
       <li className='text-xs font-medium text-muted-foreground'>{side.coach.name}</li>
       {side.carriedNote && <li className='text-xs text-muted-foreground italic'>{side.carriedNote}</li>}
       {side.slots.map((s) => (
@@ -59,18 +60,48 @@ function SlotList({ side, locked, isAdmin }: { side: MatchSideVm; locked: boolea
               DNP
             </label>
           )}
-          <Input
-            type='number'
-            inputMode='numeric'
-            min={0}
-            disabled={locked || !s.named}
-            value={s.points}
-            onChange={(e) => s.setPoints(e.target.value)}
-            className={cn('h-8 w-16 text-end tabular-nums', s.dirty && 'border-primary ring-1 ring-primary/30')}
-            aria-label={`${s.player} points`}
-          />
+          {entersStats ? (
+            <StatInputs slot={s} disabled={locked || !s.named} />
+          ) : (
+            <Input
+              type='number'
+              inputMode='numeric'
+              min={0}
+              disabled={locked || !s.named}
+              value={s.points}
+              onChange={(e) => s.setPoints(e.target.value)}
+              className={cn('h-8 w-16 text-end tabular-nums', s.dirty && 'border-primary ring-1 ring-primary/30')}
+              aria-label={`${s.player} points`}
+            />
+          )}
         </li>
       ))}
     </ol>
+  )
+}
+
+/** One small box per stat the position scores, then the points they come to. */
+function StatInputs({ slot, disabled }: { slot: SlotVm; disabled: boolean }) {
+  return (
+    <span className='flex items-center gap-1'>
+      {slot.stats.map((st) => (
+        <Input
+          key={st.key}
+          type='number'
+          inputMode='numeric'
+          min={0}
+          disabled={disabled}
+          value={st.value}
+          placeholder={st.short}
+          title={st.label}
+          onChange={(e) => st.set(e.target.value)}
+          className={cn('h-8 w-12 px-1 text-center tabular-nums', slot.dirty && 'border-primary ring-1 ring-primary/30')}
+          aria-label={`${slot.player} ${st.label}`}
+        />
+      ))}
+      <span className='w-9 text-end font-semibold tabular-nums' aria-label={`${slot.player} points`}>
+        {slot.pointsLabel}
+      </span>
+    </span>
   )
 }

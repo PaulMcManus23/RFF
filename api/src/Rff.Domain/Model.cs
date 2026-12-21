@@ -33,6 +33,19 @@ public static class SlotCodes
     public static Position Position(this SlotCode code) => (Position)((int)code % 4);
 }
 
+/// <summary>A stat a player records in a game. Each season sets what one is worth at each position.</summary>
+public enum Stat { Goals, Behinds, Disposals, Tackles, Hitouts, Marks }
+
+/// <summary>How scores are entered for a season.</summary>
+public enum ScoreEntry
+{
+    /// <summary>Each player's fantasy points, worked out elsewhere (seasons kept in a workbook).</summary>
+    Points,
+
+    /// <summary>Each player's stats; points come from the season's <see cref="SeasonSettings.StatPoints"/>.</summary>
+    Stats,
+}
+
 /// <summary>How a named team scores each week.</summary>
 public enum TeamScoring
 {
@@ -67,6 +80,9 @@ public sealed record Slot(SlotCode Pos, string Player, string? Club, int? Points
     public bool? Dnp { get; init; }
 
     public string? Note { get; init; }
+
+    /// <summary>The player's stats, when the season enters stats (points are worked out from them).</summary>
+    public IReadOnlyDictionary<Stat, int>? Stats { get; init; }
 
     [JsonIgnore]
     public bool Played => Points is not null && Dnp != true;
@@ -116,7 +132,14 @@ public sealed record SeasonSettings(
     int DraftRounds,
     TeamScoring TeamScoring,
     int ChangesAllowed,
-    IReadOnlyList<SlotCode> Slots);
+    IReadOnlyList<SlotCode> Slots)
+{
+    /// <summary>Points or stats. Seasons saved before stats existed read as points.</summary>
+    public ScoreEntry ScoreEntry { get; init; } = ScoreEntry.Points;
+
+    /// <summary>What each stat is worth at each position. A stat a position doesn't list scores nothing there.</summary>
+    public IReadOnlyDictionary<Position, IReadOnlyDictionary<Stat, int>> StatPoints { get; init; } = Scoring.StatScoring.Standard;
+}
 
 public sealed record HonourRollEntry(int Year, string Winner, string? RunnerUp);
 

@@ -2,7 +2,7 @@ import { CalendarPlus, Save } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { PageShell } from '../components/page-shell'
-import { LadderFinalsCard, ListsTeamsCard, MoneyCard, SeasonStatusCard } from './components/season-cards'
+import { LadderFinalsCard, ListsTeamsCard, MoneyCard, ScoringCard, SeasonStatusCard } from './components/season-cards'
 import { NewSeasonDialog } from './new-season-dialog'
 import { useSeasonSetup } from './use-season-setup'
 
@@ -29,6 +29,7 @@ export function AdminSeasonPage() {
         <MoneyCard money={vm.money} entryFee={vm.settings.entryFee} sow={vm.settings.sowAmount} />
         <LadderFinalsCard ladder={vm.ladder} settings={vm.settings} />
         <ListsTeamsCard teams={vm.teams} settings={vm.settings} />
+        <ScoringCard scoring={vm.scoring} />
       </div>
       {vm.completeWarning && (
         <Alert className='mt-4'>

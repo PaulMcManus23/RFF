@@ -121,9 +121,28 @@ internal static class SeasonRows
             Player = s.Player,
             Club = s.Club,
             Points = s.Points,
+            Goals = Stat(s, Domain.Stat.Goals),
+            Behinds = Stat(s, Domain.Stat.Behinds),
+            Disposals = Stat(s, Domain.Stat.Disposals),
+            Tackles = Stat(s, Domain.Stat.Tackles),
+            Hitouts = Stat(s, Domain.Stat.Hitouts),
+            Marks = Stat(s, Domain.Stat.Marks),
             Dnp = s.Dnp,
             Note = s.Note,
         });
+
+    private static int? Stat(Slot slot, Stat stat) => slot.Stats is { } stats && stats.TryGetValue(stat, out var v) ? v : null;
+
+    private static Dictionary<Stat, int>? Stats(SlotRow row)
+    {
+        (Stat Stat, int? Value)[] columns =
+        [
+            (Domain.Stat.Goals, row.Goals), (Domain.Stat.Behinds, row.Behinds), (Domain.Stat.Disposals, row.Disposals),
+            (Domain.Stat.Tackles, row.Tackles), (Domain.Stat.Hitouts, row.Hitouts), (Domain.Stat.Marks, row.Marks),
+        ];
+        var stats = columns.Where(c => c.Value is not null).ToDictionary(c => c.Stat, c => c.Value!.Value);
+        return stats.Count == 0 ? null : stats;
+    }
 
     public static Coach Coach(CoachRow row, string? email) =>
         new(row.Id, row.PersonId, row.Name, row.DraftPosition, Trim(row.Owed), row.Paid) { IsAdmin = row.IsAdmin, Email = email };
@@ -135,7 +154,7 @@ internal static class SeasonRows
         new(row.Pick, row.Player, row.Club, row.Change) { Delisted = row.Delisted, Replaces = row.Replaces, FromRound = row.FromRound };
 
     public static Slot Slot(SlotRow row) =>
-        new(Parse<SlotCode>(row.Pos), row.Player, row.Club, row.Points) { Dnp = row.Dnp, Note = row.Note };
+        new(Parse<SlotCode>(row.Pos), row.Player, row.Club, row.Points) { Dnp = row.Dnp, Note = row.Note, Stats = Stats(row) };
 
     public static AuditEntry AuditEntry(AuditRow row) =>
         new(row.At, row.By, Parse<AuditAction>(row.Action), row.Detail);

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Rff.Domain.Lineups;
+using Rff.Domain.Scoring;
 
 namespace Rff.Domain.Commands;
 
@@ -10,9 +11,21 @@ public sealed record SaveSettings(SeasonSettings Settings, SeasonStatus Status) 
     public CommandResult Apply(Season season)
     {
         var split = (int)Math.Round(Settings.PrizeSplit.Sum() * 100);
-        return split != 100
-            ? throw new CommandException($"Prize split adds up to {split}%, needs 100%.")
-            : new(season with { Settings = Settings, Status = Status }, AuditAction.Settings, $"Season {season.Year} settings saved");
+        if (split != 100)
+        {
+            throw new CommandException($"Prize split adds up to {split}%, needs 100%.");
+        }
+
+        if (Settings.StatPoints.Values.SelectMany(p => p.Values).Any(v => v < 0))
+        {
+            throw new CommandException("A stat can't be worth less than nothing.");
+        }
+
+        // Points per stat are a season rule: scores entered as stats follow a change.
+        var (rescored, changed) = StatScoring.Rescore(season, Settings);
+        var detail = $"Season {season.Year} settings saved"
+            + (changed > 0 ? string.Create(CultureInfo.InvariantCulture, $", {changed} score{(changed == 1 ? "" : "s")} worked out again") : "");
+        return new(rescored with { Settings = Settings, Status = Status }, AuditAction.Settings, detail);
     }
 }
 
@@ -129,6 +142,9 @@ public sealed record ScoreEdit(int Match, MatchSide Side, int Slot)
     [JsonIgnore]
     public bool HasPoints { get; private init; }
 
+    /// <summary>The player's stats, for a season that enters stats. Empty clears the score.</summary>
+    public IReadOnlyDictionary<Stat, int>? Stats { get; init; }
+
     public bool? Dnp { get; init; }
 }
 
@@ -149,12 +165,13 @@ public sealed record SaveScores(int Round, IReadOnlyList<ScoreEdit> Edits) : ISe
         // Rule 2.6: a coach who didn't name a team plays last round's, so scores go against that team.
         var (withTeams, carried) = LineupRules.CarryOver(season, Round);
         var round = withTeams.Rounds.First(r => r.Number == Round);
+        var entry = ScoreEntries.For(season.Settings.ScoreEntry);
         var updated = round with
         {
             Matches = [.. round.Matches.Select((m, mi) => m with
             {
-                HomeLineup = ApplyTo(m.HomeLineup, mi, MatchSide.Home),
-                AwayLineup = ApplyTo(m.AwayLineup, mi, MatchSide.Away),
+                HomeLineup = ApplyTo(m.HomeLineup, mi, MatchSide.Home, entry, season.Settings),
+                AwayLineup = ApplyTo(m.AwayLineup, mi, MatchSide.Away, entry, season.Settings),
             })],
         };
         var rulings = Edits.Count(e => e.Dnp is not null);
@@ -168,7 +185,7 @@ public sealed record SaveScores(int Round, IReadOnlyList<ScoreEdit> Edits) : ISe
             detail);
     }
 
-    private IReadOnlyList<Slot> ApplyTo(IReadOnlyList<Slot> slots, int match, MatchSide side) =>
+    private IReadOnlyList<Slot> ApplyTo(IReadOnlyList<Slot> slots, int match, MatchSide side, IScoreEntry entry, SeasonSettings settings) =>
         [.. slots.Select((slot, si) =>
         {
             var edit = Edits.FirstOrDefault(e => e.Match == match && e.Side == side && e.Slot == si);
@@ -177,7 +194,7 @@ public sealed record SaveScores(int Round, IReadOnlyList<ScoreEdit> Edits) : ISe
                 return slot;
             }
 
-            var next = edit.HasPoints ? slot with { Points = edit.Points } : slot;
+            var next = entry.Apply(slot, edit, settings);
             return edit.Dnp is { } dnp ? next with { Dnp = dnp ? true : null } : next;
         })];
 
@@ -198,7 +215,7 @@ public sealed record SetRoundLock(int Round, bool Locked) : ISeasonCommand
 public sealed record CreateSeason(int Year, IReadOnlyList<string> ReturningCoachIds, IReadOnlyList<string> NewCoachNames, bool CopyRules, bool CopyPlayers)
     : ISeasonCommand
 {
-    /// <summary>Rules a brand-new league starts with (the 2026 rules).</summary>
+    /// <summary>Rules a brand-new league starts with (the 2026 rules, with stats entered).</summary>
     public static SeasonSettings DefaultSettings { get; } = new(
         EntryFee: 125,
         SowAmount: 10,
@@ -211,7 +228,10 @@ public sealed record CreateSeason(int Year, IReadOnlyList<string> ReturningCoach
         DraftRounds: 20,
         TeamScoring: TeamScoring.BestOf,
         ChangesAllowed: 5,
-        Slots: [SlotCode.F, SlotCode.F, SlotCode.F, SlotCode.M, SlotCode.M, SlotCode.M, SlotCode.T, SlotCode.R, SlotCode.EF, SlotCode.EM, SlotCode.ET, SlotCode.ER]);
+        Slots: [SlotCode.F, SlotCode.F, SlotCode.F, SlotCode.M, SlotCode.M, SlotCode.M, SlotCode.T, SlotCode.R, SlotCode.EF, SlotCode.EM, SlotCode.ET, SlotCode.ER])
+    {
+        ScoreEntry = ScoreEntry.Stats,
+    };
 
     /// <summary>Starts a season from <paramref name="season"/>, the previous one.</summary>
     public CommandResult Apply(Season season)
@@ -233,7 +253,8 @@ public sealed record CreateSeason(int Year, IReadOnlyList<string> ReturningCoach
             Year,
             SeasonStatus.Setup,
             [],
-            CopyRules ? season.Settings : DefaultSettings,
+            // New seasons enter stats; a copy keeps last season's points per stat.
+            CopyRules ? season.Settings with { ScoreEntry = ScoreEntry.Stats } : DefaultSettings,
             coaches,
             [],
             coaches.ToDictionary(c => c.Id, IReadOnlyList<ListEntry> (_) => []),

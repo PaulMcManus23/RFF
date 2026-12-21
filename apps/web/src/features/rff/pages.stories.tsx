@@ -1,4 +1,5 @@
 import { demoDraftSeason, demoSetupSeason } from '@/test-fixtures/demo-draft'
+import { demoStatsSeason } from '@/test-fixtures/demo-season'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { screen } from 'storybook/test'
 import { useAuthStore } from '@/stores/auth-store'
@@ -90,6 +91,16 @@ export const DraftPickDialog: Story = {
 export const MyTeam: Story = {
   parameters: { path: '/my-team' },
   render: () => <MyTeamPage />,
+}
+export const ScoresWithStats: Story = {
+  name: 'Scores with stats',
+  parameters: { path: '/scores', season: demoStatsSeason() },
+  render: () => <ScoresPage />,
+}
+export const SeasonSetupWithStats: Story = {
+  name: 'Season setup with stats',
+  parameters: { path: '/admin', season: demoStatsSeason() },
+  render: () => <AdminSeasonPage />,
 }
 export const Lists: Story = {
   parameters: { path: '/lists' },

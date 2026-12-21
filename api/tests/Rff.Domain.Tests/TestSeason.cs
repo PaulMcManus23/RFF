@@ -38,7 +38,7 @@ internal static class TestSeason
         2030,
         SeasonStatus.InSeason,
         [1],
-        CreateSeason.DefaultSettings,
+        CreateSeason.DefaultSettings with { ScoreEntry = ScoreEntry.Points },
         [.. Coaches.Select((id, i) => new Coach(id, id, char.ToUpperInvariant(id[0]) + id[1..], i + 1, 0, false))],
         [
             Regular(1, Game("alex", 13, "billie", 12), Game("casey", 8, "drew", 8)),

@@ -1,4 +1,5 @@
 import { Lock, LockOpen, Save } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -44,6 +45,7 @@ export function ScoresPage() {
         </div>
       }
     >
+      <p className='mb-2 text-sm text-muted-foreground'>{vm.entryNote}</p>
       <div className='mb-4 flex flex-wrap items-center gap-2 text-xs'>
         {vm.locked && (
           <Badge variant='secondary' className='gap-1'>
@@ -56,9 +58,10 @@ export function ScoresPage() {
           </Badge>
         ))}
       </div>
-      <div className='grid gap-4 xl:grid-cols-2'>
+      {/* Stat boxes need the room: one match per row. */}
+      <div className={cn('grid gap-4', !vm.entersStats && 'xl:grid-cols-2')}>
         {vm.matches.map((m) => (
-          <MatchScoreCard key={m.key} home={m.home} away={m.away} locked={vm.locked} isAdmin={vm.isAdmin} />
+          <MatchScoreCard key={m.key} home={m.home} away={m.away} locked={vm.locked} isAdmin={vm.isAdmin} entersStats={vm.entersStats} />
         ))}
       </div>
     </PageShell>

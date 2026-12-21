@@ -33,6 +33,9 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - `?season=2025` names a season; links keep it (`retainSearchParams`). No `?season` means the current season: the newest one in season, in finals or complete (`currentSeason` in `src/lib/rff/seasons.ts`).
   - Read the season through `useSeason()` (no year) and roles through `useSeasonRole()`. Never read `session.coachId` or `session.isAdmin` directly: roles are per season (`/api/me`).
   - A league, if one is added, goes beside the season in the address and in this one module, so existing links keep working.
+- **Player scores**: a season takes points or stats (`settings.scoreEntry`; strategies `scoreEntries` in `stat-scoring.ts`, `ScoreEntries` in C#).
+  - With stats, a slot keeps its `stats` and the command works out `points` from `settings.statPoints` (what each stat is worth at each position). Everything else scores on `points`.
+  - Saving new `statPoints` works out every stat-entered score again. Workbook seasons take points.
 - Rule variants are strategy maps, for example `scorers: Record<TeamScoring, LineupScorer>`, not `if` chains.
 - Rules are per-season settings (`season.settings`). Never hard-code them.
 

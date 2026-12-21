@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
 import { useSeasonRole } from '@/lib/league/season-scope'
-import { scoreLineup, scoringRule } from '@/lib/rff/compute'
+import { scoreLineup } from '@/lib/rff/compute'
+import { countedStats, scoreEntries, scoringRuleText, statLabels } from '@/lib/rff/stat-scoring'
 import { effectiveLineup, isNamed } from '@/lib/rff/lineup-rules'
 import type { ScoreEdit } from '@/lib/rff/season-commands'
-import type { Round, Season, Slot } from '@/lib/rff/types'
+import type { Round, Season, Slot, Stat, StatLine } from '@/lib/rff/types'
 
 type Side = 'home' | 'away'
 type Edits = Record<string, Omit<ScoreEdit, 'match' | 'side' | 'slot'>>
@@ -18,7 +19,16 @@ export function defaultRound(season: Season) {
   return (season.rounds.find((r) => !season.lockedRounds.includes(r.round)) ?? season.rounds.slice(-1)[0])?.round ?? 1
 }
 
-/** Score entry: any coach edits points for an open round; admins also rule DNP and lock rounds. */
+/** A stat as typed: blank leaves it out. */
+const withStat = (stats: StatLine, stat: Stat, value: string): StatLine => {
+  const { [stat]: _, ...rest } = stats
+  return value === '' ? rest : { ...rest, [stat]: Number(value) }
+}
+
+/**
+ * Score entry: any coach enters an open round's scores (each player's points, or their stats when
+ * the season takes stats); admins also rule DNP and lock rounds.
+ */
 export function useScoreEntry() {
   const query = useSeason()
   const { isAdmin } = useSeasonRole()
@@ -38,8 +48,20 @@ export function useScoreEntry() {
   const coach = (id: string) => season.coaches.find((c) => c.id === id)!
   const edit = (k: string, e: Edits[string]) => setEdits((cur) => ({ ...cur, [k]: { ...cur[k], ...e } }))
 
+  const { settings } = season
+  const entry = scoreEntries[settings.scoreEntry]
+  // The slot as it will be saved (same rules as the command), so totals update as you type.
+  const applied = (s: Slot, e: Edits[string] | undefined): Slot => {
+    if (!e) return s
+    try {
+      return { ...entry(s, e, settings), ...('dnp' in e ? { dnp: e.dnp } : {}) }
+    } catch {
+      return s
+    }
+  }
+
   const sideVm = (mi: number, side: Side, coachId: string, lineup: Slot[], carried: boolean) => {
-    const slots = lineup.map((s, si) => ({ ...s, ...edits[keyOf(mi, side, si)] }))
+    const slots = lineup.map((s, si) => applied(s, edits[keyOf(mi, side, si)]))
     const scored = scoreLineup(slots, season.settings.teamScoring)
     return {
       coach: coach(coachId),
@@ -55,6 +77,14 @@ export function useScoreEntry() {
           player: s.player,
           named: !!s.player,
           points: s.points ?? '',
+          pointsLabel: s.points === null ? '–' : String(s.points),
+          stats: countedStats(settings, s.pos).map((stat) => ({
+            key: stat,
+            short: statLabels[stat].short,
+            label: statLabels[stat].many,
+            value: s.stats?.[stat] ?? '',
+            set: (v: string) => edit(k, { stats: withStat(edits[k]?.stats ?? s.stats ?? {}, stat, v) }),
+          })),
           dnp: !!s.dnp,
           counts: scored.slots[si]?.counts ?? false,
           dirty: k in edits,
@@ -67,6 +97,11 @@ export function useScoreEntry() {
 
   return {
     ready: true as const,
+    entersStats: settings.scoreEntry === 'stats',
+    entryNote:
+      settings.scoreEntry === 'stats'
+        ? 'Enter each player’s stats. Points are worked out with this season’s values.'
+        : 'Enter each player’s points.',
     isAdmin,
     locked,
     lockedLabel: isAdmin ? 'Locked' : 'Locked by an admin',
@@ -79,7 +114,7 @@ export function useScoreEntry() {
       setEdits({})
       setRoundNo(Number(v))
     },
-    legend: (['F', 'M', 'T', 'R'] as const).map((p) => ({ pos: p, rule: scoringRule[p] })),
+    legend: (['F', 'M', 'T', 'R'] as const).map((p) => ({ pos: p, rule: scoringRuleText(season.settings.statPoints, p) })),
     // A coach who didn't name a team plays last round's (rule 2.6); saving scores carries it over.
     matches: round.matches.map((m, mi) => ({
       key: mi,

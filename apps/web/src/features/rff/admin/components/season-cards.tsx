@@ -161,3 +161,66 @@ export function ListsTeamsCard({ teams, settings }: TeamsProps) {
     </Card>
   )
 }
+
+export function ScoringCard({ scoring }: { scoring: SeasonSetupVm['scoring'] }) {
+  return (
+    <Card className='lg:col-span-2'>
+      <CardHeader>
+        <CardTitle>Player scoring</CardTitle>
+        <CardDescription>What each stat is worth at each position. An emergency scores as its position.</CardDescription>
+      </CardHeader>
+      <CardContent className='grid gap-4'>
+        <div className='grid gap-1.5'>
+          <Label htmlFor='score-entry'>Scores are entered as</Label>
+          <Select value={scoring.entry} onValueChange={scoring.setEntry}>
+            <SelectTrigger id='score-entry' className='w-full'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {scoring.entryOptions.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className='overflow-x-auto'>
+          <table className='w-full min-w-[34rem] text-sm'>
+            <thead>
+              <tr className='text-muted-foreground'>
+                <th className='py-1 text-start font-medium'>Points per</th>
+                {scoring.stats.map((st) => (
+                  <th key={st.key} className='px-1 py-1 text-end font-medium'>
+                    {st.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {scoring.positions.map((p) => (
+                <tr key={p.pos} className='border-t'>
+                  <th className='py-1.5 pe-2 text-start font-medium'>{p.label}</th>
+                  {p.values.map((v) => (
+                    <td key={v.key} className='px-1 py-1.5'>
+                      <Input
+                        type='number'
+                        inputMode='numeric'
+                        min={0}
+                        value={v.value}
+                        onChange={(e) => v.set(e.target.valueAsNumber || 0)}
+                        aria-label={v.label}
+                        className='h-8 text-end tabular-nums'
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className='text-xs text-muted-foreground'>{scoring.help}</p>
+      </CardContent>
+    </Card>
+  )
+}

@@ -344,6 +344,9 @@ namespace Rff.Data.Migrations
                     b.Property<int>("Ordinal")
                         .HasColumnType("int");
 
+                    b.Property<int?>("Behinds")
+                        .HasColumnType("int");
+
                     b.Property<string>("Club")
                         .HasMaxLength(8)
                         .HasColumnType("nvarchar(8)");
@@ -353,8 +356,20 @@ namespace Rff.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<int?>("Disposals")
+                        .HasColumnType("int");
+
                     b.Property<bool?>("Dnp")
                         .HasColumnType("bit");
+
+                    b.Property<int?>("Goals")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Hitouts")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Marks")
+                        .HasColumnType("int");
 
                     b.Property<string>("Note")
                         .HasMaxLength(200)
@@ -372,6 +387,9 @@ namespace Rff.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(2)
                         .HasColumnType("nvarchar(2)");
+
+                    b.Property<int?>("Tackles")
+                        .HasColumnType("int");
 
                     b.HasKey("Year", "Round", "Match", "Side", "Ordinal");
 

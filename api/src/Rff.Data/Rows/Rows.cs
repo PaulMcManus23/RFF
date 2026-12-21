@@ -137,6 +137,19 @@ public sealed class SlotRow
 
     public int? Points { get; set; }
 
+    // The player's stats, when the season enters stats (null: not entered). One column each, for queries.
+    public int? Goals { get; set; }
+
+    public int? Behinds { get; set; }
+
+    public int? Disposals { get; set; }
+
+    public int? Tackles { get; set; }
+
+    public int? Hitouts { get; set; }
+
+    public int? Marks { get; set; }
+
     public bool? Dnp { get; set; }
 
     public string? Note { get; set; }

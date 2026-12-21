@@ -9,7 +9,7 @@ paste in the new season's AFL lists.
 | `list_seasons` | The seasons by year. |
 | `season_overview` | A season's coaches, scoring rule and each round's progress. |
 | `round_teams` | Every team named for a round, with each player's club and score so far. |
-| `enter_scores` | Matches player scores to the teams by name (and club, for namesakes) and saves them. `dryRun` shows what would be saved. Names it can't place are reported, never guessed. |
+| `enter_scores` | Matches player scores to the teams by name (and club, for namesakes) and saves them. A season takes either points or stats (goals, behinds, disposals, tackles, hit-outs, marks); for stats the API works out the points with that season's values, which `season_overview` lists. `dryRun` shows what would be saved. Names it can't place are reported, never guessed. |
 | `update_afl_players` | Previews a whole AFL list, one player per line; `apply` saves it. |
 
 Changes show in the audit log as made by "Claude". A locked round refuses new scores, from Claude as

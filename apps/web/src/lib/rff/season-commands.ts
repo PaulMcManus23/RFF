@@ -2,11 +2,12 @@
 // No I/O and no React. The gateway stamps who and when; the API runs the same commands in C#.
 import { CommandError, type CommandResult } from './command'
 import { carryOverLineups } from './lineup-rules'
-import type { Coach, Season, SeasonSettings, SeasonStatus, Slot } from './types'
+import { rescore, scoreEntries, STANDARD_STAT_POINTS } from './stat-scoring'
+import type { Coach, Season, SeasonSettings, SeasonStatus, Slot, StatLine } from './types'
 
 export { CommandError, type CommandResult } from './command'
 
-/** Rules a brand-new league starts with (the 2026 rules). */
+/** Rules a brand-new league starts with (the 2026 rules, with stats entered). */
 export const defaultSettings: SeasonSettings = {
   entryFee: 125,
   sowAmount: 10,
@@ -20,6 +21,8 @@ export const defaultSettings: SeasonSettings = {
   teamScoring: 'best-of',
   changesAllowed: 5,
   slots: ['F', 'F', 'F', 'M', 'M', 'M', 'T', 'R', 'EF', 'EM', 'ET', 'ER'],
+  scoreEntry: 'stats',
+  statPoints: STANDARD_STAT_POINTS,
 }
 
 const coachName = (s: Season, id: string) => s.coaches.find((c) => c.id === id)?.name ?? id
@@ -27,7 +30,15 @@ const coachName = (s: Season, id: string) => s.coaches.find((c) => c.id === id)?
 export function saveSettings(season: Season, settings: SeasonSettings, status: SeasonStatus): CommandResult {
   const split = Math.round(settings.prizeSplit.reduce((a, b) => a + b, 0) * 100)
   if (split !== 100) throw new CommandError(`Prize split adds up to ${split}%, needs 100%.`)
-  return { season: { ...season, settings, status }, action: 'settings', detail: `Season ${season.season} settings saved` }
+  if (Object.values(settings.statPoints).some((p) => Object.values(p).some((v) => (v ?? 0) < 0)))
+    throw new CommandError("A stat can't be worth less than nothing.")
+  // Points per stat are a season rule: scores entered as stats follow a change.
+  const { season: rescored, changed } = rescore(season, settings)
+  return {
+    season: { ...rescored, settings, status },
+    action: 'settings',
+    detail: `Season ${season.season} settings saved${changed ? `, ${plural(changed, 'score')} worked out again` : ''}`,
+  }
 }
 
 export type CoachPatch = Partial<Pick<Coach, 'paid' | 'isAdmin' | 'email' | 'owed'>>
@@ -81,7 +92,16 @@ export function setDraftOrder(season: Season, order: string[]): CommandResult {
   }
 }
 
-export type ScoreEdit = { match: number; side: 'home' | 'away'; slot: number; points?: number | null; dnp?: boolean }
+export type ScoreEdit = {
+  match: number
+  side: 'home' | 'away'
+  slot: number
+  /** For a season that takes points. */
+  points?: number | null
+  /** For a season that takes stats. Empty clears the score. */
+  stats?: StatLine
+  dnp?: boolean
+}
 
 export function saveScores(before: Season, round: number, edits: ScoreEdit[]): CommandResult {
   if (before.lockedRounds.includes(round)) throw new CommandError(`Round ${round} is locked.`)
@@ -90,12 +110,12 @@ export function saveScores(before: Season, round: number, edits: ScoreEdit[]): C
   const carried = carryOverLineups(before, round)
   const season = carried.season
   const r = season.rounds.find((x) => x.round === round)!
+  const entry = scoreEntries[season.settings.scoreEntry]
   const apply = (slots: Slot[], mi: number, side: ScoreEdit['side']) =>
     slots.map((s, si) => {
       const e = edits.find((x) => x.match === mi && x.side === side && x.slot === si)
       if (!e) return s
-      const next = { ...s }
-      if ('points' in e) next.points = e.points ?? null
+      const next = { ...entry(s, e, season.settings) }
       if ('dnp' in e) next.dnp = e.dnp || undefined
       return next
     })
@@ -145,7 +165,8 @@ export function createSeason(previous: Season, input: NewSeasonInput): CommandRe
       season: input.year,
       status: 'setup',
       lockedRounds: [],
-      settings: input.copyRules ? previous.settings : defaultSettings,
+      // New seasons enter stats; a copy keeps last season's points per stat.
+      settings: input.copyRules ? { ...previous.settings, scoreEntry: 'stats' } : defaultSettings,
       coaches,
       rounds: [],
       lists: Object.fromEntries(coaches.map((c) => [c.id, []])),

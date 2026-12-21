@@ -85,7 +85,7 @@ public static partial class WorkbookImport
                 year,
                 SeasonStatus.Complete,
                 [.. rounds.Select(r => r.Number)],
-                CreateSeason.DefaultSettings with { TeamScoring = scoring },
+                CreateSeason.DefaultSettings with { TeamScoring = scoring, ScoreEntry = ScoreEntry.Points },
                 coaches,
                 rounds,
                 lists,
