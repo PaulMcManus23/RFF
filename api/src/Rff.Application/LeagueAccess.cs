@@ -1,0 +1,64 @@
+using Rff.Domain.Commands;
+using Rff.Domain.Lineups;
+using Rff.Domain.Lists;
+using Rff.Domain.Players;
+
+namespace Rff.Application;
+
+/// <summary>What one signed-in person may do in one season.</summary>
+public sealed class LeagueAccess
+{
+    private LeagueAccess(Season season, Coach? coach, bool isAdmin)
+    {
+        Season = season;
+        Coach = coach;
+        IsAdmin = isAdmin;
+    }
+
+    public Season Season { get; }
+
+    /// <summary>The person's coach in this season, if they coach in it.</summary>
+    public Coach? Coach { get; }
+
+    public bool IsAdmin { get; }
+
+    /// <summary>Name for the activity log.</summary>
+    public string DisplayName(LeagueUser user) => Coach?.Name ?? user.Name;
+
+    public static LeagueAccess For(Season season, LeagueUser user, LeagueOptions options)
+    {
+        var coach = season.Coaches.FirstOrDefault(c => SameEmail(c.Email, user.Email));
+        var isAdmin = coach?.IsAdmin == true || options.AdminEmails.Any(e => SameEmail(e, user.Email));
+        return new LeagueAccess(season, coach, isAdmin);
+    }
+
+    /// <exception cref="ForbiddenException">The person may not run this command.</exception>
+    public void Authorize(ISeasonCommand command)
+    {
+        var allowed = command switch
+        {
+            // Anyone coaching this season enters scores; the activity log shows who.
+            SaveScores => Coach is not null || IsAdmin,
+
+            // Coaches change their own list within the limit; admins any list, and past it.
+            ChangeList change => IsAdmin || (Coach?.Id == change.CoachId && !change.Override),
+
+            // Coaches name their own team before the round starts; admins any team, any time.
+            SubmitLineup lineup => IsAdmin || (Coach?.Id == lineup.CoachId && !lineup.Override),
+
+            SaveSettings or UpdateCoach or AddCoach or SetDraftOrder or SetRoundLock or ImportPlayers or CreateSeason => IsAdmin,
+            _ => false,
+        };
+        if (!allowed)
+        {
+            throw new ForbiddenException(IsAdmin || Coach is not null ? "Only an admin can do that." : $"You're not a coach in {Season.Year}.");
+        }
+    }
+
+    /// <summary>The season as this person may see it: sign-in emails are for admins only.</summary>
+    public Season Visible() =>
+        IsAdmin ? Season : Season with { Coaches = [.. Season.Coaches.Select(c => c with { Email = null })] };
+
+    public static bool SameEmail(string? a, string? b) =>
+        a is not null && b is not null && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+}

@@ -1,7 +1,7 @@
 // List rules: draft picks plus a limited number of in-season changes. A change delists one of
 // the coach's players (they're "dead" for the season) and adds a player nobody else holds.
 // Mirrors the planned C# domain; the API will enforce the same rules.
-import { CommandError, type CommandResult } from './season-commands'
+import { CommandError, type CommandResult } from './command'
 import type { ListEntry, Season } from './types'
 
 export type PoolPlayer = { player: string; club: string | null }

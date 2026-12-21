@@ -1,6 +1,10 @@
 // Pure season commands: each takes a season and returns the changed season plus what to log.
 // No I/O and no React. The gateway stamps who and when; the API runs the same commands in C#.
-import type { AuditEntry, Coach, Season, SeasonSettings, SeasonStatus, Slot } from './types'
+import { CommandError, type CommandResult } from './command'
+import { carryOverLineups } from './lineup-rules'
+import type { Coach, Season, SeasonSettings, SeasonStatus, Slot } from './types'
+
+export { CommandError, type CommandResult } from './command'
 
 /** Rules a brand-new league starts with (the 2026 rules). */
 export const defaultSettings: SeasonSettings = {
@@ -17,10 +21,6 @@ export const defaultSettings: SeasonSettings = {
   changesAllowed: 5,
   slots: ['F', 'F', 'F', 'M', 'M', 'M', 'T', 'R', 'EF', 'EM', 'ET', 'ER'],
 }
-
-export type CommandResult = { season: Season; action: AuditEntry['action']; detail: string }
-
-export class CommandError extends Error {}
 
 const coachName = (s: Season, id: string) => s.coaches.find((c) => c.id === id)?.name ?? id
 
@@ -83,10 +83,13 @@ export function setDraftOrder(season: Season, order: string[]): CommandResult {
 
 export type ScoreEdit = { match: number; side: 'home' | 'away'; slot: number; points?: number | null; dnp?: boolean }
 
-export function saveScores(season: Season, round: number, edits: ScoreEdit[]): CommandResult {
-  if (season.lockedRounds.includes(round)) throw new CommandError(`Round ${round} is locked.`)
-  const r = season.rounds.find((x) => x.round === round)
-  if (!r) throw new CommandError('No such round.')
+export function saveScores(before: Season, round: number, edits: ScoreEdit[]): CommandResult {
+  if (before.lockedRounds.includes(round)) throw new CommandError(`Round ${round} is locked.`)
+  if (!before.rounds.some((x) => x.round === round)) throw new CommandError('No such round.')
+  // Rule 2.6: a coach who didn't name a team plays last round's, so scores go against that team.
+  const carried = carryOverLineups(before, round)
+  const season = carried.season
+  const r = season.rounds.find((x) => x.round === round)!
   const apply = (slots: Slot[], mi: number, side: ScoreEdit['side']) =>
     slots.map((s, si) => {
       const e = edits.find((x) => x.match === mi && x.side === side && x.slot === si)
@@ -107,9 +110,11 @@ export function saveScores(season: Season, round: number, edits: ScoreEdit[]): C
       ),
     },
     action: rulings ? 'ruling' : 'score',
-    detail: `${r.stage === 'regular' ? `Round ${round}` : r.name}: ${edits.length} score${edits.length === 1 ? '' : 's'} updated${rulings ? `, ${rulings} did-not-play ruling${rulings === 1 ? '' : 's'}` : ''}`,
+    detail: `${r.stage === 'regular' ? `Round ${round}` : r.name}: ${plural(edits.length, 'score')} updated${rulings ? `, ${plural(rulings, 'did-not-play ruling')}` : ''}${carried.coaches.length ? `, ${plural(carried.coaches.length, 'team')} carried over` : ''}`,
   }
 }
+
+const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 
 export function setRoundLock(season: Season, round: number, locked: boolean): CommandResult {
   const lockedRounds = locked

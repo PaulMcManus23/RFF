@@ -2,7 +2,7 @@
 // then diff it against the season's pool before anything is applied. Mirrors the API's
 // PUT /api/seasons/{year}/players?dryRun=true.
 import { playerKey, takenPlayers } from './list-rules'
-import type { CommandResult } from './season-commands'
+import type { CommandResult } from './command'
 import type { Season } from './types'
 
 export const CLUBS: Record<string, string> = {

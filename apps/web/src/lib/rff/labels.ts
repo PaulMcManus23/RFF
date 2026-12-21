@@ -11,6 +11,7 @@ export const statusLabels: Record<SeasonStatus, string> = {
 
 export const auditLabels: Record<AuditEntry['action'], string> = {
   'list-change': 'List change',
+  lineup: 'Team',
   score: 'Scores',
   ruling: 'Ruling',
   settings: 'Settings',

@@ -88,12 +88,22 @@ const game = (home: string, away: string): Match => ({
   awayLineup: lineup(away),
 })
 
-const rounds: Round[] = Array.from({ length: 21 }, (_, i) => ({
+const played: Round[] = Array.from({ length: 21 }, (_, i) => ({
   round: i + 1,
   stage: 'regular' as const,
   name: `Round ${i + 1}`,
   matches: fixture(i + 1).map(([h, a]) => game(h, a)),
 }))
+
+// Round 21 is still to come: teams are named but unscored, and Alex (the demo user) hasn't
+// named one, so last week's team carries over.
+const unscored = (coach: string, slots: Slot[]): Slot[] =>
+  slots.map((s) => (coach === 'alex' ? { pos: s.pos, player: '', club: null, points: null } : { ...s, points: null }))
+const rounds: Round[] = played.map((r) =>
+  r.round !== 21
+    ? r
+    : { ...r, matches: r.matches.map((m) => ({ ...m, homeLineup: unscored(m.home, m.homeLineup), awayLineup: unscored(m.away, m.awayLineup) })) }
+)
 
 // The season's AFL pool: everyone drafted plus undrafted players.
 const pool = [

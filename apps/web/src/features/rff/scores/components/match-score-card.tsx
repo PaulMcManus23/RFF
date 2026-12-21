@@ -38,6 +38,7 @@ function SlotList({ side, locked, isAdmin }: { side: MatchSideVm; locked: boolea
   return (
     <ol className='grid gap-1' aria-label={`${side.coach.name}'s team`}>
       <li className='text-xs font-medium text-muted-foreground'>{side.coach.name}</li>
+      {side.carriedNote && <li className='text-xs text-muted-foreground italic'>{side.carriedNote}</li>}
       {side.slots.map((s) => (
         <li key={s.key} className={cn('flex items-center gap-2 text-sm', s.firstEmergency && 'mt-2 border-t border-dashed pt-2')}>
           <Badge variant={s.isEmergency ? 'outline' : 'secondary'} className='w-8 justify-center px-0'>

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Rff.Domain.Lineups;
 
 namespace Rff.Domain.Commands;
 
@@ -140,7 +141,14 @@ public sealed record SaveScores(int Round, IReadOnlyList<ScoreEdit> Edits) : ISe
             throw new CommandException($"Round {Round} is locked.");
         }
 
-        var round = season.Rounds.FirstOrDefault(r => r.Number == Round) ?? throw new CommandException("No such round.");
+        if (season.Rounds.All(r => r.Number != Round))
+        {
+            throw new CommandException("No such round.");
+        }
+
+        // Rule 2.6: a coach who didn't name a team plays last round's, so scores go against that team.
+        var (withTeams, carried) = LineupRules.CarryOver(season, Round);
+        var round = withTeams.Rounds.First(r => r.Number == Round);
         var updated = round with
         {
             Matches = [.. round.Matches.Select((m, mi) => m with
@@ -151,9 +159,11 @@ public sealed record SaveScores(int Round, IReadOnlyList<ScoreEdit> Edits) : ISe
         };
         var rulings = Edits.Count(e => e.Dnp is not null);
         var name = round.Stage == Stage.Regular ? $"Round {Round}" : round.Name;
-        var detail = $"{name}: {Plural(Edits.Count, "score")} updated" + (rulings > 0 ? $", {Plural(rulings, "did-not-play ruling")}" : "");
+        var detail = $"{name}: {Plural(Edits.Count, "score")} updated"
+            + (rulings > 0 ? $", {Plural(rulings, "did-not-play ruling")}" : "")
+            + (carried.Count > 0 ? $", {Plural(carried.Count, "team")} carried over" : "");
         return new(
-            season with { Rounds = [.. season.Rounds.Select(r => r == round ? updated : r)] },
+            withTeams with { Rounds = [.. withTeams.Rounds.Select(r => r == round ? updated : r)] },
             rulings > 0 ? AuditAction.Ruling : AuditAction.Score,
             detail);
     }

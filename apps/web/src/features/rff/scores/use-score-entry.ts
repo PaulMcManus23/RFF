@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
 import { scoreLineup, scoringRule } from '@/lib/rff/compute'
+import { effectiveLineup, isNamed } from '@/lib/rff/lineup-rules'
 import type { ScoreEdit } from '@/lib/rff/season-commands'
 import type { Round, Season, Slot } from '@/lib/rff/types'
 import { useAuthStore } from '@/stores/auth-store'
@@ -35,11 +36,12 @@ export function useScoreEntry() {
   const coach = (id: string) => season.coaches.find((c) => c.id === id)!
   const edit = (k: string, e: Edits[string]) => setEdits((cur) => ({ ...cur, [k]: { ...cur[k], ...e } }))
 
-  const sideVm = (mi: number, side: Side, coachId: string, lineup: Slot[]) => {
+  const sideVm = (mi: number, side: Side, coachId: string, lineup: Slot[], carried: boolean) => {
     const slots = lineup.map((s, si) => ({ ...s, ...edits[keyOf(mi, side, si)] }))
     const scored = scoreLineup(slots, season.settings.teamScoring)
     return {
       coach: coach(coachId),
+      carriedNote: carried ? 'No team named: last round’s team plays' : null,
       total: scored.total,
       slots: slots.map((s, si) => {
         const k = keyOf(mi, side, si)
@@ -76,10 +78,11 @@ export function useScoreEntry() {
       setRoundNo(Number(v))
     },
     legend: (['F', 'M', 'T', 'R'] as const).map((p) => ({ pos: p, rule: scoringRule[p] })),
+    // A coach who didn't name a team plays last round's (rule 2.6); saving scores carries it over.
     matches: round.matches.map((m, mi) => ({
       key: mi,
-      home: sideVm(mi, 'home', m.home, m.homeLineup),
-      away: sideVm(mi, 'away', m.away, m.awayLineup),
+      home: sideVm(mi, 'home', m.home, effectiveLineup(season, round, m.home), !isNamed(m.homeLineup)),
+      away: sideVm(mi, 'away', m.away, effectiveLineup(season, round, m.away), !isNamed(m.awayLineup)),
     })),
     saveLabel: changed ? `Save ${changed}` : 'Save',
     canSave: changed > 0 && !locked && !save.isPending,

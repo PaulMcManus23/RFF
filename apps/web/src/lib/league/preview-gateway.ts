@@ -1,7 +1,8 @@
+import { submitLineup } from '@/lib/rff/lineup-rules'
 import { applyListChange } from '@/lib/rff/list-rules'
 import { importPlayers } from '@/lib/rff/afl-import'
 import * as commands from '@/lib/rff/season-commands'
-import type { CommandResult } from '@/lib/rff/season-commands'
+import type { CommandResult } from '@/lib/rff/command'
 import type { Season } from '@/lib/rff/types'
 import type { LeagueGateway } from './gateway'
 
@@ -37,6 +38,7 @@ export function createPreviewGateway({ load, currentUser, now = () => new Date()
   return {
     getSeason: get,
     changeList: (y, change) => run(y, (s) => applyListChange(s, change)),
+    submitLineup: (y, lineup) => run(y, (s) => submitLineup(s, lineup)),
     saveScores: (y, round, edits) => run(y, (s) => commands.saveScores(s, round, edits)),
     saveSettings: (y, settings, status) => run(y, (s) => commands.saveSettings(s, settings, status)),
     setRoundLock: (y, round, locked) => run(y, (s) => commands.setRoundLock(s, round, locked)),
