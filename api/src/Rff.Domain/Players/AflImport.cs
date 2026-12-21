@@ -110,7 +110,7 @@ public static partial class AflImport
     {
         var rows = new List<PoolPlayer>();
         var errors = new List<ImportError>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>();
         var lines = text.ReplaceLineEndings("\n").Split('\n');
         for (var i = 0; i < lines.Length; i++)
         {
@@ -134,7 +134,7 @@ public static partial class AflImport
             }
 
             var player = Spaces().Replace(name, " ").Trim();
-            if (!seen.Add(player))
+            if (!seen.Add(ImportKey(player, code)))
             {
                 errors.Add(new(i + 1, line, "Listed twice"));
                 continue;
@@ -146,37 +146,48 @@ public static partial class AflImport
         return new(rows, errors);
     }
 
-    /// <summary>Matches players by name, ignoring case: AFL lists share no ids with old data.</summary>
+    /// <summary>
+    /// Matches each row to the pool on name and club, ignoring case: two players can share a name at
+    /// different clubs. A row with no such match is a trade when its name is left unmatched exactly once in
+    /// the pool and once in the import; otherwise it's new. AFL lists share no ids with old data.
+    /// </summary>
     public static ImportDiff Diff(Season season, IReadOnlyList<PoolPlayer> rows)
     {
-        var pool = season.Players.ToDictionary(p => p.Player, StringComparer.OrdinalIgnoreCase);
-        var incoming = rows.Select(r => r.Player).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var rowKeys = rows.Select(r => ImportKey(r.Player, r.Club)).ToHashSet();
+        var poolKeys = season.Players.Select(p => ImportKey(p.Player, p.Club)).ToHashSet();
+        var unmatchedPool = season.Players.Where(p => !rowKeys.Contains(ImportKey(p.Player, p.Club))).ToList();
+        var unmatchedRows = rows.Where(r => !poolKeys.Contains(ImportKey(r.Player, r.Club))).ToList();
+        var poolNames = unmatchedPool.CountBy(p => p.Player, StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
+        var rowNames = unmatchedRows.CountBy(r => r.Player, StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
+        bool IsTrade(string player) => poolNames.GetValueOrDefault(player) == 1 && rowNames.GetValueOrDefault(player) == 1;
+
         var taken = ListRules.TakenPlayers(season);
         var added = new List<PoolPlayer>();
         var moved = new List<MovedPlayer>();
-        var unchanged = 0;
-        foreach (var row in rows)
+        foreach (var row in unmatchedRows)
         {
-            if (!pool.TryGetValue(row.Player, out var current))
+            var current = IsTrade(row.Player)
+                ? unmatchedPool.First(p => string.Equals(p.Player, row.Player, StringComparison.OrdinalIgnoreCase))
+                : null;
+            if (current is null)
             {
                 added.Add(row);
             }
-            else if (current.Club != row.Club)
+            else
             {
                 moved.Add(new(current.Player, current.Club, row.Club!));
             }
-            else
-            {
-                unchanged++;
-            }
         }
 
-        var removed = season.Players
-            .Where(p => !incoming.Contains(p.Player))
+        var removed = unmatchedPool
+            .Where(p => !IsTrade(p.Player))
             .Select(p => new RemovedPlayer(p.Player, p.Club, taken.ContainsKey(ListRules.PlayerKey(p.Player, p.Club))))
             .ToList();
-        return new(added, moved, removed, unchanged);
+        return new(added, moved, removed, rows.Count - unmatchedRows.Count);
     }
+
+    /// <summary>A player's name (ignoring case) and club: the import's key.</summary>
+    internal static string ImportKey(string player, string? club) => $"{player.ToLowerInvariant()}|{club}";
 
     private static (string? Name, string? Club) Split(string line)
     {
@@ -206,11 +217,11 @@ public sealed record ImportPlayers(IReadOnlyList<PoolPlayer> Rows) : ISeasonComm
     public CommandResult Apply(Season season)
     {
         var diff = AflImport.Diff(season, Rows);
-        var moved = diff.Moved.ToDictionary(m => m.Player, m => m.To, StringComparer.OrdinalIgnoreCase);
+        var moved = diff.Moved.ToDictionary(m => AflImport.ImportKey(m.Player, m.From), m => m.To);
         var kept = diff.Removed.Where(r => r.OnList).Select(r => new PoolPlayer(r.Player, r.Club)).ToList();
         var lists = season.Lists.ToDictionary(
             l => l.Key,
-            IReadOnlyList<ListEntry> (l) => [.. l.Value.Select(e => moved.TryGetValue(e.Player, out var to) ? e with { Club = to } : e)]);
+            IReadOnlyList<ListEntry> (l) => [.. l.Value.Select(e => moved.TryGetValue(AflImport.ImportKey(e.Player, e.Club), out var to) ? e with { Club = to } : e)]);
         return new(
             season with { Players = [.. Rows, .. kept], Lists = lists },
             AuditAction.Players,
