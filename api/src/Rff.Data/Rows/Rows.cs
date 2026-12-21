@@ -1,0 +1,188 @@
+namespace Rff.Data.Rows;
+
+// One table per part of a season, so league history can be queried with plain SQL
+// (high scores, head-to-heads, premierships). Enums are stored as the web app spells them.
+
+/// <summary>A league member across seasons. Email is their sign-in.</summary>
+public sealed class PersonRow
+{
+    public required string Id { get; set; }
+
+    public required string Name { get; set; }
+
+    public string? Email { get; set; }
+}
+
+public sealed class SeasonRow
+{
+    public int Year { get; set; }
+
+    public required string Status { get; set; }
+
+    /// <summary>The season's rules as JSON (they change shape more often than they're queried).</summary>
+    public required string Settings { get; set; }
+
+    /// <summary>Locked round numbers as a JSON array.</summary>
+    public required string LockedRounds { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class CoachRow
+{
+    public int Year { get; set; }
+
+    public required string Id { get; set; }
+
+    public int Ordinal { get; set; }
+
+    public required string PersonId { get; set; }
+
+    public required string Name { get; set; }
+
+    public int DraftPosition { get; set; }
+
+    public decimal Owed { get; set; }
+
+    public bool Paid { get; set; }
+
+    public bool? IsAdmin { get; set; }
+}
+
+public sealed class PlayerRow
+{
+    public int Year { get; set; }
+
+    public int Ordinal { get; set; }
+
+    public required string Name { get; set; }
+
+    public string? Club { get; set; }
+}
+
+public sealed class ListEntryRow
+{
+    public int Year { get; set; }
+
+    public required string CoachId { get; set; }
+
+    public int Ordinal { get; set; }
+
+    /// <summary>Position of this coach's list among the season's lists.</summary>
+    public int ListOrdinal { get; set; }
+
+    public required string Pick { get; set; }
+
+    public required string Player { get; set; }
+
+    public string? Club { get; set; }
+
+    public bool Change { get; set; }
+
+    public bool? Delisted { get; set; }
+
+    public string? Replaces { get; set; }
+
+    public int? FromRound { get; set; }
+}
+
+public sealed class RoundRow
+{
+    public int Year { get; set; }
+
+    public int Number { get; set; }
+
+    public int Ordinal { get; set; }
+
+    public required string Stage { get; set; }
+
+    public required string Name { get; set; }
+}
+
+public sealed class MatchRow
+{
+    public int Year { get; set; }
+
+    public int Round { get; set; }
+
+    public int Ordinal { get; set; }
+
+    public required string Home { get; set; }
+
+    public required string Away { get; set; }
+}
+
+public sealed class SlotRow
+{
+    public int Year { get; set; }
+
+    public int Round { get; set; }
+
+    public int Match { get; set; }
+
+    public required string Side { get; set; }
+
+    public int Ordinal { get; set; }
+
+    /// <summary>Whose team this slot is in (also derivable from the match; kept for queries).</summary>
+    public required string CoachId { get; set; }
+
+    public required string Pos { get; set; }
+
+    public required string Player { get; set; }
+
+    public string? Club { get; set; }
+
+    public int? Points { get; set; }
+
+    public bool? Dnp { get; set; }
+
+    public string? Note { get; set; }
+}
+
+public sealed class AuditRow
+{
+    public int Year { get; set; }
+
+    /// <summary>1 for the season's first entry, counting up. The season lists newest first.</summary>
+    public int Seq { get; set; }
+
+    public DateTimeOffset At { get; set; }
+
+    public required string By { get; set; }
+
+    public required string Action { get; set; }
+
+    public required string Detail { get; set; }
+}
+
+/// <summary>The honour roll as a season's workbook had it (each season keeps its own copy).</summary>
+public sealed class HonourRow
+{
+    public int SeasonYear { get; set; }
+
+    public int Ordinal { get; set; }
+
+    public int Year { get; set; }
+
+    public required string Winner { get; set; }
+
+    public string? RunnerUp { get; set; }
+}
+
+public sealed class RecordRow
+{
+    public int SeasonYear { get; set; }
+
+    public int Ordinal { get; set; }
+
+    public required string Round { get; set; }
+
+    public int Year { get; set; }
+
+    public required string Coach { get; set; }
+
+    public int Score { get; set; }
+}

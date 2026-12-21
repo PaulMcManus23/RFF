@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Rff.Data\Rff.Data.csproj" />
+    <Compile Include="..\Rff.Domain.Tests\TestSeason.cs" Link="TestSeason.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Rff.Domain" />
+    <Using Include="Rff.Application" />
+  </ItemGroup>
+</Project>

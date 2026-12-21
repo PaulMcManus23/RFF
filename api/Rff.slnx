@@ -1,10 +1,13 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Rff.Api/Rff.Api.csproj" />
     <Project Path="src/Rff.Application/Rff.Application.csproj" />
+    <Project Path="src/Rff.Data/Rff.Data.csproj" />
     <Project Path="src/Rff.Domain/Rff.Domain.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Rff.Application.Tests/Rff.Application.Tests.csproj" />
+    <Project Path="tests/Rff.Data.Tests/Rff.Data.Tests.csproj" />
     <Project Path="tests/Rff.Domain.Tests/Rff.Domain.Tests.csproj" />
   </Folder>
 </Solution>
