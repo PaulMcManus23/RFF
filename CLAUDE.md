@@ -79,8 +79,11 @@ Some read-only pages (ladder, rounds, finals, draft, money, history, my-team, ru
   - It pauses when idle, so use EF Core retry-on-failure.
   - Set it to "auto-pause until next month" so it never bills.
 - No Aspire.
-  - Local dev: SWA CLI, Functions Core Tools, Azurite and a `dev.ps1` script.
-  - Production infra: Bicep.
-- Scripts are PowerShell. Pipelines run in Azure DevOps.
+  - Local dev: `dev.ps1` (SQL Server in Docker, SWA CLI, Functions Core Tools). `./dev.ps1 -Check` runs what CI runs.
+  - Production infra: `infra/main.bicep`, deployed by `infra/deploy.ps1`. Check it with `bicep build infra/main.bicep` (no warnings).
+  - Deploying is documented in `docs/deploy.md`. Keep it in step with the pipeline and the Bicep.
+- Scripts are PowerShell. Pipelines run in Azure DevOps (`azure-pipelines.yml`).
+  - Secrets come from the `rff-production` variable group, never from git.
+  - Static Web Apps preview environments are off: they would share the one database.
 - Work items are in Azure DevOps. A PR description links its item with `AB#<id>`.
 - Auth is pluggable (OIDC preferred). Sign-in is required for every page.

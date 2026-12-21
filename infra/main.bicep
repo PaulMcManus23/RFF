@@ -1,0 +1,102 @@
+// RFF in Azure, as cheaply as it goes:
+//  - Static Web Apps Free: the PWA, sign-in, and the API as managed .NET isolated Functions
+//  - Azure SQL Database free offer: serverless, pauses when idle, and pauses for the rest of the
+//    month instead of billing if the free allowance runs out
+// Deploy to a resource group: az deployment group create -g <rg> -f infra/main.bicep -p infra/main.bicepparam
+
+@description('Region for the database. Pick the one nearest the league.')
+param location string = resourceGroup().location
+
+@description('Static Web Apps runs in a few regions only; eastasia is the nearest to Australia.')
+@allowed(['eastasia', 'centralus', 'eastus2', 'westus2', 'westeurope'])
+param webLocation string = 'eastasia'
+
+@description('Prefix for resource names.')
+param name string = 'rff'
+
+@description('SQL administrator. Used by the pipeline for migrations only.')
+param sqlAdminLogin string = 'rffadmin'
+
+@secure()
+param sqlAdminPassword string
+
+@description('The database user the API signs in as: read and write, no schema changes.')
+param sqlAppLogin string = 'rff_app'
+
+@secure()
+param sqlAppPassword string
+
+@description('Sign-ins that are admins in every season (needed to link the first coaches). Kept out of git: pass them from the pipeline.')
+param adminEmails array = []
+
+var suffix = uniqueString(resourceGroup().id)
+
+resource sql 'Microsoft.Sql/servers@2023-08-01' = {
+  name: '${name}-sql-${suffix}'
+  location: location
+  properties: {
+    administratorLogin: sqlAdminLogin
+    administratorLoginPassword: sqlAdminPassword
+    minimalTlsVersion: '1.2'
+    publicNetworkAccess: 'Enabled'
+  }
+
+  // Managed Functions have no fixed outbound address or managed identity, so the server lets in
+  // Azure services (this also covers the hosted pipeline agents). Sign-in still needs a password.
+  resource azure 'firewallRules' = {
+    name: 'AllowAllWindowsAzureIps'
+    properties: {
+      startIpAddress: '0.0.0.0'
+      endIpAddress: '0.0.0.0'
+    }
+  }
+
+  resource database 'databases' = {
+    name: name
+    location: location
+    sku: {
+      name: 'GP_S_Gen5'
+      tier: 'GeneralPurpose'
+      family: 'Gen5'
+      capacity: 2
+    }
+    properties: {
+      useFreeLimit: true
+      freeLimitExhaustionBehavior: 'AutoPause'
+      autoPauseDelay: 60
+      minCapacity: json('0.5')
+      zoneRedundant: false
+      requestedBackupStorageRedundancy: 'Local'
+    }
+  }
+}
+
+resource web 'Microsoft.Web/staticSites@2024-04-01' = {
+  name: '${name}-web-${suffix}'
+  location: webLocation
+  sku: {
+    name: 'Free'
+    tier: 'Free'
+  }
+  properties: {
+    // Preview environments would share the one database: deploy from main only.
+    stagingEnvironmentPolicy: 'Disabled'
+    allowConfigFileUpdates: true
+  }
+
+  resource settings 'config' = {
+    name: 'appsettings'
+    properties: union(
+      {
+        // Connection Timeout is long because the database may be waking from auto-pause.
+        ConnectionStrings__Rff: 'Server=tcp:${sql.properties.fullyQualifiedDomainName},1433;Database=${name};User ID=${sqlAppLogin};Password=${sqlAppPassword};Encrypt=True;Connection Timeout=60'
+      },
+      reduce(range(0, length(adminEmails)), {}, (all, i) => union(all, { 'League__AdminEmails__${i}': adminEmails[i] }))
+    )
+  }
+}
+
+output webName string = web.name
+output webUrl string = 'https://${web.properties.defaultHostname}'
+output sqlServer string = sql.properties.fullyQualifiedDomainName
+output databaseName string = name

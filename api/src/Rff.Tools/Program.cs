@@ -8,11 +8,12 @@ using Rff.Import;
 //   rff import-workbook <workbook.xlsx> --year 2025 [--people people.json] [--out folder]
 //   rff migrate [--connection "..."]
 //   rff load <season-2025.json>... [--replace] [--connection "..."]
+//   rff app-user --name rff_app [--connection "..."]   (password from RFF_SQL_APP_PASSWORD)
 // The connection string defaults to RFF_SQL. Workbooks, exports and people.json are league data:
 // keep them out of git (apps/web/public/data is ignored).
 return await Cli.RunAsync(args);
 
-internal static class Cli
+internal static partial class Cli
 {
     private const string Usage = """
         rff import-workbook <workbook.xlsx> --year <year> [--people <people.json>] [--out <folder>]
@@ -22,6 +23,9 @@ internal static class Cli
             Brings the database schema up to date.
         rff load <season.json>... [--replace] [--connection <sql>]
             Stores exported seasons in the database. --replace overwrites a year that's already there.
+        rff app-user --name <user> [--connection <sql>]
+            Creates or updates the database user the API signs in as (read and write data, no schema
+            changes). The password comes from RFF_SQL_APP_PASSWORD. Azure SQL only (contained users).
         The connection string defaults to the RFF_SQL environment variable.
         """;
 
@@ -42,6 +46,9 @@ internal static class Cli
                     }
 
                     Console.WriteLine("Database is up to date.");
+                    return 0;
+                case "app-user":
+                    await AppUserAsync(options);
                     return 0;
                 case "load" when positional.Count > 0:
                     await LoadAsync(positional, options);
@@ -95,6 +102,31 @@ internal static class Cli
         }
     }
 
+    /// <summary>A contained database user with data read/write only. Safe to run on every deploy.</summary>
+    private static async Task AppUserAsync(Dictionary<string, string> options)
+    {
+        var name = Required(options, "name");
+        if (!UserName().IsMatch(name))
+        {
+            throw new ArgumentException("--name must be letters, digits and underscores.");
+        }
+
+        var password = Environment.GetEnvironmentVariable("RFF_SQL_APP_PASSWORD") is { Length: >= 12 } p
+            ? p.Replace("'", "''", StringComparison.Ordinal)
+            : throw new ArgumentException("Set RFF_SQL_APP_PASSWORD (at least 12 characters).");
+        var sql = $"""
+            IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'{name}')
+                CREATE USER [{name}] WITH PASSWORD = N'{password}';
+            ELSE
+                ALTER USER [{name}] WITH PASSWORD = N'{password}';
+            ALTER ROLE db_datareader ADD MEMBER [{name}];
+            ALTER ROLE db_datawriter ADD MEMBER [{name}];
+            """;
+        await using var db = new RffDbContext(Options(options));
+        await db.Database.ExecuteSqlRawAsync(sql);
+        Console.WriteLine($"Database user {name} can read and write league data.");
+    }
+
     private static DbContextOptions<RffDbContext> Options(Dictionary<string, string> options)
     {
         var connection = options.GetValueOrDefault("connection") ?? Environment.GetEnvironmentVariable("RFF_SQL")
@@ -131,4 +163,7 @@ internal static class Cli
     {
         public RffDbContext CreateDbContext() => new(options);
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]{0,63}$")]
+    private static partial System.Text.RegularExpressions.Regex UserName();
 }

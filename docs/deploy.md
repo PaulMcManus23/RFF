@@ -1,0 +1,74 @@
+# Deploying RFF
+
+Everything runs on free tiers:
+
+| Piece | Azure service | Cost |
+| --- | --- | --- |
+| Site, sign-in, API | Static Web Apps **Free** (managed .NET 10 isolated Functions) | Free |
+| Database | Azure SQL Database **free offer** (serverless GP, 100k vCore-seconds and 32 GB a month) | Free; pauses for the rest of the month instead of billing if the allowance runs out |
+
+The pipeline (`azure-pipelines.yml`) builds and tests every push and pull request, and deploys
+`main`. Deploying runs `infra/deploy.ps1`, which:
+
+1. deploys `infra/main.bicep` (the Static Web App, the SQL server and the free database),
+2. runs `rff migrate` as the SQL admin, then `rff app-user` so the API signs in as a user that can
+   read and write data but not change the schema,
+3. hands the site and the prebuilt API to the Static Web Apps task.
+
+## One-off setup
+
+1. **Resource group.** `az group create -n rff -l australiaeast`. The database goes in the group's
+   region; the Static Web App goes in `eastasia` (the nearest region it offers).
+2. **Service connection.** In Azure DevOps, add an Azure Resource Manager service connection named
+   `rff-azure` with Contributor on the resource group (workload identity federation).
+3. **Variable group** `rff-production` (Pipelines, Library), all marked secret:
+   - `RFF_SQL_ADMIN_PASSWORD`: the SQL admin's password (migrations only).
+   - `RFF_SQL_APP_PASSWORD`: the API's database password, at least 12 characters.
+   - `RFF_ADMIN_EMAILS`: comma-separated sign-ins that are admins in every season. You need one to
+     link the coaches' sign-ins the first time.
+
+   Use letters, digits and symbols other than `;`, `'` and `"` in the passwords (they go into a
+   connection string).
+4. **Environment** `production` (Pipelines, Environments). Add an approval check if you want to
+   approve each deploy.
+5. **Pipeline.** New pipeline, GitHub, this repo, existing YAML `azure-pipelines.yml`. Grant it the
+   variable group and the environment on the first run.
+
+Names differ? Change `azureServiceConnection` and `resourceGroup` at the top of the pipeline.
+
+## Load the history
+
+The database starts empty. To load past seasons from the workbooks, from your machine:
+
+```powershell
+# Let your IP through the SQL firewall for a moment
+az sql server firewall-rule create -g rff -s <sql-server-name> -n me --start-ip-address <your-ip> --end-ip-address <your-ip>
+
+cd api
+dotnet run --project src/Rff.Tools -- import-workbook ../apps/web/public/data/RFF_2025.xlsx --year 2025 --people ../apps/web/public/data/people.json --out ../apps/web/public/data
+$env:RFF_SQL = 'Server=tcp:<sql-server>.database.windows.net,1433;Database=rff;User ID=rffadmin;Password=<admin password>;Encrypt=True;Connection Timeout=120'
+dotnet run --project src/Rff.Tools -- load ../apps/web/public/data/season-2025.json ../apps/web/public/data/season-2026.json
+
+az sql server firewall-rule delete -g rff -s <sql-server-name> -n me
+```
+
+`import-workbook` prints anything that didn't add up (scores that only one scoring rule explains,
+or Ladder and Results sheets that disagree). New seasons after that start in the app (Admin, New
+season), not from a spreadsheet.
+
+## Sign-in
+
+Static Web Apps Free signs people in with Microsoft or GitHub. The API gets the sign-in from SWA
+and maps it to a coach: an admin links each coach's sign-in on the Coaches admin page. Until then
+the person sees "not linked to a coach yet".
+
+Static Web Apps only lets signed-in people call `/api/*`, and the API also checks that the sign-in
+belongs to a coach. Custom OpenID Connect providers (Google, for example) need the Standard plan;
+the web app's auth is pluggable for when that's wanted.
+
+## Things to know
+
+- **Cold starts.** The database pauses after an hour idle. The first request after that waits while
+  it resumes (up to about a minute); the API retries rather than failing.
+- **Preview environments are off**, because they'd share the one database. Deploy from `main`.
+- **Backups**: the free database keeps 7 days of point-in-time restore on local redundancy.
