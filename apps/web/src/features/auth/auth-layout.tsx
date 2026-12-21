@@ -22,7 +22,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
           <rect x='170' y='170' width='60' height='60' />
         </svg>
         <div className='relative flex items-center gap-2 text-lg font-semibold'>
-          <Logo className='size-7' /> RFF
+          <Logo className='size-9' /> RFF
         </div>
         <div className='relative max-w-md'>
           <p className='text-4xl leading-tight font-bold'>
@@ -36,7 +36,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
       <div className='flex items-center justify-center p-6'>
         <div className='w-full max-w-sm'>
           <div className='mb-6 flex items-center gap-2 lg:hidden'>
-            <Logo className='size-7 text-primary' />
+            <Logo className='size-9 text-primary' />
             <span className='text-xl font-semibold'>RFF</span>
           </div>
           {children}
