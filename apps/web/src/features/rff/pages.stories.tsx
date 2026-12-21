@@ -5,7 +5,6 @@ import { AdminActivityPage } from './admin/activity'
 import { AdminCoachesPage } from './admin/coaches'
 import { AdminPlayersPage } from './admin/players'
 import { AdminSeasonPage } from './admin/season'
-import { ScoresPage } from './scores'
 import { DraftPage } from './draft'
 import { FinalsPage } from './finals'
 import { HistoryPage } from './history'
@@ -14,6 +13,7 @@ import { ListsPage } from './lists'
 import { MoneyPage } from './money'
 import { MyTeamPage } from './my-team'
 import { RulesPage } from './rules'
+import { ScoresPage } from './scores'
 
 // Full pages rendered against the fictional demo season (see .storybook/preview.tsx).
 const meta: Meta = {
@@ -28,17 +28,45 @@ const meta: Meta = {
 export default meta
 type Story = StoryObj
 
-export const Ladder: Story = { render: () => <LadderPage /> }
-export const Finals: Story = { render: () => <FinalsPage /> }
-export const Draft: Story = { render: () => <DraftPage /> }
-export const MyTeam: Story = { render: () => <MyTeamPage /> }
-export const Lists: Story = { render: () => <ListsPage /> }
-export const Money: Story = { render: () => <MoneyPage /> }
-export const History: Story = { render: () => <HistoryPage /> }
-export const Rules: Story = { render: () => <RulesPage /> }
-export const Scores: Story = { render: () => <ScoresPage /> }
+export const Ladder: Story = {
+  parameters: { path: '/' },
+  render: () => <LadderPage />,
+}
+export const Finals: Story = {
+  parameters: { path: '/finals' },
+  render: () => <FinalsPage />,
+}
+export const Draft: Story = {
+  parameters: { path: '/draft' },
+  render: () => <DraftPage />,
+}
+export const MyTeam: Story = {
+  parameters: { path: '/my-team' },
+  render: () => <MyTeamPage />,
+}
+export const Lists: Story = {
+  parameters: { path: '/lists' },
+  render: () => <ListsPage />,
+}
+export const Money: Story = {
+  parameters: { path: '/money' },
+  render: () => <MoneyPage />,
+}
+export const History: Story = {
+  parameters: { path: '/history' },
+  render: () => <HistoryPage />,
+}
+export const Rules: Story = {
+  parameters: { path: '/rules' },
+  render: () => <RulesPage />,
+}
+export const Scores: Story = {
+  parameters: { path: '/scores' },
+  render: () => <ScoresPage />,
+}
 
 export const ListsDelistDialog: Story = {
+  parameters: { path: '/lists' },
   name: 'Lists delist dialog',
   render: () => <ListsPage />,
   play: async ({ canvas, userEvent }) => {
@@ -49,24 +77,48 @@ export const ListsDelistDialog: Story = {
   },
 }
 
-export const AdminSeason: Story = { name: 'Admin season setup', render: () => <AdminSeasonPage /> }
+export const AdminSeason: Story = {
+  parameters: { path: '/admin' },
+  name: 'Admin season setup',
+  render: () => <AdminSeasonPage />,
+}
 export const AdminNewSeasonDialog: Story = {
+  parameters: { path: '/admin' },
   name: 'Admin new season dialog',
   render: () => <AdminSeasonPage />,
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: /Start 2027/ }))
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /Start 2027/ })
+    )
   },
 }
-export const AdminCoaches: Story = { name: 'Admin coaches', render: () => <AdminCoachesPage /> }
-export const AdminPlayers: Story = { name: 'Admin AFL players', render: () => <AdminPlayersPage /> }
+export const AdminCoaches: Story = {
+  parameters: { path: '/admin/coaches' },
+  name: 'Admin coaches',
+  render: () => <AdminCoachesPage />,
+}
+export const AdminPlayers: Story = {
+  parameters: { path: '/admin/players' },
+  name: 'Admin AFL players',
+  render: () => <AdminPlayersPage />,
+}
 export const AdminImportDialog: Story = {
+  parameters: { path: '/admin/players' },
   name: 'Admin import dialog',
   render: () => <AdminPlayersPage />,
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: /Import club lists/ }))
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /Import club lists/ })
+    )
     const box = await screen.findByLabelText('Club lists')
     await userEvent.click(box)
-    await userEvent.paste('player,club\nNick Smith, COL\nMax Jones (Melbourne)\nSam Lee\tGold Coast\nTom Nobody, Nowhere')
+    await userEvent.paste(
+      'player,club\nNick Smith, COL\nMax Jones (Melbourne)\nSam Lee\tGold Coast\nTom Nobody, Nowhere'
+    )
   },
 }
-export const AdminActivity: Story = { name: 'Admin activity log', render: () => <AdminActivityPage /> }
+export const AdminActivity: Story = {
+  parameters: { path: '/admin/activity' },
+  name: 'Admin activity log',
+  render: () => <AdminActivityPage />,
+}

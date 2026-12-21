@@ -11,7 +11,7 @@ import { DirectionProvider } from '@/context/direction-provider'
 import { FontProvider } from '@/context/font-provider'
 import { SearchProvider } from '@/context/search-provider'
 import { LayoutProvider } from '@/context/layout-provider'
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
+import { AuthenticatedLayout } from '@/components/layout/authenticated-layout'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { createDemoGateway, demoSeason } from '@/test-fixtures/demo-season'
 import { LeagueGatewayProvider } from '@/lib/league/gateway-context'
@@ -20,7 +20,8 @@ import '../src/styles/index.css'
 /**
  * Every story gets: a QueryClient pre-filled with the fictional demo season (so pages
  * render without an API), a memory router (so <Link> works), and the app's providers.
- * Set parameters.layout = 'app' to wrap a story in the sidebar inset like a real page.
+ * Set parameters.app = true to render a story inside the app's layout (sidebar and all), and
+ * parameters.path to the page's URL so the sidebar marks it as the current page.
  */
 const withApp: Decorator = (Story, ctx) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
@@ -28,18 +29,16 @@ const withApp: Decorator = (Story, ctx) => {
   qc.setQueryData(['season', 2026], demoSeason)
   const gateway = createDemoGateway()
   const content = ctx.parameters.app ? (
-    <SidebarProvider defaultOpen={false}>
-      <SidebarInset>
-        <Story />
-      </SidebarInset>
-    </SidebarProvider>
+    <AuthenticatedLayout>
+      <Story />
+    </AuthenticatedLayout>
   ) : (
     <Story />
   )
   const root = createRootRoute({ component: () => content })
   const router = createRouter({
     routeTree: root,
-    history: createMemoryHistory({ initialEntries: ['/'] }),
+    history: createMemoryHistory({ initialEntries: [ctx.parameters.path ?? '/'] }),
   })
   return (
     <QueryClientProvider client={qc}>
