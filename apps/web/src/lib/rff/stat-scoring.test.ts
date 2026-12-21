@@ -53,20 +53,25 @@ describe('stat scoring', () => {
     expect(slotAt(nothing, 0, scored).points).toBe(0)
   })
 
-  it('works out entered scores again when a stat’s worth changes', () => {
+  it('fixes player scoring once the season is under way', () => {
     const season = demoStatsSeason()
-    const before = slotAt(season, 0, scored)
-    const result = saveSettings(season, { ...season.settings, statPoints: { ...season.settings.statPoints, F: { goals: 5, behinds: 1 } } }, season.status)
+    const tackles3 = { ...season.settings, statPoints: { ...season.settings.statPoints, T: { tackles: 3 } } }
 
-    expect(before.points).toBe(13)
-    expect(slotAt(result.season, 0, scored).points).toBe(11)
-    expect(result.detail).toMatch(/scores worked out again/)
-    // Rounds with no stats stay the same objects.
-    expect(result.season.rounds[0]).toBe(season.rounds[0])
+    expect(() => saveSettings(season, tackles3, season.status)).toThrow(/fixed for 2026/)
+    expect(() => saveSettings(season, { ...season.settings, scoreEntry: 'points' }, season.status)).toThrow(/fixed/)
+    // The same values spelt differently (a 0 written out) aren't a change, and other rules still can.
+    const withZero = { ...season.settings, entryFee: 150, statPoints: { ...season.settings.statPoints, M: { disposals: 1, goals: 0 } } }
+    expect(saveSettings(season, withZero, season.status).season.settings.entryFee).toBe(150)
+  })
+
+  it('lets player scoring change until the season starts', () => {
+    const season = { ...demoStatsSeason(), status: 'drafting' as const }
+    const { season: saved } = saveSettings(season, { ...season.settings, statPoints: { ...season.settings.statPoints, T: { tackles: 3 } } }, season.status)
+    expect(saved.settings.statPoints.T).toEqual({ tackles: 3 })
   })
 
   it('rejects a stat worth less than nothing', () => {
-    const season = demoStatsSeason()
+    const season = { ...demoStatsSeason(), status: 'setup' as const }
     expect(() => saveSettings(season, { ...season.settings, statPoints: { ...season.settings.statPoints, F: { goals: -6 } } }, season.status)).toThrow(/less than nothing/)
   })
 

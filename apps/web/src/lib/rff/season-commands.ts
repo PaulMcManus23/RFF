@@ -2,7 +2,7 @@
 // No I/O and no React. The gateway stamps who and when; the API runs the same commands in C#.
 import { CommandError, type CommandResult } from './command'
 import { carryOverLineups } from './lineup-rules'
-import { rescore, scoreEntries, STANDARD_STAT_POINTS } from './stat-scoring'
+import { sameScoring, scoreEntries, scoringFixed, STANDARD_STAT_POINTS } from './stat-scoring'
 import type { Coach, Season, SeasonSettings, SeasonStatus, Slot, StatLine } from './types'
 
 export { CommandError, type CommandResult } from './command'
@@ -32,13 +32,10 @@ export function saveSettings(season: Season, settings: SeasonSettings, status: S
   if (split !== 100) throw new CommandError(`Prize split adds up to ${split}%, needs 100%.`)
   if (Object.values(settings.statPoints).some((p) => Object.values(p).some((v) => (v ?? 0) < 0)))
     throw new CommandError("A stat can't be worth less than nothing.")
-  // Points per stat are a season rule: scores entered as stats follow a change.
-  const { season: rescored, changed } = rescore(season, settings)
-  return {
-    season: { ...rescored, settings, status },
-    action: 'settings',
-    detail: `Season ${season.season} settings saved${changed ? `, ${plural(changed, 'score')} worked out again` : ''}`,
-  }
+  // Every round of a season is scored the same way: player scoring is fixed once it's under way.
+  if (scoringFixed(season.status) && !sameScoring(season.settings, settings))
+    throw new CommandError(`Player scoring is fixed for ${season.season}: it can only change before the season starts.`)
+  return { season: { ...season, settings, status }, action: 'settings', detail: `Season ${season.season} settings saved` }
 }
 
 export type CoachPatch = Partial<Pick<Coach, 'paid' | 'isAdmin' | 'email' | 'owed'>>

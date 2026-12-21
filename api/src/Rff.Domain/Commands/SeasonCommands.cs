@@ -21,11 +21,13 @@ public sealed record SaveSettings(SeasonSettings Settings, SeasonStatus Status) 
             throw new CommandException("A stat can't be worth less than nothing.");
         }
 
-        // Points per stat are a season rule: scores entered as stats follow a change.
-        var (rescored, changed) = StatScoring.Rescore(season, Settings);
-        var detail = $"Season {season.Year} settings saved"
-            + (changed > 0 ? string.Create(CultureInfo.InvariantCulture, $", {changed} score{(changed == 1 ? "" : "s")} worked out again") : "");
-        return new(rescored with { Settings = Settings, Status = Status }, AuditAction.Settings, detail);
+        // Every round of a season is scored the same way: player scoring is fixed once it's under way.
+        if (StatScoring.IsFixed(season.Status) && !StatScoring.SameScoring(season.Settings, Settings))
+        {
+            throw new CommandException($"Player scoring is fixed for {season.Year}: it can only change before the season starts.");
+        }
+
+        return new(season with { Settings = Settings, Status = Status }, AuditAction.Settings, $"Season {season.Year} settings saved");
     }
 }
 

@@ -28,45 +28,18 @@ public static class StatScoring
     }
 
     /// <summary>
-    /// Works out every stat-entered score again (after the points per stat change). Rounds with
-    /// nothing to change stay the same objects, so the store only rewrites what changed.
+    /// Whether a season's scoring is fixed: once it's under way, what each stat is worth and how
+    /// scores are entered can't change, so every round is scored the same way.
     /// </summary>
-    public static (Season Season, int Changed) Rescore(Season season, SeasonSettings settings)
-    {
-        var changed = 0;
-        IReadOnlyList<Slot> Lineup(IReadOnlyList<Slot> slots)
-        {
-            var next = slots.Select(s =>
-            {
-                if (s.Stats is null)
-                {
-                    return s;
-                }
+    public static bool IsFixed(SeasonStatus status) => status is SeasonStatus.InSeason or SeasonStatus.Finals or SeasonStatus.Complete;
 
-                var points = Points(settings, s.Pos, s.Stats);
-                if (points == s.Points)
-                {
-                    return s;
-                }
+    /// <summary>Same scoring: the same entry and the same worth for every stat (a stat left out is 0).</summary>
+    public static bool SameScoring(SeasonSettings a, SeasonSettings b) =>
+        a.ScoreEntry == b.ScoreEntry
+        && Enum.GetValues<Position>().All(p => Enum.GetValues<Stat>().All(st => Worth(a, p, st) == Worth(b, p, st)));
 
-                changed++;
-                return s with { Points = points };
-            }).ToList();
-            return next.SequenceEqual(slots, ReferenceEqualityComparer.Instance) ? slots : next;
-        }
-
-        var rounds = season.Rounds.Select(r =>
-        {
-            var matches = r.Matches.Select(m =>
-            {
-                var home = Lineup(m.HomeLineup);
-                var away = Lineup(m.AwayLineup);
-                return home == m.HomeLineup && away == m.AwayLineup ? m : m with { HomeLineup = home, AwayLineup = away };
-            }).ToList();
-            return matches.SequenceEqual(r.Matches, ReferenceEqualityComparer.Instance) ? r : r with { Matches = matches };
-        }).ToList();
-        return changed == 0 ? (season, 0) : (season with { Rounds = rounds }, changed);
-    }
+    private static int Worth(SeasonSettings settings, Position position, Stat stat) =>
+        settings.StatPoints.GetValueOrDefault(position)?.GetValueOrDefault(stat) ?? 0;
 }
 
 /// <summary>How one score edit lands on a slot, by the season's <see cref="ScoreEntry"/> (strategy).</summary>

@@ -35,7 +35,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - A league, if one is added, goes beside the season in the address and in this one module, so existing links keep working.
 - **Player scores**: a season takes points or stats (`settings.scoreEntry`; strategies `scoreEntries` in `stat-scoring.ts`, `ScoreEntries` in C#).
   - With stats, a slot keeps its `stats` and the command works out `points` from `settings.statPoints` (what each stat is worth at each position). Everything else scores on `points`.
-  - Saving new `statPoints` works out every stat-entered score again. Workbook seasons take points.
+  - Player scoring (`scoreEntry`, `statPoints`) is fixed once a season is under way (`scoringFixed`), so every round scores the same way. Workbook seasons take points.
 - Rule variants are strategy maps, for example `scorers: Record<TeamScoring, LineupScorer>`, not `if` chains.
 - Rules are per-season settings (`season.settings`). Never hard-code them.
 

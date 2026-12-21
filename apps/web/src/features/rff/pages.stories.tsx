@@ -99,7 +99,8 @@ export const ScoresWithStats: Story = {
 }
 export const SeasonSetupWithStats: Story = {
   name: 'Season setup with stats',
-  parameters: { path: '/admin', season: demoStatsSeason() },
+  // Before the season starts, so player scoring can still change.
+  parameters: { path: '/admin', season: { ...demoStatsSeason(), status: 'setup' } },
   render: () => <AdminSeasonPage />,
 }
 export const Lists: Story = {

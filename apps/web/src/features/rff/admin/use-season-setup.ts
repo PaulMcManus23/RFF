@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
 import { money, statusLabels } from '@/lib/rff/labels'
-import { STATS, statLabels } from '@/lib/rff/stat-scoring'
+import { scoringFixed, STATS, statLabels } from '@/lib/rff/stat-scoring'
 import type { Position, ScoreEntry, SeasonSettings, SeasonStatus, SlotCode, Stat, StatLine } from '@/lib/rff/types'
 
 const POSITIONS: { pos: Position; label: string }[] = [
@@ -45,9 +45,7 @@ export function useSeasonSetup() {
   const pool = season.coaches.length * s.entryFee
   const prizePool = pool - regularRounds * s.sowAmount
   const splitTotal = Math.round(s.prizeSplit.reduce((a, b) => a + b, 0) * 100)
-  const statScores = season.rounds
-    .flatMap((r) => r.matches.flatMap((m) => [...m.homeLineup, ...m.awayLineup]))
-    .filter((x) => x.stats).length
+  const fixed = scoringFixed(season.status)
 
   return {
     ready: true as const,
@@ -103,6 +101,7 @@ export function useSeasonSetup() {
       setEmergencies: (on: boolean) => set('slots', slotsFrom(counts, on)),
     },
     scoring: {
+      fixed,
       entry: s.scoreEntry,
       setEntry: (v: string) => set('scoreEntry', v as ScoreEntry),
       entryOptions: [
@@ -120,10 +119,9 @@ export function useSeasonSetup() {
           set: (n: number) => set('statPoints', { ...s.statPoints, [pos]: worth(s.statPoints[pos] ?? {}, stat, n) }),
         })),
       })),
-      help:
-        statScores > 0
-          ? `Saving a change works out the ${statScores} scores entered as stats again.`
-          : 'A stat left at 0 doesn\u2019t score at that position, and isn\u2019t asked for.',
+      help: fixed
+        ? `Fixed for ${season.season}: player scoring can only change before the season starts, so every round is scored the same way.`
+        : 'A stat left at 0 doesn\u2019t score at that position, and isn\u2019t asked for. Fixed once the season starts.',
     },
     completeWarning:
       season.status === 'complete'

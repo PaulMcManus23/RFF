@@ -2,7 +2,8 @@
 // Scoring/StatScoring.cs.
 import { CommandError } from './command'
 import type { ScoreEdit } from './season-commands'
-import type { Position, ScoreEntry, Season, SeasonSettings, Slot, SlotCode, Stat, StatLine, StatPoints } from './types'
+import { isUnderWay } from './seasons'
+import type { Position, ScoreEntry, SeasonSettings, SeasonStatus, Slot, SlotCode, Stat, StatLine, StatPoints } from './types'
 
 export const STATS: Stat[] = ['goals', 'behinds', 'disposals', 'tackles', 'hitouts', 'marks']
 
@@ -42,31 +43,17 @@ export function scoringRuleText(statPoints: StatPoints, pos: Position): string {
 }
 
 /**
- * Works out every stat-entered score again (after the points per stat change). Rounds with nothing
- * to change stay the same objects.
+ * Whether a season's player scoring is fixed: once it's under way, what each stat is worth and how
+ * scores are entered can't change, so every round is scored the same way.
  */
-export function rescore(season: Season, settings: SeasonSettings): { season: Season; changed: number } {
-  let changed = 0
-  const lineup = (slots: Slot[]) => {
-    const next = slots.map((s) => {
-      if (!s.stats) return s
-      const points = statPointsFor(settings, s.pos, s.stats)
-      if (points === s.points) return s
-      changed++
-      return { ...s, points }
-    })
-    return next.every((s, i) => s === slots[i]) ? slots : next
-  }
-  const rounds = season.rounds.map((r) => {
-    const matches = r.matches.map((m) => {
-      const homeLineup = lineup(m.homeLineup)
-      const awayLineup = lineup(m.awayLineup)
-      return homeLineup === m.homeLineup && awayLineup === m.awayLineup ? m : { ...m, homeLineup, awayLineup }
-    })
-    return matches.every((m, i) => m === r.matches[i]) ? r : { ...r, matches }
-  })
-  return changed ? { season: { ...season, rounds }, changed } : { season, changed }
-}
+export const scoringFixed = (status: SeasonStatus) => isUnderWay(status)
+
+const POSITIONS: Position[] = ['F', 'M', 'T', 'R']
+const worth = (settings: SeasonSettings, pos: Position, stat: Stat) => settings.statPoints[pos]?.[stat] ?? 0
+
+/** Same scoring: the same entry and the same worth for every stat (a stat left out is 0). */
+export const sameScoring = (a: SeasonSettings, b: SeasonSettings) =>
+  a.scoreEntry === b.scoreEntry && POSITIONS.every((p) => STATS.every((s) => worth(a, p, s) === worth(b, p, s)))
 
 type ScoreEdits = Omit<ScoreEdit, 'match' | 'side' | 'slot'>
 

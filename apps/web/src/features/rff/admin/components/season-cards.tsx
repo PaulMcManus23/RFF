@@ -172,7 +172,7 @@ export function ScoringCard({ scoring }: { scoring: SeasonSetupVm['scoring'] }) 
       <CardContent className='grid gap-4'>
         <div className='grid gap-1.5'>
           <Label htmlFor='score-entry'>Scores are entered as</Label>
-          <Select value={scoring.entry} onValueChange={scoring.setEntry}>
+          <Select value={scoring.entry} onValueChange={scoring.setEntry} disabled={scoring.fixed}>
             <SelectTrigger id='score-entry' className='w-full'>
               <SelectValue />
             </SelectTrigger>
@@ -208,6 +208,7 @@ export function ScoringCard({ scoring }: { scoring: SeasonSetupVm['scoring'] }) 
                         inputMode='numeric'
                         min={0}
                         value={v.value}
+                        disabled={scoring.fixed}
                         onChange={(e) => v.set(e.target.valueAsNumber || 0)}
                         aria-label={v.label}
                         className='h-8 text-end tabular-nums'

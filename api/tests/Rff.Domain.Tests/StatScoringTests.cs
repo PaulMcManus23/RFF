@@ -73,26 +73,36 @@ public sealed class StatScoringTests
     }
 
     [Fact]
-    public void Changing_what_a_stat_is_worth_works_out_entered_scores_again()
+    public void Player_scoring_is_fixed_once_the_season_is_under_way()
     {
-        var season = new SaveScores(2, [new ScoreEdit(0, MatchSide.Home, 6) { Stats = Stats((Stat.Tackles, 7)) }]).Apply(StatsSeason()).Season;
-        var points = new Dictionary<Position, IReadOnlyDictionary<Stat, int>>(season.Settings.StatPoints)
-        {
-            [Position.T] = Stats((Stat.Tackles, 3)),
-        };
+        var season = StatsSeason();
+        var tackles3 = new Dictionary<Position, IReadOnlyDictionary<Stat, int>>(season.Settings.StatPoints) { [Position.T] = Stats((Stat.Tackles, 3)) };
 
-        var result = new SaveSettings(season.Settings with { StatPoints = points }, season.Status).Apply(season);
+        var error = Assert.Throws<CommandException>(() => new SaveSettings(season.Settings with { StatPoints = tackles3 }, season.Status).Apply(season));
+        Assert.Contains("fixed for 2030", error.Message, StringComparison.Ordinal);
+        Assert.Throws<CommandException>(() => new SaveSettings(season.Settings with { ScoreEntry = ScoreEntry.Points }, season.Status).Apply(season));
 
-        Assert.Equal(21, SlotAt(result.Season, 2, MatchSide.Home, 6).Points);
-        Assert.Contains("1 score worked out again", result.Detail, StringComparison.Ordinal);
-        // Rounds with no stats are untouched (the store only rewrites what changed).
-        Assert.Same(season.Rounds[0], result.Season.Rounds[0]);
+        // The same values spelt differently (a 0 written out) aren't a change, and other rules still can.
+        var withZero = new Dictionary<Position, IReadOnlyDictionary<Stat, int>>(season.Settings.StatPoints) { [Position.M] = Stats((Stat.Disposals, 1), (Stat.Goals, 0)) };
+        var saved = new SaveSettings(season.Settings with { StatPoints = withZero, EntryFee = 150 }, season.Status).Apply(season);
+        Assert.Equal(150, saved.Season.Settings.EntryFee);
+    }
+
+    [Fact]
+    public void Player_scoring_can_change_until_the_season_starts()
+    {
+        var season = StatsSeason() with { Status = SeasonStatus.Drafting };
+        var tackles3 = new Dictionary<Position, IReadOnlyDictionary<Stat, int>>(season.Settings.StatPoints) { [Position.T] = Stats((Stat.Tackles, 3)) };
+
+        var saved = new SaveSettings(season.Settings with { StatPoints = tackles3 }, season.Status).Apply(season).Season;
+
+        Assert.Equal(3, saved.Settings.StatPoints[Position.T][Stat.Tackles]);
     }
 
     [Fact]
     public void A_stat_cannot_be_worth_less_than_nothing()
     {
-        var season = StatsSeason();
+        var season = StatsSeason() with { Status = SeasonStatus.Setup };
         var points = new Dictionary<Position, IReadOnlyDictionary<Stat, int>> { [Position.F] = Stats((Stat.Goals, -6)) };
         Assert.Throws<CommandException>(() => new SaveSettings(season.Settings with { StatPoints = points }, season.Status).Apply(season));
     }
