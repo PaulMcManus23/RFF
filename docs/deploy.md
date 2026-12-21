@@ -53,8 +53,8 @@ and deploys `main`. Deploying runs `infra/deploy.ps1`, which:
    - `RFF_AGENT_TOKEN_HASHES` (optional): comma-separated token hashes for Claude's MCP server.
      See [docs/claude.md](claude.md).
 
-   Use letters, digits and symbols other than `;`, `'` and `"` in the passwords (they go into a
-   connection string).
+   Any characters work in the passwords: the deploy quotes them where they go into a connection
+   string.
 4. **First deploy.** Push to `main`, or run the CI workflow by hand (Actions, CI, Run workflow, on
    `main`).
 
