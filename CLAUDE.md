@@ -11,6 +11,8 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 - Tests, stories and screenshots use made-up seasons: `src/test-fixtures/demo-season.ts` on the web, `TestSeason.cs` in C#.
 - Workbook exports (`season-{year}.json`, `season-{year}.expected.json`) also live in `apps/web/public/data/`, as do the workbooks and `people.json` (name spellings that map to one person).
 - `pnpm build:swa` (the deployed site) drops `public/data` from `dist`. Keep it that way.
+  - It also builds Storybook into `dist/storybook` (served at `/storybook/`, sign-in required). Storybook uses `.storybook/vite.config.ts`, which turns off `public/`, because Storybook copies the public folder, data and all.
+  - `scripts/check-no-league-data.mjs dist` ends the build and fails it if league data got in.
 
 ## Architecture (SOLID, MVVM)
 

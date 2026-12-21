@@ -3,7 +3,11 @@ import type { StorybookConfig } from '@storybook/react-vite'
 const config: StorybookConfig = {
   stories: ['../src/**/*.stories.@(ts|tsx)'],
   addons: ['@storybook/addon-themes', '@storybook/addon-a11y'],
-  framework: { name: '@storybook/react-vite', options: {} },
+  framework: {
+    name: '@storybook/react-vite',
+    // Without public/ (see vite.config.ts here): no league data in a Storybook build.
+    options: { builder: { viteConfigPath: '.storybook/vite.config.ts' } },
+  },
   core: { disableTelemetry: true },
   staticDirs: [{ from: '../public/images', to: '/images' }],
   async viteFinal(config) {

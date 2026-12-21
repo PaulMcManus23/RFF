@@ -95,6 +95,10 @@ the web app's auth is pluggable for when that's wanted.
 
 - **Cold starts.** The database pauses after an hour idle. The first request after that waits while
   it resumes (up to about a minute); the API retries rather than failing.
+- **Storybook ships with the site**, at `/storybook/`, for anyone signed in. `pnpm build:swa`
+  builds it into `dist/storybook` from the made-up demo seasons, then
+  `scripts/check-no-league-data.mjs` fails the build if `dist` holds any league data (a `data`
+  folder, a workbook, `people.json` or a season export).
 - **Preview environments are off**, because they'd share the one database. Deploy from `main`.
 - **Backups**: the free database keeps 7 days of point-in-time restore on local redundancy.
 - **One free SignalR per subscription.** Azure allows only one Free SignalR Service in a

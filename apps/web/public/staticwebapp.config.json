@@ -13,6 +13,15 @@
       "statusCode": 404
     },
     {
+      "route": "/storybook*",
+      "allowedRoles": [
+        "authenticated"
+      ],
+      "headers": {
+        "X-Frame-Options": "SAMEORIGIN"
+      }
+    },
+    {
       "route": "/api/agent/*",
       "allowedRoles": [
         "anonymous"
@@ -28,6 +37,7 @@
   "navigationFallback": {
     "rewrite": "/index.html",
     "exclude": [
+      "/storybook/*",
       "/assets/*",
       "/images/*",
       "/*.{png,svg,ico,webmanifest,json,js,css}"
