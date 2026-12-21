@@ -21,7 +21,8 @@
     "test:browser:install": "playwright install chromium --with-deps",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build -o storybook-static --quiet",
-    "screenshots": "pnpm build-storybook && node scripts/screenshots.mjs"
+    "screenshots": "pnpm build-storybook && node scripts/screenshots.mjs",
+    "icons": "node scripts/icons.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

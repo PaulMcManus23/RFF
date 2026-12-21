@@ -144,6 +144,40 @@ describe('scheduling finals', () => {
   })
 })
 
+describe('top 5 finals (McIntyre)', () => {
+  const top5 = (): Season => ({ ...regularDone(), settings: { ...demoSeason.settings, finalsFormat: 'top5' } })
+  const scoreLast = (season: Season): Season => ({
+    ...season,
+    rounds: season.rounds.map((r, i) => (i === season.rounds.length - 1 ? playLike(r, season.rounds[0]) : r)),
+  })
+
+  it('plays 2nd v 3rd and 4th v 5th, then brings in 1st against the winner of 2v3', () => {
+    const top = ladder(top5()).map((r) => r.coach.id)
+    let season = scheduleFinals(top5()).season
+    const week1 = season.rounds.slice(-1)[0]!
+    expect(week1.matches.map((m) => [m.home, m.away])).toEqual([[top[1], top[2]], [top[3], top[4]]])
+
+    season = scoreLast(season)
+    const week2 = scheduleFinals(season).season.rounds.slice(-1)[0]!
+    expect(week2).toMatchObject({ stage: 'finals2', name: 'Finals week 2' })
+    expect(week2.matches[0].home).toBe(top[0])
+    expect(week2.matches.map((m) => [m.home, m.away])).toEqual(finalsFormat('top5').pairings(season, 'finals2').map((p) => [p.home, p.away]))
+  })
+
+  it('runs to a grand final, and places like the top 4', () => {
+    let season = top5()
+    for (const stage of ['finals1', 'finals2', 'prelim', 'grand']) {
+      season = scoreLast(scheduleFinals(season).season)
+      expect(season.rounds.slice(-1)[0].stage).toBe(stage)
+    }
+    expect(nextFinalsStage(season)).toBeNull()
+    const grand = season.rounds.slice(-1)[0].matches[0]
+    const place = placings(season)
+    expect([place.first, place.second].sort()).toEqual([grand.home, grand.away].sort())
+    expect(place.third).toBeDefined()
+  })
+})
+
 describe('placings', () => {
   it('decides a drawn grand final by the drawn-final rule', () => {
     const grand = demoSeason.rounds.find((r) => r.stage === 'grand')!

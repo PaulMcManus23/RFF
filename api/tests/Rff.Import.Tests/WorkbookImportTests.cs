@@ -1,3 +1,4 @@
+using Rff.Domain.Commands;
 using Rff.Domain.Scoring;
 
 namespace Rff.Import.Tests;
@@ -25,6 +26,29 @@ public sealed class WorkbookImportTests : IDisposable
         Assert.Equal(4, Season.Rounds[0].Matches.Count);
         Assert.Equal(2, Season.Rounds[21].Matches.Count);
     }
+
+    [Fact]
+    public void Reads_the_2024_layout_of_18_rounds_ten_coaches_and_a_top_five()
+    {
+        var path2024 = TestWorkbook.Save2024();
+        try
+        {
+            var season = WorkbookImport.Read(path2024, 2024).Season;
+            Assert.Equal(22, season.Rounds.Count);
+            Assert.Equal([Stage.Finals1, Stage.Finals2, Stage.Prelim, Stage.Grand], season.Rounds.Skip(18).Select(r => r.Stage));
+            Assert.Equal(5, season.Rounds[0].Matches.Count);
+            Assert.Equal(10, season.Coaches.Count);
+            Assert.Equal((FinalsFormat.Top5, 100m), (season.Settings.FinalsFormat, season.Settings.EntryFee));
+        }
+        finally
+        {
+            File.Delete(path2024);
+        }
+    }
+
+    [Fact]
+    public void Without_an_entry_fee_column_the_default_and_a_top_four_apply() =>
+        Assert.Equal((FinalsFormat.Top4, CreateSeason.DefaultSettings.EntryFee), (Season.Settings.FinalsFormat, Season.Settings.EntryFee));
 
     [Fact]
     public void Works_out_the_scoring_rule_from_the_workbooks_own_totals()

@@ -38,6 +38,7 @@ export function loserOf(season: Season, match: Match): string | undefined {
 const stageNames: Record<Stage, string> = {
   regular: 'Regular season',
   finals1: 'Week 1',
+  finals2: 'Week 2',
   prelim: 'Preliminary final',
   grand: 'Grand final',
 }
@@ -90,7 +91,53 @@ const top4: FinalsFormat = {
   },
 }
 
-const formats: Partial<Record<SeasonSettings['finalsFormat'], FinalsFormat>> = { top4 }
+/**
+ * Top 5 (McIntyre final five), as played in 2024. Week 1: 2v3 and 4v5, 1st has the week off.
+ * Week 2: 1st against the winner of 2v3 (winner straight to the grand final), and the loser of
+ * 2v3 against the winner of 4v5. Prelim: loser of 1st's game against the winner of the other.
+ * Grand final: winner of 1st's game against the prelim winner.
+ */
+const top5: FinalsFormat = {
+  stages: ['finals1', 'finals2', 'prelim', 'grand'],
+  pairings: (season, stage) => {
+    const top = () => {
+      const ids = ladder(season).slice(0, 5).map((r) => r.coach.id)
+      if (ids.length < 5) throw new CommandError('A top 5 finals series needs at least five coaches.')
+      return ids
+    }
+    switch (stage) {
+      case 'finals1': {
+        const t = top()
+        return [
+          { home: t[1], away: t[2] },
+          { home: t[3], away: t[4] },
+        ]
+      }
+      case 'finals2': {
+        const week1 = played(season, 'finals1', 2)
+        return [
+          { home: top()[0], away: decided(winnerOf(season, week1[0])) },
+          { home: decided(loserOf(season, week1[0])), away: decided(winnerOf(season, week1[1])) },
+        ]
+      }
+      case 'prelim': {
+        const week2 = played(season, 'finals2', 2)
+        return [{ home: decided(loserOf(season, week2[0])), away: decided(winnerOf(season, week2[1])) }]
+      }
+      case 'grand': {
+        const first = played(season, 'finals2', 2)[0]
+        const prelim = played(season, 'prelim', 1)[0]
+        return [{ home: decided(winnerOf(season, first)), away: decided(winnerOf(season, prelim)) }]
+      }
+      default:
+        throw new CommandError(`${stageNames[stage]} isn't part of a top 5 finals series.`)
+    }
+  },
+  // The grand final decides 1st and 2nd; the prelim loser is 3rd.
+  placings: (season) => top4.placings(season),
+}
+
+const formats: Partial<Record<SeasonSettings['finalsFormat'], FinalsFormat>> = { top4, top5 }
 
 export function finalsFormat(format: SeasonSettings['finalsFormat']): FinalsFormat {
   const f = formats[format]

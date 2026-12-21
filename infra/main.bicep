@@ -49,7 +49,8 @@ resource sql 'Microsoft.Sql/servers@2023-08-01' = {
   }
 
   // Managed Functions have no fixed outbound address or managed identity, so the server lets in
-  // Azure services (this also covers the hosted pipeline agents). Sign-in still needs a password.
+  // Azure services. Sign-in still needs a password. GitHub runners aren't always on Azure IPs:
+  // deploy.ps1 adds a rule for the runner's own IP while it migrates.
   resource azure 'firewallRules' = {
     name: 'AllowAllWindowsAzureIps'
     properties: {
@@ -118,7 +119,8 @@ resource web 'Microsoft.Web/staticSites@2024-04-01' = {
     properties: union(
       {
         // Connection Timeout is long because the database may be waking from auto-pause.
-        ConnectionStrings__Rff: 'Server=tcp:${sql.properties.fullyQualifiedDomainName},1433;Database=${name};User ID=${sqlAppLogin};Password=${sqlAppPassword};Encrypt=True;Connection Timeout=60'
+        // The password is double-quoted (inner quotes doubled), so ; ' and " in it can't break the string.
+        ConnectionStrings__Rff: 'Server=tcp:${sql.properties.fullyQualifiedDomainName},1433;Database=${name};User ID=${sqlAppLogin};Password="${replace(sqlAppPassword, '"', '""')}";Encrypt=True;Connection Timeout=60'
       },
       reduce(range(0, length(adminEmails)), {}, (all, i) => union(all, { 'League__AdminEmails__${i}': adminEmails[i] })),
       reduce(range(0, length(agentTokenHashes)), {}, (all, i) => union(all, { 'League__AgentTokenHashes__${i}': agentTokenHashes[i] })),

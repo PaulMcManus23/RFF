@@ -44,7 +44,7 @@ export type Match = {
  */
 export type TeamScoring = 'emergencies' | 'best-of'
 
-export type Stage = 'regular' | 'finals1' | 'prelim' | 'grand'
+export type Stage = 'regular' | 'finals1' | 'finals2' | 'prelim' | 'grand'
 
 export type Round = {
   round: number

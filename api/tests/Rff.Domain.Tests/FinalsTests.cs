@@ -45,6 +45,45 @@ public class FinalsTests
     public void Formats_not_built_yet_are_refused() =>
         Assert.Throws<CommandException>(() => FinalsFormats.For(FinalsFormat.Top6));
 
+    private static readonly IFinalsFormat Top5 = FinalsFormats.For(FinalsFormat.Top5);
+
+    // Ladder: alex, casey, billie, drew, then erin (no games). Week 1: billie beats casey, erin
+    // beats drew. Week 2: alex beats billie, casey beats erin. Prelim: casey beats billie. Grand
+    // final: alex beats casey.
+    private static Season FiveCoaches() => Build() with
+    {
+        Coaches = [.. Build().Coaches, new Coach("erin", "erin", "Erin", 5, 0, false)],
+    };
+
+    private static Season FivePlayed() => FiveCoaches().WithFinals(
+        new Round(4, Stage.Finals1, "Finals week 1", [Game("casey", 9, "billie", 10), Game("drew", 9, "erin", 10)]),
+        new Round(5, Stage.Finals2, "Finals week 2", [Game("alex", 10, "billie", 9), Game("casey", 10, "erin", 9)]),
+        new Round(6, Stage.Prelim, "Preliminary final", [Game("billie", 9, "casey", 10)]),
+        new Round(7, Stage.Grand, "Grand final", [Game("alex", 10, "casey", 9)]));
+
+    [Fact]
+    public void Top_five_week_one_is_second_v_third_and_fourth_v_fifth() =>
+        Assert.Equal([new Pairing("casey", "billie"), new Pairing("drew", "erin")], Top5.Pairings(FiveCoaches(), Stage.Finals1));
+
+    [Fact]
+    public void Top_five_week_two_brings_in_first_against_the_winner_of_two_v_three() =>
+        Assert.Equal([new Pairing("alex", "billie"), new Pairing("casey", "erin")], Top5.Pairings(FivePlayed(), Stage.Finals2));
+
+    [Fact]
+    public void Top_five_prelim_is_the_loser_of_firsts_game_against_the_other_winner() =>
+        Assert.Equal([new Pairing("billie", "casey")], Top5.Pairings(FivePlayed(), Stage.Prelim));
+
+    [Fact]
+    public void Top_five_grand_final_is_the_winner_of_firsts_game_against_the_prelim_winner()
+    {
+        Assert.Equal([new Pairing("alex", "casey")], Top5.Pairings(FivePlayed(), Stage.Grand));
+        Assert.Equal(new Placings("alex", "casey", "billie"), Top5.Placings(FivePlayed()));
+    }
+
+    [Fact]
+    public void Top_five_needs_five_coaches() =>
+        Assert.Throws<CommandException>(() => Top5.Pairings(Build(), Stage.Finals1));
+
     [Fact]
     public void Money_pays_the_prize_split_and_score_of_the_week()
     {

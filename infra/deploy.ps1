@@ -5,8 +5,9 @@
 
 .DESCRIPTION
   1. Deploys infra/main.bicep to the resource group (Static Web App, SQL server, free database).
-  2. Runs `rff migrate` as the SQL admin, then `rff app-user` so the API signs in as a
-     read/write user that can't change the schema.
+  2. Opens the SQL firewall to this machine's IP, runs `rff migrate` as the SQL admin, then
+     `rff app-user` so the API signs in as a read/write user that can't change the schema, and
+     closes the firewall again.
   3. In GitHub Actions, sets the step outputs swa-token (masked) for the Static Web Apps deploy
      action, and web-url.
 
@@ -53,11 +54,24 @@ $builder['Encrypt'] = 'True'
 $builder['Connection Timeout'] = '120'
 $env:RFF_SQL = $builder.ConnectionString
 
-$rff = Join-Path $Tools 'rff.dll'
-Write-Host 'Migrating the database...'
-dotnet $rff migrate
-dotnet $rff app-user --name $AppLogin
-Remove-Item Env:RFF_SQL
+# AllowAllWindowsAzureIps lets the API in, but not every GitHub-hosted runner has an Azure IP
+# (SQL error 40615). Let this machine's IP in for the migration only.
+$sqlName = $server.Split('.')[0]
+$ruleName = "deploy-$(Get-Date -Format yyyyMMddHHmmss)"
+$ip = (Invoke-RestMethod -Uri 'https://api.ipify.org').ToString().Trim()
+Write-Host "Letting $ip through the SQL firewall for the migration..."
+az sql server firewall-rule create --resource-group $ResourceGroup --server $sqlName --name $ruleName `
+    --start-ip-address $ip --end-ip-address $ip --output none
+try {
+    $rff = Join-Path $Tools 'rff.dll'
+    Write-Host 'Migrating the database...'
+    dotnet $rff migrate
+    dotnet $rff app-user --name $AppLogin
+}
+finally {
+    Remove-Item Env:RFF_SQL -ErrorAction SilentlyContinue
+    az sql server firewall-rule delete --resource-group $ResourceGroup --server $sqlName --name $ruleName --output none
+}
 
 if ($env:GITHUB_OUTPUT) {
     $token = az staticwebapp secrets list --name $web --resource-group $ResourceGroup --query properties.apiKey --output tsv

@@ -10,23 +10,38 @@ internal static class TestWorkbook
 {
     public static readonly string[] Coaches = ["Alex", "Billie", "Casey", "Drew", "Erin", "Frankie", "Gus", "Hal"];
 
+    /// <summary>The 2024 layout's two extra coaches.</summary>
+    public static readonly string[] TenCoaches = [.. Coaches, "Ivy", "Jo"];
+
     private static readonly string[] Positions = ["F", "F", "F", "M", "M", "M", "T", "R", "EF", "EM", "ET", "ER"];
     private static readonly (int Row, string Name, string Score)[] Sides =
-        [(2, "B", "C"), (2, "E", "F"), (2, "I", "J"), (2, "L", "M"), (2, "P", "Q"), (2, "S", "T"), (17, "B", "C"), (17, "E", "F")];
+        [(2, "B", "C"), (2, "E", "F"), (2, "I", "J"), (2, "L", "M"), (2, "P", "Q"), (2, "S", "T"), (17, "B", "C"), (17, "E", "F"), (17, "I", "J"), (17, "L", "M")];
 
-    public static string Save()
+    /// <summary>The layout used from 2025: 8 coaches, 21 rounds and a top 4.</summary>
+    public static string Save() => Save(Coaches, 21, topFive: false, entryFee: null);
+
+    /// <summary>The 2024 layout: 10 coaches, 18 rounds, a top 5 (with "Final wk2") and a $100 entry fee.</summary>
+    public static string Save2024() => Save(TenCoaches, 18, topFive: true, entryFee: 100);
+
+    private static string Save(string[] coaches, int rounds, bool topFive, decimal? entryFee)
     {
         using var workbook = new XLWorkbook();
-        for (var round = 1; round <= 21; round++)
+        for (var round = 1; round <= rounds; round++)
         {
-            RoundSheet(workbook.AddWorksheet($"R{round}"), round, 8);
+            RoundSheet(workbook.AddWorksheet($"R{round}"), round, coaches.Length);
         }
 
-        RoundSheet(workbook.AddWorksheet("Final wk1"), 22, 4);
-        RoundSheet(workbook.AddWorksheet("Prelim Final"), 23, 2);
-        RoundSheet(workbook.AddWorksheet("GF - Test Bowl"), 24, 2);
-        Lists(workbook.AddWorksheet("Lists"));
-        Ladder(workbook.AddWorksheet("Ladder"));
+        var final = rounds;
+        RoundSheet(workbook.AddWorksheet("Final wk1"), ++final, 4);
+        if (topFive)
+        {
+            RoundSheet(workbook.AddWorksheet("Final wk2"), ++final, 4);
+        }
+
+        RoundSheet(workbook.AddWorksheet("Prelim Final"), ++final, 2);
+        RoundSheet(workbook.AddWorksheet("GF - Test Bowl"), ++final, 2);
+        Lists(workbook.AddWorksheet("Lists"), coaches);
+        Ladder(workbook.AddWorksheet("Ladder"), coaches, rounds, entryFee);
         Results(workbook.AddWorksheet("Results"));
         Players(workbook.AddWorksheet("Players"));
         Honours(workbook.AddWorksheet("HONOUR ROLL"));
@@ -46,7 +61,7 @@ internal static class TestWorkbook
         for (var s = 0; s < sides; s++)
         {
             var (row, name, score) = Sides[s];
-            var coach = Coaches[s];
+            var coach = TenCoaches[s];
             sheet.Cell($"{name}{row}").Value = coach;
             for (var i = 0; i < 12; i++)
             {
@@ -68,22 +83,22 @@ internal static class TestWorkbook
     }
 
     /// <summary>Two picks each and a change pick; Alex's pick 2 is delisted (red). A notes column follows the coaches.</summary>
-    private static void Lists(IXLWorksheet sheet)
+    private static void Lists(IXLWorksheet sheet, string[] coaches)
     {
-        for (var c = 0; c < Coaches.Length; c++)
+        for (var c = 0; c < coaches.Length; c++)
         {
-            sheet.Cell(2, c + 2).Value = Coaches[c];
+            sheet.Cell(2, c + 2).Value = coaches[c];
         }
 
-        sheet.Cell(2, Coaches.Length + 2).Value = "-notes-";
-        sheet.Cell(4, Coaches.Length + 2).Value = "Not a player (ADE)";
+        sheet.Cell(2, coaches.Length + 2).Value = "-notes-";
+        sheet.Cell(4, coaches.Length + 2).Value = "Not a player (ADE)";
         sheet.Cell(4, 1).Value = 1;
         sheet.Cell(5, 1).Value = 2;
         sheet.Cell(6, 1).Value = "D1";
-        for (var c = 0; c < Coaches.Length; c++)
+        for (var c = 0; c < coaches.Length; c++)
         {
-            sheet.Cell(4, c + 2).Value = $"{Coaches[c]} Pick 1 (Sydney)";
-            sheet.Cell(5, c + 2).Value = $"{Coaches[c]} Pick 2 (SYD)";
+            sheet.Cell(4, c + 2).Value = $"{coaches[c]} Pick 1 (Sydney)";
+            sheet.Cell(5, c + 2).Value = $"{coaches[c]} Pick 2 (SYD)";
         }
 
         sheet.Cell(5, 2).Style.Fill.BackgroundColor = XLColor.FromArgb(255, 255, 0, 0);
@@ -91,22 +106,27 @@ internal static class TestWorkbook
     }
 
     /// <summary>Alex is paid 2 scores of the week on the Ladder but the Results sheet awards one.</summary>
-    private static void Ladder(IXLWorksheet sheet)
+    private static void Ladder(IXLWorksheet sheet, string[] coaches, int rounds, decimal? entryFee)
     {
         sheet.Cell(2, 1).Value = "Draft position";
-        for (var i = 0; i < Coaches.Length; i++)
+        for (var i = 0; i < coaches.Length; i++)
         {
             var r = i + 3;
-            sheet.Cell(r, 1).Value = Coaches.Length - i;
-            sheet.Cell(r, 2).Value = Coaches[i];
-            sheet.Cell(r, 3).Value = 21;
-            sheet.Cell(r, 4).Value = 21 - i;
+            sheet.Cell(r, 1).Value = coaches.Length - i;
+            sheet.Cell(r, 2).Value = coaches[i];
+            sheet.Cell(r, 3).Value = rounds;
+            sheet.Cell(r, 4).Value = rounds - i;
             sheet.Cell(r, 5).Value = i;
             sheet.Cell(r, 6).Value = 0;
             sheet.Cell(r, 8).Value = 1700;
-            sheet.Cell(r, 9).Value = (21 - i) * 4;
+            sheet.Cell(r, 9).Value = (rounds - i) * 4;
             sheet.Cell(r, 11).Value = i == 0 ? 2 : 0;
             sheet.Cell(r, 14).Value = i == 0 ? 25.5 : 0;
+            if (entryFee is { } fee)
+            {
+                sheet.Cell(r, 15).Value = fee;
+            }
+
             sheet.Cell(r, 20).Value = i == 0 ? "NO" : "YES";
         }
     }

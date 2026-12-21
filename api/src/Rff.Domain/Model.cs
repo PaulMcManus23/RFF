@@ -56,7 +56,7 @@ public enum TeamScoring
     BestOf,
 }
 
-public enum Stage { Regular, Finals1, Prelim, Grand }
+public enum Stage { Regular, Finals1, Finals2, Prelim, Grand }
 
 public enum SeasonStatus { Setup, Drafting, InSeason, Finals, Complete }
 

@@ -8,13 +8,15 @@ Everything runs on free tiers:
 | Database | Azure SQL Database **free offer** (serverless GP, 100k vCore-seconds and 32 GB a month) | Free; pauses for the rest of the month instead of billing if the allowance runs out |
 | Live updates (draft picks, scores) | Azure SignalR Service **Free** in Serverless mode (20 connections, 20,000 messages a day) | Free |
 
-The GitHub workflow (`.github/workflows/ci.yml`) builds and tests every push and pull request,
-and deploys `main`. Deploying runs `infra/deploy.ps1`, which:
+The GitHub workflow (`.github/workflows/ci.yml`) builds, tests and deploys every push to `main`.
+Pull requests don't run it; start it by hand (Actions, CI, Run workflow) to check a branch.
+Deploying runs `infra/deploy.ps1`, which:
 
 1. deploys `infra/main.bicep` (the Static Web App, the SQL server, the free database and the free
    SignalR Service),
-2. runs `rff migrate` as the SQL admin, then `rff app-user` so the API signs in as a user that can
-   read and write data but not change the schema,
+2. lets the runner's IP through the SQL firewall, runs `rff migrate` as the SQL admin, then
+   `rff app-user` so the API signs in as a user that can read and write data but not change the
+   schema, and closes the firewall again,
 3. hands the site and the prebuilt API to the Static Web Apps deploy action.
 
 ## One-off setup
@@ -23,8 +25,19 @@ and deploys `main`. Deploying runs `infra/deploy.ps1`, which:
    region; the Static Web App goes in `eastasia` (the nearest region it offers).
 2. **Azure sign-in for GitHub** (OIDC: no Azure secret is stored in GitHub).
    - Create an Entra app registration, and give it **Contributor** on the resource group.
-   - Add a federated credential to it: GitHub Actions, this repo, entity **Environment**, name
-     `production` (subject `repo:<owner>/RFF:environment:production`).
+   - Add a federated credential to it (Certificates & secrets, Federated credentials, **Other
+     issuer**), issuer `https://token.actions.githubusercontent.com`, audience
+     `api://AzureADTokenExchange`, and this subject:
+
+     ```text
+     repo:<owner>@<owner-id>/RFF@<repo-id>:environment:production
+     ```
+
+     GitHub puts the owner's and repo's numeric IDs in the subject, so the portal's "GitHub
+     Actions" template (`repo:<owner>/RFF:...`) doesn't match and sign-in fails with
+     `AADSTS700213: No matching federated identity record`. Get the IDs with
+     `gh api repos/<owner>/RFF --jq '"\(.owner.id) \(.id)"'`. If a deploy still fails with
+     AADSTS700213, the error message quotes the subject GitHub sent: use that.
 3. **GitHub environment** `production` (repo Settings, Environments). Add required reviewers if you
    want to approve each deploy, and limit deployment branches to `main`.
 
@@ -42,8 +55,8 @@ and deploys `main`. Deploying runs `infra/deploy.ps1`, which:
    - `RFF_AGENT_TOKEN_HASHES` (optional): comma-separated token hashes for Claude's MCP server.
      See [docs/claude.md](claude.md).
 
-   Use letters, digits and symbols other than `;`, `'` and `"` in the passwords (they go into a
-   connection string).
+   Any characters work in the passwords: the deploy quotes them where they go into a connection
+   string.
 4. **First deploy.** Push to `main`, or run the CI workflow by hand (Actions, CI, Run workflow, on
    `main`).
 
@@ -69,7 +82,8 @@ season), not from a spreadsheet.
 
 ## Sign-in
 
-Static Web Apps Free signs people in with Microsoft or GitHub. The API gets the sign-in from SWA
+Static Web Apps Free signs people in with Microsoft. GitHub sign-in is blocked in
+`staticwebapp.config.json`, so it's one identity per person. The API gets the sign-in from SWA
 and maps it to a coach: an admin links each coach's sign-in on the Coaches admin page. Until then
 the person sees "not linked to a coach yet".
 

@@ -1,23 +1,25 @@
-import { type SVGProps } from 'react'
+import { type ComponentProps } from 'react'
 import { cn } from '@/lib/utils'
+import mark from './rff-mark.svg'
 
-/** A footy (Sherrin-style ball) mark. */
-export function Logo({ className, ...props }: SVGProps<SVGSVGElement>) {
+/**
+ * The RFF mark: an interlocked RFF woven through a footy. Drawn in the text colour
+ * (the SVG is a mask), so set it with `text-*`. Regenerate the art with `pnpm icons`.
+ */
+export function Logo({ className, style, ...props }: ComponentProps<'span'>) {
   return (
-    <svg
-      viewBox='0 0 24 24'
-      xmlns='http://www.w3.org/2000/svg'
-      fill='none'
-      stroke='currentColor'
-      strokeWidth='1.8'
-      strokeLinecap='round'
-      className={cn('size-6', className)}
+    <span
+      role='img'
+      aria-label='RFF'
+      className={cn('inline-block size-6 shrink-0 bg-current', className)}
+      style={{
+        maskImage: `url("${mark}")`,
+        maskSize: 'contain',
+        maskRepeat: 'no-repeat',
+        maskPosition: 'center',
+        ...style,
+      }}
       {...props}
-    >
-      <title>RFF</title>
-      <ellipse cx='12' cy='12' rx='10' ry='6.2' transform='rotate(-35 12 12)' />
-      <path d='M8.6 15.4 15.4 8.6' />
-      <path d='M10.4 11.2l2.4 2.4M11.8 9.8l2.4 2.4M9 12.6l2.4 2.4' />
-    </svg>
+    />
   )
 }

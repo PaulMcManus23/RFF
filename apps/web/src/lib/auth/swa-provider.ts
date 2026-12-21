@@ -20,7 +20,8 @@ export class NotLinkedError extends Error {
 }
 
 /**
- * Azure Static Web Apps built-in auth (Free tier: Microsoft Entra ID, GitHub).
+ * Azure Static Web Apps built-in auth, Microsoft only (the GitHub provider is blocked in
+ * staticwebapp.config.json).
  * Sign-in is a redirect to /.auth/login/{provider}; the platform sets a cookie and
  * forwards x-ms-client-principal to the API, which maps the sign-in to a coach.
  */
@@ -28,7 +29,6 @@ export const swaProvider: AuthProvider = {
   kind: 'swa',
   options: [
     { id: 'aad', label: 'Sign in with Microsoft' },
-    { id: 'github', label: 'Sign in with GitHub' },
   ],
   usesPinForm: false,
   async signIn(req) {

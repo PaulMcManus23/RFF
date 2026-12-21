@@ -66,6 +66,7 @@ export function makeFixture(season: Season, rounds: number): CommandResult {
 
 const defaultFinalNames: Partial<Record<Stage, string>> = {
   finals1: 'Finals week 1',
+  finals2: 'Finals week 2',
   prelim: 'Preliminary final',
   grand: 'Grand final',
 }

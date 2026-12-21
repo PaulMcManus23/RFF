@@ -58,6 +58,7 @@ public static class Fixture
     public static string DefaultName(Stage stage) => stage switch
     {
         Stage.Finals1 => "Finals week 1",
+        Stage.Finals2 => "Finals week 2",
         Stage.Prelim => "Preliminary final",
         Stage.Grand => "Grand final",
         _ => stage.ToString(),

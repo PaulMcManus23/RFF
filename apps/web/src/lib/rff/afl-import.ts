@@ -21,6 +21,8 @@ const ALIASES: Record<string, string> = {
   'PORT ADELAIDE': 'PTA', PORT: 'PTA', PA: 'PTA', RICHMOND: 'RIC', 'ST KILDA': 'STK', STKILDA: 'STK',
   SYDNEY: 'SYD', SWANS: 'SYD', 'WEST COAST': 'WCE', EAGLES: 'WCE', 'WESTERN BULLDOGS': 'WBD',
   BULLDOGS: 'WBD', WB: 'WBD', FOOTSCRAY: 'WBD',
+  // Short names (the 2024 workbook).
+  ADEL: 'ADE', BRIS: 'BRI', CARL: 'CAR', COLL: 'COL', FREO: 'FRE', GEEL: 'GEE', MELB: 'MEL', RICH: 'RIC',
 }
 
 export function clubCode(raw: string): string | null {
@@ -28,6 +30,10 @@ export function clubCode(raw: string): string | null {
   if (CLUBS[s]) return s
   return ALIASES[s] ?? null
 }
+
+// Players are matched on name and club, ignoring case: two players can share a name at different clubs.
+const importKey = (player: string, club: string | null) => `${player.toLowerCase()}|${club ?? ''}`
+const nameKey = (player: string) => player.toLowerCase()
 
 export type ImportRow = { player: string; club: string }
 export type ParseResult = { rows: ImportRow[]; errors: { line: number; text: string; reason: string }[] }
@@ -55,7 +61,7 @@ export function parseAflList(text: string): ParseResult {
     const code = clubCode(club)
     if (!code) return errors.push({ line: i + 1, text: line, reason: `Unknown club "${club}"` })
     const player = name.replace(/\s+/g, ' ').trim()
-    const k = player.toLowerCase()
+    const k = importKey(player, code)
     if (seen.has(k)) return errors.push({ line: i + 1, text: line, reason: 'Listed twice' })
     seen.add(k)
     rows.push({ player, club: code })
@@ -72,31 +78,47 @@ export type ImportDiff = {
   unchanged: number
 }
 
-/** Matches players by name (case-insensitive): the AFL lists have no shared ids with old data. */
+function countBy<T>(items: T[], key: (item: T) => string) {
+  const counts = new Map<string, number>()
+  for (const item of items) counts.set(key(item), (counts.get(key(item)) ?? 0) + 1)
+  return counts
+}
+
+/**
+ * Matches each row to the pool on name and club. A row with no such match is a trade when its name is
+ * left unmatched exactly once in the pool and once in the import; otherwise it's new. AFL lists share
+ * no ids with old data.
+ */
 export function diffAflList(season: Season, rows: ImportRow[]): ImportDiff {
-  const pool = new Map(season.players.map((p) => [p.player.toLowerCase(), p]))
-  const incoming = new Map(rows.map((r) => [r.player.toLowerCase(), r]))
+  const exact = new Set(rows.map((r) => importKey(r.player, r.club)))
+  const unmatchedPool = season.players.filter((p) => !exact.has(importKey(p.player, p.club)))
+  const poolKeys = new Set(season.players.map((p) => importKey(p.player, p.club)))
+  const unmatchedRows = rows.filter((r) => !poolKeys.has(importKey(r.player, r.club)))
+  const poolNames = countBy(unmatchedPool, (p) => nameKey(p.player))
+  const rowNames = countBy(unmatchedRows, (r) => nameKey(r.player))
+  const isTrade = (player: string) => poolNames.get(nameKey(player)) === 1 && rowNames.get(nameKey(player)) === 1
   const taken = takenPlayers(season)
-  const diff: ImportDiff = { added: [], moved: [], removed: [], unchanged: 0 }
-  for (const r of rows) {
-    const cur = pool.get(r.player.toLowerCase())
-    if (!cur) diff.added.push(r)
-    else if (cur.club !== r.club) diff.moved.push({ player: cur.player, from: cur.club, to: r.club })
-    else diff.unchanged++
+  const diff: ImportDiff = { added: [], moved: [], removed: [], unchanged: rows.length - unmatchedRows.length }
+  for (const r of unmatchedRows) {
+    const cur = isTrade(r.player) ? unmatchedPool.find((p) => nameKey(p.player) === nameKey(r.player)) : undefined
+    if (cur) diff.moved.push({ player: cur.player, from: cur.club, to: r.club })
+    else diff.added.push(r)
   }
-  for (const p of season.players)
-    if (!incoming.has(p.player.toLowerCase()))
-      diff.removed.push({ player: p.player, club: p.club, onList: taken.has(playerKey(p)) })
+  for (const p of unmatchedPool)
+    if (!isTrade(p.player)) diff.removed.push({ player: p.player, club: p.club, onList: taken.has(playerKey(p)) })
   return diff
 }
 
 /** Applies an import: new pool = import rows, plus listed players missing from it (kept). */
 export function importPlayers(season: Season, rows: ImportRow[]): CommandResult {
   const diff = diffAflList(season, rows)
-  const moved = new Map(diff.moved.map((m) => [m.player.toLowerCase(), m.to]))
+  const moved = new Map(diff.moved.map((m) => [importKey(m.player, m.from), m.to]))
   const kept = diff.removed.filter((r) => r.onList).map((r) => ({ player: r.player, club: r.club ?? '' }))
   const relist = (list: Season['lists'][string]) =>
-    list.map((e) => (moved.has(e.player.toLowerCase()) ? { ...e, club: moved.get(e.player.toLowerCase())! } : e))
+    list.map((e) => {
+      const to = moved.get(importKey(e.player, e.club))
+      return to ? { ...e, club: to } : e
+    })
   return {
     season: {
       ...season,

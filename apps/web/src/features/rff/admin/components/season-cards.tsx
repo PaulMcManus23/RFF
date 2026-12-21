@@ -93,9 +93,7 @@ export function LadderFinalsCard({ ladder, settings }: LadderProps) {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value='top4'>Top 4, page playoff (1v2, 3v4, prelim, grand final)</SelectItem>
-              <SelectItem value='top5' disabled>
-                Top 5 (old rules), coming later
-              </SelectItem>
+              <SelectItem value='top5'>Top 5, McIntyre (2v3, 4v5, then 1st plays, prelim, grand final)</SelectItem>
               <SelectItem value='top6' disabled>
                 Top 6, coming later
               </SelectItem>

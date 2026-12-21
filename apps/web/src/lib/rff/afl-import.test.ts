@@ -27,4 +27,51 @@ describe('AFL list import', () => {
     expect(next.players.some((p) => p.player === listed.player)).toBe(true)
     expect(next.players.some((p) => p.player === 'Brand New')).toBe(true)
   })
+
+  it('takes two players with the same name at different clubs', () => {
+    const { rows, errors } = parseAflList('Max King, STK\nMax King, SYD\nmax king, STK')
+    expect(rows).toEqual([
+      { player: 'Max King', club: 'STK' },
+      { player: 'Max King', club: 'SYD' },
+    ])
+    expect(errors.map((e) => e.reason)).toEqual(['Listed twice'])
+  })
+
+  it('matches namesakes on club, and trades the one that moved', () => {
+    const template = demoSeason.lists.alex[0]
+    const season = {
+      ...demoSeason,
+      players: [
+        { player: 'Max King', club: 'STK' },
+        { player: 'Max King', club: 'SYD' },
+      ],
+      lists: {
+        alex: [
+          { ...template, player: 'Max King', club: 'STK' },
+          { ...template, player: 'Max King', club: 'SYD' },
+        ],
+      },
+    }
+    const same = diffAflList(season, season.players)
+    expect(same).toEqual({ added: [], moved: [], removed: [], unchanged: 2 })
+
+    const rows = [
+      { player: 'Max King', club: 'STK' },
+      { player: 'Max King', club: 'GEE' },
+    ]
+    expect(diffAflList(season, rows).moved).toEqual([{ player: 'Max King', from: 'SYD', to: 'GEE' }])
+    const { season: next } = importPlayers(season, rows)
+    expect(next.lists.alex.map((e) => e.club)).toEqual(['STK', 'GEE'])
+  })
+
+  it('adds a namesake rather than guessing which one was traded', () => {
+    const season = { ...demoSeason, players: [{ player: 'Max King', club: 'SYD' }], lists: {} }
+    const diff = diffAflList(season, [
+      { player: 'Max King', club: 'STK' },
+      { player: 'Max King', club: 'GEE' },
+    ])
+    expect(diff.added).toHaveLength(2)
+    expect(diff.moved).toEqual([])
+    expect(diff.removed).toEqual([{ player: 'Max King', club: 'SYD', onList: false }])
+  })
 })
