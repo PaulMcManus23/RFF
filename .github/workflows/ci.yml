@@ -1,4 +1,4 @@
-# RFF: build and test every push and pull request; deploy main to Azure
+# RFF: build, test and deploy every push to main to Azure
 # (Static Web Apps Free + Azure SQL free offer + SignalR Free).
 #
 # One-off setup (see docs/deploy.md):
@@ -14,8 +14,7 @@ name: CI
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
+  # No pull_request trigger for now: work happens on main. Run by hand to check a branch.
   workflow_dispatch:
 
 permissions:
@@ -111,7 +110,7 @@ jobs:
   deploy:
     name: Deploy
     needs: [web, api]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: production

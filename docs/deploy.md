@@ -8,8 +8,9 @@ Everything runs on free tiers:
 | Database | Azure SQL Database **free offer** (serverless GP, 100k vCore-seconds and 32 GB a month) | Free; pauses for the rest of the month instead of billing if the allowance runs out |
 | Live updates (draft picks, scores) | Azure SignalR Service **Free** in Serverless mode (20 connections, 20,000 messages a day) | Free |
 
-The GitHub workflow (`.github/workflows/ci.yml`) builds and tests every push and pull request,
-and deploys `main`. Deploying runs `infra/deploy.ps1`, which:
+The GitHub workflow (`.github/workflows/ci.yml`) builds, tests and deploys every push to `main`.
+Pull requests don't run it; start it by hand (Actions, CI, Run workflow) to check a branch.
+Deploying runs `infra/deploy.ps1`, which:
 
 1. deploys `infra/main.bicep` (the Static Web App, the SQL server, the free database and the free
    SignalR Service),
