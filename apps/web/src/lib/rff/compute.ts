@@ -189,7 +189,7 @@ export function ladder(season: Season): LadderRow[] {
 
 export type Placing = { first?: string; second?: string; third?: string }
 
-/** Top-4 page playoff: wk1 1v2 & 3v4, prelim = loser(1v2) v winner(3v4), then GF. */
+/** 1st and 2nd from the grand final, 3rd the prelim loser: the same in the top 4 and top 5 formats. */
 export function placings(season: Season): Placing {
   const gf = season.rounds.find((r) => r.stage === 'grand')
   const pf = season.rounds.find((r) => r.stage === 'prelim')

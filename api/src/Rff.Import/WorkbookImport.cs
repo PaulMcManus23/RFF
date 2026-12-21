@@ -25,12 +25,12 @@ public sealed record LadderFigures(
 public sealed record WorkbookSeason(Season Season, WorkbookFigures Expected, IReadOnlyList<string> Notes);
 
 /// <summary>
-/// Reads one season's league workbook (the layout used from 2025: sheets R1 to R21, finals sheets,
-/// Lists, Ladder, Results, Players, HONOUR ROLL and Highest Scores) into a completed season.
+/// Reads one season's league workbook (sheets R1 to the last round, finals sheets, Lists, Ladder,
+/// Results, Players, HONOUR ROLL and Highest Scores) into a completed season. From 2025: 21 rounds,
+/// 8 coaches and a top 4. In 2024: 18 rounds, 10 coaches and a top 5 with a "Final wk2" sheet.
 /// </summary>
 public static partial class WorkbookImport
 {
-    private const int RegularRounds = 21;
     private const int SlotsPerTeam = 12;
     private const string RedFill = "FFFF0000";
 
@@ -41,6 +41,7 @@ public static partial class WorkbookImport
         (new(2, "I", "J"), new(2, "L", "M")),
         (new(2, "P", "Q"), new(2, "S", "T")),
         (new(17, "B", "C"), new(17, "E", "F")),
+        (new(17, "I", "J"), new(17, "L", "M")),
     ];
 
     /// <param name="people">
@@ -58,6 +59,9 @@ public static partial class WorkbookImport
     [GeneratedRegex(@"^(.*?)\s*\(([^)]+)\)$")]
     private static partial Regex PlayerAndClub();
 
+    [GeneratedRegex(@"^R\d+$")]
+    private static partial Regex RoundSheet();
+
     private sealed class Reader(XLWorkbook workbook, int year, IReadOnlyDictionary<string, string> people)
     {
         private readonly List<MatchFigures> matches = [];
@@ -65,11 +69,22 @@ public static partial class WorkbookImport
         private int bestOfAgrees;
         private int emergenciesAgree;
         private int sides;
+        private decimal? entryFee;
+
+        private int RegularRounds => workbook.Worksheets.Count(s => RoundSheet().IsMatch(s.Name));
+
+        private bool TopFive => workbook.Worksheets.Contains("Final wk2");
 
         public WorkbookSeason Read()
         {
+            var games = LadderNames().Count() / 2;
+            if (games > Blocks.Length)
+            {
+                throw new InvalidOperationException($"A round sheet holds at most {Blocks.Length} matches; the ladder has {games * 2} coaches.");
+            }
+
             var rounds = Enumerable.Range(1, RegularRounds)
-                .Select(n => new Round(n, Stage.Regular, $"Round {n}", Matches(workbook.Worksheet($"R{n}"), n, Blocks)))
+                .Select(n => new Round(n, Stage.Regular, $"Round {n}", Matches(workbook.Worksheet($"R{n}"), n, Blocks[..games])))
                 .Concat(Finals())
                 .ToList();
             var (lists, listOrder) = Lists(LadderNames().Select(CoachId).ToHashSet());
@@ -85,7 +100,13 @@ public static partial class WorkbookImport
                 year,
                 SeasonStatus.Complete,
                 [.. rounds.Select(r => r.Number)],
-                CreateSeason.DefaultSettings with { TeamScoring = scoring, ScoreEntry = ScoreEntry.Points },
+                CreateSeason.DefaultSettings with
+                {
+                    TeamScoring = scoring,
+                    ScoreEntry = ScoreEntry.Points,
+                    FinalsFormat = TopFive ? FinalsFormat.Top5 : FinalsFormat.Top4,
+                    EntryFee = entryFee ?? CreateSeason.DefaultSettings.EntryFee,
+                },
                 coaches,
                 rounds,
                 lists,
@@ -100,9 +121,15 @@ public static partial class WorkbookImport
         {
             var grand = workbook.Worksheets.First(s => s.Name.StartsWith("GF", StringComparison.Ordinal));
             var grandName = grand.Name.Split(" - ", 2) is [_, var name] ? $"{name.Trim()} {Roman(year - 2000)}" : "Grand final";
-            yield return new Round(RegularRounds + 1, Stage.Finals1, "Finals week 1", Matches(workbook.Worksheet("Final wk1"), RegularRounds + 1, Blocks[..2]));
-            yield return new Round(RegularRounds + 2, Stage.Prelim, "Preliminary final", Matches(workbook.Worksheet("Prelim Final"), RegularRounds + 2, Blocks[..1]));
-            yield return new Round(RegularRounds + 3, Stage.Grand, grandName, Matches(grand, RegularRounds + 3, Blocks[..1]));
+            var round = RegularRounds;
+            yield return new Round(++round, Stage.Finals1, "Finals week 1", Matches(workbook.Worksheet("Final wk1"), round, Blocks[..2]));
+            if (TopFive)
+            {
+                yield return new Round(++round, Stage.Finals2, "Finals week 2", Matches(workbook.Worksheet("Final wk2"), round, Blocks[..2]));
+            }
+
+            yield return new Round(++round, Stage.Prelim, "Preliminary final", Matches(workbook.Worksheet("Prelim Final"), round, Blocks[..1]));
+            yield return new Round(++round, Stage.Grand, grandName, Matches(grand, round, Blocks[..1]));
         }
 
         private List<Match> Matches(IXLWorksheet sheet, int round, IEnumerable<(Side Home, Side Away)> blocks) =>
@@ -206,6 +233,10 @@ public static partial class WorkbookImport
                 var id = CoachId(name);
                 var draft = hasDraftColumn ? (int)Get(1) : listOrder.IndexOf(name) + 1;
                 coaches.Add(new Coach(id, id, name, draft, Get(14), Text(sheet.Cell(r, 20)) == "YES"));
+                if (entryFee is null && sheet.Cell(r, 15).CachedValue.IsNumber)
+                {
+                    entryFee = Get(15); // "This season": the entry fee ($100 in 2024, $125 from 2025)
+                }
                 var sowByResults = Math.Round(byResults.GetValueOrDefault(id), 6);
                 var row = new LadderFigures(id, (int)Get(3), (int)Get(4), (int)Get(5), (int)Get(6), (int)Get(8), (int)Get(9), Get(11), Get(16), Get(17), Get(19), sowByResults);
                 if (Math.Abs(sowByResults - row.Sow) > 0.000001m)
