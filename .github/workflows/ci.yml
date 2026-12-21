@@ -1,0 +1,157 @@
+# RFF: build and test every push and pull request; deploy main to Azure
+# (Static Web Apps Free + Azure SQL free offer + SignalR Free).
+#
+# One-off setup (see docs/deploy.md):
+#  - an Entra app registration with a federated credential for this repo's `production` environment,
+#    and Contributor on the resource group
+#  - a GitHub environment `production` holding:
+#      variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, RFF_RESOURCE_GROUP
+#      secrets:   RFF_SQL_ADMIN_PASSWORD, RFF_SQL_APP_PASSWORD, RFF_ADMIN_EMAILS,
+#                 and optionally RFF_AGENT_TOKEN_HASHES and RFF_LIVE_UPDATES
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  STORYBOOK_DISABLE_TELEMETRY: '1'
+
+jobs:
+  web:
+    name: Web app
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - name: Install
+        run: corepack enable && pnpm install --frozen-lockfile
+      - name: Type-check and lint
+        run: pnpm exec tsc -b && pnpm lint
+      - name: Test
+        run: pnpm exec playwright install chromium --with-deps && pnpm test
+      - name: Build the site
+        run: pnpm build:swa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: apps/web/dist
+          if-no-files-found: error
+
+  api:
+    name: API
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    services:
+      # A throwaway SQL Server for the store tests: it lives for one job and holds no league data.
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        ports:
+          - 1433:1433
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: Ci-only-throwaway-1
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Ci-only-throwaway-1 -Q 'SELECT 1'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: api/global.json
+      - name: Check formatting
+        run: dotnet tool restore && dotnet format --verify-no-changes
+      - name: Test
+        run: dotnet test
+        env:
+          RFF_SQL_TESTS: Server=localhost,1433;User Id=sa;Password=Ci-only-throwaway-1;TrustServerCertificate=true
+      - name: Check the Bicep
+        working-directory: infra
+        run: az bicep build --file main.bicep --stdout > /dev/null
+      - name: Publish
+        run: |
+          dotnet publish src/Rff.Api -c Release -o "$RUNNER_TEMP/api"
+          dotnet publish src/Rff.Tools -c Release -o "$RUNNER_TEMP/tools"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api
+          path: ${{ runner.temp }}/api
+          if-no-files-found: error
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tools
+          path: ${{ runner.temp }}/tools
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: infra
+          path: infra
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy
+    needs: [web, api]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.azure.outputs.web-url }}
+    # One deploy at a time; a newer push waits rather than cancelling a migration half way.
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # OIDC sign-in to Azure: no stored Azure secret
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ github.workspace }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.x'
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Azure resources
+        id: azure
+        shell: pwsh
+        run: ./infra/deploy.ps1 -ResourceGroup '${{ vars.RFF_RESOURCE_GROUP }}' -Infra ./infra -Tools ./tools
+        env:
+          RFF_SQL_ADMIN_PASSWORD: ${{ secrets.RFF_SQL_ADMIN_PASSWORD }}
+          RFF_SQL_APP_PASSWORD: ${{ secrets.RFF_SQL_APP_PASSWORD }}
+          RFF_ADMIN_EMAILS: ${{ secrets.RFF_ADMIN_EMAILS }}
+          RFF_AGENT_TOKEN_HASHES: ${{ secrets.RFF_AGENT_TOKEN_HASHES }}
+          RFF_LIVE_UPDATES: ${{ secrets.RFF_LIVE_UPDATES }}
+      - name: Site and API
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          action: upload
+          azure_static_web_apps_api_token: ${{ steps.azure.outputs.swa-token }}
+          app_location: web
+          output_location: ''
+          skip_app_build: true
+          api_location: api
+          skip_api_build: true

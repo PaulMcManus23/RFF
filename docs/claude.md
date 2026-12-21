@@ -34,8 +34,8 @@ token** on `/api/agent/*`, in the `x-rff-agent-token` header.
    ```
 
    It prints the token once. Keep it somewhere safe, like your password manager.
-2. Add the hash to `RFF_AGENT_TOKEN_HASHES` in the `rff-production` variable group (comma-separated
-   if there's more than one), mark it secret, and run the pipeline.
+2. Add the hash to the `RFF_AGENT_TOKEN_HASHES` secret in the GitHub `production` environment
+   (comma-separated if there's more than one), and run the CI workflow on `main`.
 3. Install the server and get the config to paste:
 
    ```powershell

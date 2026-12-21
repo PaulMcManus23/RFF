@@ -135,7 +135,7 @@ internal static partial class Cli
             Token (give this to the RFF MCP server as RFF_AGENT_TOKEN; it isn't stored anywhere else):
               {token}
 
-            Hash (add it to RFF_AGENT_TOKEN_HASHES in the rff-production variable group, comma-separated):
+            Hash (add it to the RFF_AGENT_TOKEN_HASHES secret in the GitHub production environment, comma-separated):
               {hash}
 
             To revoke the token, remove its hash and redeploy.

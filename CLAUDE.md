@@ -95,8 +95,8 @@ Some read-only pages (finals, money, history, rules) still compute in the compon
   - Local dev: `dev.ps1` (SQL Server in Docker, SWA CLI, Functions Core Tools). `./dev.ps1 -Check` runs what CI runs.
   - Production infra: `infra/main.bicep`, deployed by `infra/deploy.ps1`. Check it with `bicep build infra/main.bicep` (no warnings).
   - Deploying is documented in `docs/deploy.md`. Keep it in step with the pipeline and the Bicep.
-- Scripts are PowerShell. Pipelines run in Azure DevOps (`azure-pipelines.yml`).
-  - Secrets come from the `rff-production` variable group, never from git.
+- Scripts are PowerShell. CI and deploys run in GitHub Actions (`.github/workflows/ci.yml`), not Azure DevOps.
+  - Azure sign-in is OIDC (`azure/login`); secrets live in the GitHub `production` environment, never in git.
   - Static Web Apps preview environments are off: they would share the one database.
-- Work items are in Azure DevOps. A PR description links its item with `AB#<id>`.
+- This is a personal project, not an Altus one: organisation policy (Azure DevOps work items, `AB#` links, Aspire) doesn't apply. No work-item links in PRs.
 - Auth is pluggable (OIDC preferred). Sign-in is required for every page.
