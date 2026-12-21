@@ -15,6 +15,8 @@ public class SeasonJsonTests
         Assert.Contains("\"drawnFinal\":\"higher-seed\"", json, StringComparison.Ordinal);
         Assert.Contains("\"finalsFormat\":\"top4\"", json, StringComparison.Ordinal);
         Assert.Contains("\"pos\":\"EF\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"pos\":\"F\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"slots\":[\"F\",\"F\",\"F\",\"M\",\"M\",\"M\",\"T\",\"R\",\"EF\",\"EM\",\"ET\",\"ER\"]", json, StringComparison.Ordinal);
         Assert.Contains("\"round\":1,\"stage\":\"regular\"", json, StringComparison.Ordinal);
         Assert.DoesNotContain("\"dnp\"", json, StringComparison.Ordinal);
     }
@@ -26,6 +28,7 @@ public class SeasonJsonTests
         var back = SeasonJson.Read(SeasonJson.Write(season));
         Assert.Equal(SeasonJson.Write(season), SeasonJson.Write(back));
         Assert.Equal(AuditAction.RoundLock, back.Audit[0].Action);
+        Assert.Contains("\"action\":\"round-lock\"", SeasonJson.Write(season), StringComparison.Ordinal);
     }
 
     [Fact]

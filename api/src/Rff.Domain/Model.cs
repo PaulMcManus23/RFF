@@ -5,11 +5,20 @@ namespace Rff.Domain;
 // The season model. Property names and enum spellings match the web app's JSON
 // (apps/web/src/lib/rff/types.ts), so one season document means the same thing on both sides.
 
-public enum Position { F, M, T, R }
+public enum Position
+{
+    [JsonStringEnumMemberName("F")] F,
+    [JsonStringEnumMemberName("M")] M,
+    [JsonStringEnumMemberName("T")] T,
+    [JsonStringEnumMemberName("R")] R,
+}
 
 public enum SlotCode
 {
-    F, M, T, R,
+    [JsonStringEnumMemberName("F")] F,
+    [JsonStringEnumMemberName("M")] M,
+    [JsonStringEnumMemberName("T")] T,
+    [JsonStringEnumMemberName("R")] R,
     [JsonStringEnumMemberName("EF")] EF,
     [JsonStringEnumMemberName("EM")] EM,
     [JsonStringEnumMemberName("ET")] ET,
@@ -128,5 +137,6 @@ public sealed record Season(
 {
     public string CoachName(string id) => Coaches.FirstOrDefault(c => c.Id == id)?.Name ?? id;
 
+    [JsonIgnore]
     public IEnumerable<Round> RegularRounds => Rounds.Where(r => r.Stage == Stage.Regular);
 }

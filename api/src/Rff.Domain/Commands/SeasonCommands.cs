@@ -42,7 +42,7 @@ public sealed record UpdateCoach(string CoachId, CoachPatch Patch) : ISeasonComm
     }
 }
 
-internal static partial class Setup
+public static partial class Setup
 {
     public static void Require(Season season)
     {

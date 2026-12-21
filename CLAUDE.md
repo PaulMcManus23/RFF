@@ -9,7 +9,8 @@ The C# side is in `api` (.NET 10, `Rff.slnx`): `src/Rff.Domain` holds the rules,
 The repo is public. Never commit league data: coach names, emails, scores, money, lineups or lists.
 - `apps/web/public/data/` is gitignored. Real season JSON lives there only on a dev machine.
 - Tests, stories and screenshots use made-up seasons: `src/test-fixtures/demo-season.ts` on the web, `TestSeason.cs` in C#.
-- Workbook exports (`season-{year}.json`, `season-{year}.expected.json`) also live in `apps/web/public/data/`.
+- Workbook exports (`season-{year}.json`, `season-{year}.expected.json`) also live in `apps/web/public/data/`, as do the workbooks and `people.json` (name spellings that map to one person).
+- `pnpm build:swa` (the deployed site) drops `public/data` from `dist`. Keep it that way.
 
 ## Architecture (SOLID, MVVM)
 
@@ -37,6 +38,19 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 - `SeasonCommandRunner.Run` stamps the audit entry. The API passes in the user and the time.
 - Variants are strategies: `ILineupScorer` (via `LineupScorers.For`) and `IFinalsFormat` (via `FinalsFormats.For`).
 - `SeasonJson.Options` reads and writes the web app's JSON (camelCase, kebab-case enums). Keep `types.ts` and `Model.cs` in step.
+  - Reads ignore case, so a wrong spelling still round-trips. Assert the spellings the web app expects in `SeasonJsonTests`.
+  - Computed properties on records need `[JsonIgnore]`.
+
+### C# layers (`api/src`)
+
+- `Rff.Application`: `LeagueService` is the API's one entry point. `LeagueAccess` says who may run which command. `ISeasonStore` is the storage port.
+- `Rff.Data`: `SqlSeasonStore` (EF Core, Azure SQL). One table per part of a season.
+  - A save rewrites only the parts a command replaced (reference equality), so commands must keep untouched parts as the same objects.
+  - The season row's rowversion is the season's version; a stale save throws `ConflictException`.
+  - Schema changes: `dotnet ef migrations add <Name> --project src/Rff.Data --output-dir Migrations` (tool in `dotnet-tools.json`).
+- `Rff.Api`: Functions (.NET isolated) for Static Web Apps. Endpoints stay thin: read the caller (`ISignIn`), bind the body to a domain command, call `LeagueService`.
+- `Rff.Import`: reads a season workbook (`WorkbookImport.Read`). Layout positions live there.
+- `Rff.Tools` (`rff`): `import-workbook`, `migrate`, `load`. The connection string comes from `RFF_SQL`.
 
 Some read-only pages (ladder, rounds, finals, draft, money, history, my-team, rules) still compute in the component. Move that code into hooks when you touch those pages.
 
@@ -53,6 +67,8 @@ Some read-only pages (ladder, rounds, finals, draft, money, history, my-team, ru
 - C#: from `api`, run `dotnet format --verify-no-changes` and `dotnet test`. Warnings are errors.
   - Set `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `TESTINGPLATFORM_TELEMETRY_OPTOUT=1`.
   - `WorkbookReplayTests` replays each exported season against the workbook's own figures. It skips when the export isn't there (CI, and anyone without the data). Point `RFF_DATA_DIR` elsewhere if needed.
+  - `Rff.Data.Tests` run against a real SQL Server named by `RFF_SQL_TESTS` (a connection string without a database). They skip when it isn't set. Each test class makes and drops its own database.
+  - Importer tests build a made-up workbook in code (`TestWorkbook.cs`). Never commit a real workbook.
 - Each new page or dialog gets a story in `src/features/rff/pages.stories.tsx`.
   - Give dialog stories an id ending in `-dialog` so the screenshot script waits for the dialog to open.
 

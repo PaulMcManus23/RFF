@@ -1,0 +1,94 @@
+using Rff.Domain.Scoring;
+
+namespace Rff.Import.Tests;
+
+public sealed class WorkbookImportTests : IDisposable
+{
+    private readonly string path = TestWorkbook.Save();
+    private readonly WorkbookSeason result;
+
+    public WorkbookImportTests() =>
+        result = WorkbookImport.Read(path, 2030, new Dictionary<string, string> { ["Hal"] = "harold" });
+
+    private Season Season => result.Season;
+
+    public void Dispose() => File.Delete(path);
+
+    [Fact]
+    public void Reads_a_complete_season_of_21_rounds_and_three_finals_weeks()
+    {
+        Assert.Equal(SeasonStatus.Complete, Season.Status);
+        Assert.Equal(24, Season.Rounds.Count);
+        Assert.Equal(Enumerable.Range(1, 24), Season.LockedRounds);
+        Assert.Equal([Stage.Finals1, Stage.Prelim, Stage.Grand], Season.Rounds.Skip(21).Select(r => r.Stage));
+        Assert.Equal("Test Bowl XXX", Season.Rounds[^1].Name);
+        Assert.Equal(4, Season.Rounds[0].Matches.Count);
+        Assert.Equal(2, Season.Rounds[21].Matches.Count);
+    }
+
+    [Fact]
+    public void Works_out_the_scoring_rule_from_the_workbooks_own_totals()
+    {
+        Assert.Equal(TeamScoring.BestOf, Season.Settings.TeamScoring);
+        Assert.Contains(result.Notes, n => n.Contains("Round 1 match 0 home: workbook 120, best-of 120, emergencies 80", StringComparison.Ordinal));
+        Assert.Equal(120, Results.Of(Season.Rounds[0].Matches[0], Season.Settings.TeamScoring).HomeTotal);
+    }
+
+    [Fact]
+    public void Reads_players_clubs_and_rulings()
+    {
+        var slot = Season.Rounds[0].Matches[0].HomeLineup[0];
+        Assert.Equal(new Slot(SlotCode.F, "Alex Player 0", "GEE", 10), slot);
+
+        var ruck = Season.Rounds[1].Matches[0].AwayLineup[7];
+        Assert.Equal((SlotCode.R, (int?)null, (bool?)true, "DNP - sore"), (ruck.Pos, ruck.Points, ruck.Dnp, ruck.Note));
+    }
+
+    [Fact]
+    public void Reads_lists_with_changes_and_delistings_and_skips_other_columns()
+    {
+        Assert.Equal(["alex", "billie", "casey", "drew", "erin", "frankie", "gus", "harold"], Season.Lists.Keys);
+        var alex = Season.Lists["alex"];
+        Assert.Equal(new ListEntry("1", "Alex Pick 1", "SYD", false), alex[0]);
+        Assert.True(alex[1].Delisted);
+        Assert.Equal(new ListEntry("D1", "Alex Change", "WBD", true), alex[2]);
+        Assert.Null(Season.Lists["billie"][1].Delisted);
+    }
+
+    [Fact]
+    public void Maps_renamed_people_and_orders_coaches_by_draft_position()
+    {
+        Assert.Equal("harold", Season.Coaches[0].Id);
+        Assert.Equal("Hal", Season.Coaches[0].Name);
+        Assert.Equal(Enumerable.Range(1, 8), Season.Coaches.Select(c => c.DraftPosition));
+        var alex = Season.Coaches.Single(c => c.Id == "alex");
+        Assert.Equal((25.5m, false), (alex.Owed, alex.Paid));
+    }
+
+    [Fact]
+    public void Flags_where_the_ladder_and_results_sheets_disagree()
+    {
+        var alex = result.Expected.Ladder.Single(r => r.Coach == "alex");
+        Assert.Equal((2m, 1m), (alex.Sow, alex.SowByResults));
+        Assert.Equal("Ladder pays 2.0 SOW, Results sheet awards 1", alex.Disputed);
+
+        var billie = result.Expected.Ladder.Single(r => r.Coach == "billie");
+        Assert.Equal(0.5m, billie.SowByResults);
+    }
+
+    [Fact]
+    public void Keeps_the_workbooks_figures_to_check_against()
+    {
+        Assert.Equal(4 * 21 + 2 + 1 + 1, result.Expected.Matches.Count);
+        Assert.Equal(new MatchFigures(1, 0, 120, 80), result.Expected.Matches[0]);
+        Assert.Equal((21, 21, 0, 1700, 84), result.Expected.Ladder[0] is var a ? (a.Played, a.Won, a.Lost, a.PointsFor, a.LadderPoints) : default);
+    }
+
+    [Fact]
+    public void Reads_the_pool_honour_roll_and_records()
+    {
+        Assert.Equal([new PoolPlayer("Pool One", "BRI"), new PoolPlayer("Pool Two", "GWS")], Season.Players);
+        Assert.Equal([new HonourRollEntry(2029, "Alex", "Billie"), new HonourRollEntry(2028, "Casey", null)], Season.HonourRoll);
+        Assert.Equal([new RecordScore("5", 2029, "Alex", 200)], Season.Records);
+    }
+}
