@@ -16,7 +16,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 
 - **Domain** (`src/lib/rff/`): pure functions with no React and no I/O.
   - The draft (`draft.ts`, C# `Draft/DraftRules.cs`) is derived from the lists: a coach's pick "3" is their round 3 pick.
-    An admin can undo the last pick, or reset the draft (`resetDraft`): every list and named team cleared, back to setup, refused once a round has a score.
+    An admin can undo the last pick, or reset the draft (`resetDraft`): every list and named team cleared, back to setup, refused once a round has a score. It also closes an open draft with no picks (all undone).
   - A command takes a season and input and returns a `CommandResult {season, action, detail}`.
   - It throws a `CommandError` when the input breaks a rule.
 - **Gateway** (`src/lib/league/gateway.ts`): `LeagueGateway` is the only way views read or change league data.

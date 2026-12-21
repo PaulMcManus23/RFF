@@ -218,10 +218,13 @@ export function useDraftPage() {
         ? {
             label: 'Reset draft',
             description:
-              `Every pick is cleared (${resettable.picks})` +
-              (resettable.changes ? `, with ${resettable.changes} list change${resettable.changes === 1 ? '' : 's'}` : '') +
-              (resettable.teams ? ` and ${resettable.teams} named team${resettable.teams === 1 ? '' : 's'}` : '') +
-              `, and ${season.season} goes back to setting up. The coaches, draft order, AFL lists and fixture stay. This can't be undone.`,
+              (resettable.picks
+                ? `Every pick is cleared (${resettable.picks})` +
+                  (resettable.changes ? `, with ${resettable.changes} list change${resettable.changes === 1 ? '' : 's'}` : '') +
+                  (resettable.teams ? ` and ${resettable.teams} named team${resettable.teams === 1 ? '' : 's'}` : '') +
+                  `, and ${season.season} goes back to setting up.`
+                : `No picks have been made. The draft closes and ${season.season} goes back to setting up.`) +
+              " The coaches, draft order, AFL lists and fixture stay. This can't be undone.",
             open: resetOpen,
             setOpen: setResetOpen,
             confirm: async () => {

@@ -189,7 +189,15 @@ describe('resetDraft', () => {
     )
   })
 
-  it('has nothing to clear before the first pick', () => {
-    expect(() => resetDraft(demoDraftSeason(0))).toThrow('There are no draft picks to clear.')
+  it('takes an open draft with no picks back to setting up', () => {
+    const result = resetDraft(demoDraftSeason(0))
+    expect(result.season.status).toBe('setup')
+    expect(result.detail).toBe('Draft reset: no picks made, back to setting up')
+    // Every pick undone one by one leaves the same state.
+    expect(resetDraft(undoPick(demoDraftSeason(1)).season).season.status).toBe('setup')
+  })
+
+  it('has nothing to do while setting up', () => {
+    expect(() => resetDraft(demoSetupSeason(3))).toThrow('There are no draft picks to clear.')
   })
 })

@@ -105,7 +105,20 @@ describe('useDraftPage', () => {
     expect(ready(result.current).reset).toBeNull()
   })
 
-  it('offers no reset to a coach', async () => {
+  it('lets an admin close an open draft that has no picks', async () => {
+    const { result, act } = await render(demoDraftSeason(0, 3))
+    expect(ready(result.current).undo).toBeNull()
+    expect(ready(result.current).reset?.description).toMatch(/^No picks have been made\. The draft closes/)
+
+    await act(async () => {
+      await ready(result.current).reset!.confirm()
+    })
+
+    expect(ready(result.current).season.status).toBe('setup')
+    expect(ready(result.current).canOpen).toBe(true)
+  })
+
+    it('offers no reset to a coach', async () => {
     signIn('casey', false)
     const { result } = await render(demoDraftSeason(2, 3))
     expect(ready(result.current).reset).toBeNull()

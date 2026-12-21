@@ -203,7 +203,8 @@ export function draftReset(season: Season): DraftReset {
     return { ok: false, reason: `${scored.stage === 'regular' ? `Round ${scored.round}` : scored.name} has scores: the draft can't be reset once the season is being played.` }
   const entries = Object.values(season.lists).flat()
   const picks = entries.filter(isDraftPick).length
-  if (!picks) return { ok: false, reason: 'There are no draft picks to clear.' }
+  // An open draft with no picks (every one undone) can still go back to setting up.
+  if (!picks && season.status !== 'drafting') return { ok: false, reason: 'There are no draft picks to clear.' }
   const teams = season.rounds.reduce(
     (n, r) => n + r.matches.reduce((k, m) => k + (named(m.homeLineup) ? 1 : 0) + (named(m.awayLineup) ? 1 : 0), 0),
     0
@@ -238,6 +239,8 @@ export function resetDraft(season: Season): CommandResult {
         : season.rounds,
     },
     action: 'draft',
-    detail: `Draft reset: ${reset.picks} pick${reset.picks === 1 ? '' : 's'}${extras.length ? `, ${extras.join(' and ')}` : ''} cleared, back to setting up`,
+    detail: reset.picks
+      ? `Draft reset: ${reset.picks} pick${reset.picks === 1 ? '' : 's'}${extras.length ? `, ${extras.join(' and ')}` : ''} cleared, back to setting up`
+      : 'Draft reset: no picks made, back to setting up',
   }
 }

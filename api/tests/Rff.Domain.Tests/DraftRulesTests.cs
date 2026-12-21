@@ -134,7 +134,19 @@ public class DraftRulesTests
         Assert.Equal(
             "Round 1 has scores: the draft can't be reset once the season is being played.",
             Assert.Throws<CommandException>(() => new ResetDraft().Apply(TestSeason.Build())).Message);
-        Assert.Equal("There are no draft picks to clear.", Assert.Throws<CommandException>(() => new ResetDraft().Apply(TestSeason.Drafting())).Message);
+        Assert.Equal("There are no draft picks to clear.", Assert.Throws<CommandException>(() => new ResetDraft().Apply(TestSeason.Setup(3))).Message);
+    }
+
+    [Fact]
+    public void Reset_takes_an_open_draft_with_no_picks_back_to_setting_up()
+    {
+        var result = new ResetDraft().Apply(TestSeason.Drafting());
+        Assert.Equal(SeasonStatus.Setup, result.Season.Status);
+        Assert.Equal("Draft reset: no picks made, back to setting up", result.Detail);
+
+        // Every pick undone one by one leaves the same state.
+        var undone = new UndoPick().Apply(TestSeason.Drafting(1)).Season;
+        Assert.Equal(SeasonStatus.Setup, new ResetDraft().Apply(undone).Season.Status);
     }
 
     [Fact]

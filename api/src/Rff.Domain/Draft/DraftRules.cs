@@ -177,7 +177,8 @@ public sealed record ResetDraft : ISeasonCommand
 
         var entries = season.Lists.Values.SelectMany(l => l).ToList();
         var picks = entries.Count(DraftRules.IsDraftPick);
-        if (picks == 0)
+        // An open draft with no picks (every one undone) can still go back to setting up.
+        if (picks == 0 && season.Status != SeasonStatus.Drafting)
         {
             throw new CommandException("There are no draft picks to clear.");
         }
@@ -195,7 +196,7 @@ public sealed record ResetDraft : ISeasonCommand
         return new(
             season with { Status = SeasonStatus.Setup, Lists = lists, Rounds = rounds },
             AuditAction.Draft,
-            $"Draft reset: {Count(picks, "pick")}{also} cleared, back to setting up");
+            picks == 0 ? "Draft reset: no picks made, back to setting up" : $"Draft reset: {Count(picks, "pick")}{also} cleared, back to setting up");
     }
 
     private static bool Named(IReadOnlyList<Slot> slots) => slots.Any(s => s.Player.Length > 0);
