@@ -6,7 +6,8 @@ import {
   createHashHistory,
   createRouter,
 } from '@tanstack/react-router'
-import { handleServerError } from '@/lib/handle-server-error'
+import { createAppGateway } from '@/lib/league/app-gateway'
+import { LeagueGatewayProvider } from '@/lib/league/gateway-context'
 import { DirectionProvider } from './context/direction-provider'
 import { FontProvider } from './context/font-provider'
 import { ThemeProvider } from './context/theme-provider'
@@ -22,9 +23,10 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: import.meta.env.PROD,
       staleTime: 10 * 1000,
     },
-    mutations: { onError: handleServerError },
   },
 })
+
+const gateway = createAppGateway()
 
 // Hash routing lets a static preview build work from any folder (VITE_HASH_ROUTER=1).
 const history =
@@ -49,6 +51,7 @@ if (!rootElement.innerHTML) {
   ReactDOM.createRoot(rootElement).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
+        <LeagueGatewayProvider gateway={gateway}>
         <ThemeProvider>
           <FontProvider>
             <DirectionProvider>
@@ -56,6 +59,7 @@ if (!rootElement.innerHTML) {
             </DirectionProvider>
           </FontProvider>
         </ThemeProvider>
+        </LeagueGatewayProvider>
       </QueryClientProvider>
     </StrictMode>
   )

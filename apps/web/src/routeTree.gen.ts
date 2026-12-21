@@ -17,6 +17,8 @@ import { Route as errors404RouteImport } from './routes/(errors)/404'
 import { Route as errors403RouteImport } from './routes/(errors)/403'
 import { Route as errors401RouteImport } from './routes/(errors)/401'
 import { Route as authSignInRouteImport } from './routes/(auth)/sign-in'
+import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
+import { Route as AuthenticatedScoresIndexRouteImport } from './routes/_authenticated/scores/index'
 import { Route as AuthenticatedRulesIndexRouteImport } from './routes/_authenticated/rules/index'
 import { Route as AuthenticatedRoundsIndexRouteImport } from './routes/_authenticated/rounds/index'
 import { Route as AuthenticatedMyTeamIndexRouteImport } from './routes/_authenticated/my-team/index'
@@ -25,6 +27,10 @@ import { Route as AuthenticatedListsIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedHistoryIndexRouteImport } from './routes/_authenticated/history/index'
 import { Route as AuthenticatedFinalsIndexRouteImport } from './routes/_authenticated/finals/index'
 import { Route as AuthenticatedDraftIndexRouteImport } from './routes/_authenticated/draft/index'
+import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
+import { Route as AuthenticatedAdminPlayersIndexRouteImport } from './routes/_authenticated/admin/players/index'
+import { Route as AuthenticatedAdminCoachesIndexRouteImport } from './routes/_authenticated/admin/coaches/index'
+import { Route as AuthenticatedAdminActivityIndexRouteImport } from './routes/_authenticated/admin/activity/index'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -65,6 +71,17 @@ const authSignInRoute = authSignInRouteImport.update({
   path: '/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminRouteRoute = AuthenticatedAdminRouteRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedScoresIndexRoute =
+  AuthenticatedScoresIndexRouteImport.update({
+    id: '/scores/',
+    path: '/scores/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedRulesIndexRoute = AuthenticatedRulesIndexRouteImport.update({
   id: '/rules/',
   path: '/rules/',
@@ -109,15 +126,40 @@ const AuthenticatedDraftIndexRoute = AuthenticatedDraftIndexRouteImport.update({
   path: '/draft/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthenticatedAdminRouteRoute,
+} as any)
+const AuthenticatedAdminPlayersIndexRoute =
+  AuthenticatedAdminPlayersIndexRouteImport.update({
+    id: '/players/',
+    path: '/players/',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminCoachesIndexRoute =
+  AuthenticatedAdminCoachesIndexRouteImport.update({
+    id: '/coaches/',
+    path: '/coaches/',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminActivityIndexRoute =
+  AuthenticatedAdminActivityIndexRouteImport.update({
+    id: '/activity/',
+    path: '/activity/',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
+  '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/sign-in': typeof authSignInRoute
   '/401': typeof errors401Route
   '/403': typeof errors403Route
   '/404': typeof errors404Route
   '/500': typeof errors500Route
   '/503': typeof errors503Route
+  '/admin/': typeof AuthenticatedAdminIndexRoute
   '/draft/': typeof AuthenticatedDraftIndexRoute
   '/finals/': typeof AuthenticatedFinalsIndexRoute
   '/history/': typeof AuthenticatedHistoryIndexRoute
@@ -126,6 +168,10 @@ export interface FileRoutesByFullPath {
   '/my-team/': typeof AuthenticatedMyTeamIndexRoute
   '/rounds/': typeof AuthenticatedRoundsIndexRoute
   '/rules/': typeof AuthenticatedRulesIndexRoute
+  '/scores/': typeof AuthenticatedScoresIndexRoute
+  '/admin/activity/': typeof AuthenticatedAdminActivityIndexRoute
+  '/admin/coaches/': typeof AuthenticatedAdminCoachesIndexRoute
+  '/admin/players/': typeof AuthenticatedAdminPlayersIndexRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof authSignInRoute
@@ -135,6 +181,7 @@ export interface FileRoutesByTo {
   '/500': typeof errors500Route
   '/503': typeof errors503Route
   '/': typeof AuthenticatedIndexRoute
+  '/admin': typeof AuthenticatedAdminIndexRoute
   '/draft': typeof AuthenticatedDraftIndexRoute
   '/finals': typeof AuthenticatedFinalsIndexRoute
   '/history': typeof AuthenticatedHistoryIndexRoute
@@ -143,10 +190,15 @@ export interface FileRoutesByTo {
   '/my-team': typeof AuthenticatedMyTeamIndexRoute
   '/rounds': typeof AuthenticatedRoundsIndexRoute
   '/rules': typeof AuthenticatedRulesIndexRoute
+  '/scores': typeof AuthenticatedScoresIndexRoute
+  '/admin/activity': typeof AuthenticatedAdminActivityIndexRoute
+  '/admin/coaches': typeof AuthenticatedAdminCoachesIndexRoute
+  '/admin/players': typeof AuthenticatedAdminPlayersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/(auth)/sign-in': typeof authSignInRoute
   '/(errors)/401': typeof errors401Route
   '/(errors)/403': typeof errors403Route
@@ -154,6 +206,7 @@ export interface FileRoutesById {
   '/(errors)/500': typeof errors500Route
   '/(errors)/503': typeof errors503Route
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/draft/': typeof AuthenticatedDraftIndexRoute
   '/_authenticated/finals/': typeof AuthenticatedFinalsIndexRoute
   '/_authenticated/history/': typeof AuthenticatedHistoryIndexRoute
@@ -162,17 +215,23 @@ export interface FileRoutesById {
   '/_authenticated/my-team/': typeof AuthenticatedMyTeamIndexRoute
   '/_authenticated/rounds/': typeof AuthenticatedRoundsIndexRoute
   '/_authenticated/rules/': typeof AuthenticatedRulesIndexRoute
+  '/_authenticated/scores/': typeof AuthenticatedScoresIndexRoute
+  '/_authenticated/admin/activity/': typeof AuthenticatedAdminActivityIndexRoute
+  '/_authenticated/admin/coaches/': typeof AuthenticatedAdminCoachesIndexRoute
+  '/_authenticated/admin/players/': typeof AuthenticatedAdminPlayersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/sign-in'
     | '/401'
     | '/403'
     | '/404'
     | '/500'
     | '/503'
+    | '/admin/'
     | '/draft/'
     | '/finals/'
     | '/history/'
@@ -181,6 +240,10 @@ export interface FileRouteTypes {
     | '/my-team/'
     | '/rounds/'
     | '/rules/'
+    | '/scores/'
+    | '/admin/activity/'
+    | '/admin/coaches/'
+    | '/admin/players/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/sign-in'
@@ -190,6 +253,7 @@ export interface FileRouteTypes {
     | '/500'
     | '/503'
     | '/'
+    | '/admin'
     | '/draft'
     | '/finals'
     | '/history'
@@ -198,9 +262,14 @@ export interface FileRouteTypes {
     | '/my-team'
     | '/rounds'
     | '/rules'
+    | '/scores'
+    | '/admin/activity'
+    | '/admin/coaches'
+    | '/admin/players'
   id:
     | '__root__'
     | '/_authenticated'
+    | '/_authenticated/admin'
     | '/(auth)/sign-in'
     | '/(errors)/401'
     | '/(errors)/403'
@@ -208,6 +277,7 @@ export interface FileRouteTypes {
     | '/(errors)/500'
     | '/(errors)/503'
     | '/_authenticated/'
+    | '/_authenticated/admin/'
     | '/_authenticated/draft/'
     | '/_authenticated/finals/'
     | '/_authenticated/history/'
@@ -216,6 +286,10 @@ export interface FileRouteTypes {
     | '/_authenticated/my-team/'
     | '/_authenticated/rounds/'
     | '/_authenticated/rules/'
+    | '/_authenticated/scores/'
+    | '/_authenticated/admin/activity/'
+    | '/_authenticated/admin/coaches/'
+    | '/_authenticated/admin/players/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -286,6 +360,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof authSignInRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/scores/': {
+      id: '/_authenticated/scores/'
+      path: '/scores'
+      fullPath: '/scores/'
+      preLoaderRoute: typeof AuthenticatedScoresIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/rules/': {
       id: '/_authenticated/rules/'
       path: '/rules'
@@ -342,10 +430,59 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDraftIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/': {
+      id: '/_authenticated/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/players/': {
+      id: '/_authenticated/admin/players/'
+      path: '/players'
+      fullPath: '/admin/players/'
+      preLoaderRoute: typeof AuthenticatedAdminPlayersIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/coaches/': {
+      id: '/_authenticated/admin/coaches/'
+      path: '/coaches'
+      fullPath: '/admin/coaches/'
+      preLoaderRoute: typeof AuthenticatedAdminCoachesIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/activity/': {
+      id: '/_authenticated/admin/activity/'
+      path: '/activity'
+      fullPath: '/admin/activity/'
+      preLoaderRoute: typeof AuthenticatedAdminActivityIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
   }
 }
 
+interface AuthenticatedAdminRouteRouteChildren {
+  AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
+  AuthenticatedAdminActivityIndexRoute: typeof AuthenticatedAdminActivityIndexRoute
+  AuthenticatedAdminCoachesIndexRoute: typeof AuthenticatedAdminCoachesIndexRoute
+  AuthenticatedAdminPlayersIndexRoute: typeof AuthenticatedAdminPlayersIndexRoute
+}
+
+const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
+  {
+    AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
+    AuthenticatedAdminActivityIndexRoute: AuthenticatedAdminActivityIndexRoute,
+    AuthenticatedAdminCoachesIndexRoute: AuthenticatedAdminCoachesIndexRoute,
+    AuthenticatedAdminPlayersIndexRoute: AuthenticatedAdminPlayersIndexRoute,
+  }
+
+const AuthenticatedAdminRouteRouteWithChildren =
+  AuthenticatedAdminRouteRoute._addFileChildren(
+    AuthenticatedAdminRouteRouteChildren,
+  )
+
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAdminRouteRoute: typeof AuthenticatedAdminRouteRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedDraftIndexRoute: typeof AuthenticatedDraftIndexRoute
   AuthenticatedFinalsIndexRoute: typeof AuthenticatedFinalsIndexRoute
@@ -355,9 +492,11 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMyTeamIndexRoute: typeof AuthenticatedMyTeamIndexRoute
   AuthenticatedRoundsIndexRoute: typeof AuthenticatedRoundsIndexRoute
   AuthenticatedRulesIndexRoute: typeof AuthenticatedRulesIndexRoute
+  AuthenticatedScoresIndexRoute: typeof AuthenticatedScoresIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAdminRouteRoute: AuthenticatedAdminRouteRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedDraftIndexRoute: AuthenticatedDraftIndexRoute,
   AuthenticatedFinalsIndexRoute: AuthenticatedFinalsIndexRoute,
@@ -367,6 +506,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMyTeamIndexRoute: AuthenticatedMyTeamIndexRoute,
   AuthenticatedRoundsIndexRoute: AuthenticatedRoundsIndexRoute,
   AuthenticatedRulesIndexRoute: AuthenticatedRulesIndexRoute,
+  AuthenticatedScoresIndexRoute: AuthenticatedScoresIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

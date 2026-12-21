@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/sidebar'
 import { SignOutDialog } from '@/components/sign-out-dialog'
 
-export const initials = (name: string) => name.slice(0, 2).toUpperCase()
+const initials = (name: string) => name.slice(0, 2).toUpperCase()
 
 export function NavUser() {
   const { isMobile } = useSidebar()

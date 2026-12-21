@@ -1,7 +1,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { ChevronLeft, ChevronRight, Crown } from 'lucide-react'
 import { scoreOfTheWeek } from '@/lib/rff/compute'
-import { useSeason } from '@/lib/rff/use-season'
+import { useSeason } from '@/lib/league/hooks'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { MatchCard } from '../components/match-card'
@@ -17,7 +17,7 @@ export function RoundsPage() {
   const current = rounds.find((r) => r.round === search.round) ?? rounds[rounds.length - 1]
   const idx = rounds.indexOf(current)
   const go = (n: number) => navigate({ search: { round: n } })
-  const sow = current.stage === 'regular' ? scoreOfTheWeek(current) : []
+  const sow = current.stage === 'regular' ? scoreOfTheWeek(current, season.settings.teamScoring) : []
   const name = (id: string) => season.coaches.find((c) => c.id === id)!.name
 
   return (

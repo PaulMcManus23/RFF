@@ -19,7 +19,7 @@ type Props = {
 
 export function MatchCard({ season, match, sow = [], defaultOpen = false, label }: Props) {
   const [open, setOpen] = useState(defaultOpen)
-  const r = matchResult(match)
+  const r = matchResult(match, season.settings.teamScoring)
   const coach = (id: string) => season.coaches.find((c) => c.id === id)!
   const side = (id: string, total: number, align: 'start' | 'end') => {
     const c = coach(id)
@@ -69,8 +69,8 @@ export function MatchCard({ season, match, sow = [], defaultOpen = false, label 
         </Button>
         {open && (
           <div className='grid gap-4 border-t p-4 sm:grid-cols-2 sm:gap-6'>
-            <Lineup slots={match.homeLineup} />
-            <Lineup slots={match.awayLineup} align='end' className='max-sm:[&_li]:flex-row max-sm:[&_li]:text-start' />
+            <Lineup slots={match.homeLineup} scoring={season.settings.teamScoring} />
+            <Lineup slots={match.awayLineup} scoring={season.settings.teamScoring} align='end' className='max-sm:[&_li]:flex-row max-sm:[&_li]:text-start' />
           </div>
         )}
       </CardContent>

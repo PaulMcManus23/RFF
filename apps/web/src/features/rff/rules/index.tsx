@@ -1,4 +1,4 @@
-import { useSeason } from '@/lib/rff/use-season'
+import { useSeason } from '@/lib/league/hooks'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PageShell } from '../components/page-shell'
 

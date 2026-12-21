@@ -8,6 +8,11 @@ import {
   Wallet,
   ListOrdered,
   Grid3x3,
+  PencilLine,
+  Settings2,
+  UserCog,
+  Contact,
+  ScrollText,
 } from 'lucide-react'
 import { type NavGroup } from '../types'
 
@@ -17,6 +22,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { title: 'Ladder', url: '/', icon: ListOrdered },
       { title: 'Rounds', url: '/rounds', icon: CalendarDays },
+      { title: 'Enter scores', url: '/scores', icon: PencilLine },
       { title: 'Finals', url: '/finals', icon: Trophy },
       { title: 'Draft', url: '/draft', icon: Grid3x3 },
     ],
@@ -36,4 +42,17 @@ export const navGroups: NavGroup[] = [
       { title: 'Rules', url: '/rules', icon: ClipboardList },
     ],
   },
+  {
+    title: 'Admin',
+    adminOnly: true,
+    items: [
+      { title: 'Season setup', url: '/admin', icon: Settings2 },
+      { title: 'Coaches', url: '/admin/coaches', icon: UserCog },
+      { title: 'AFL players', url: '/admin/players', icon: Contact },
+      { title: 'Activity log', url: '/admin/activity', icon: ScrollText },
+    ],
+  },
 ]
+
+/** Nav groups the signed-in coach may see. */
+export const visibleNavGroups = (isAdmin: boolean) => navGroups.filter((g) => !g.adminOnly || isAdmin)

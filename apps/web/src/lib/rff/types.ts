@@ -19,6 +19,13 @@ export type Match = {
   awayLineup: Slot[]
 }
 
+/**
+ * How a named team scores each week.
+ * - emergencies: an emergency only comes in for a starter who didn't play
+ * - best-of: at each position the highest scores count, emergency included
+ */
+export type TeamScoring = 'emergencies' | 'best-of'
+
 export type Stage = 'regular' | 'finals1' | 'prelim' | 'grand'
 
 export type Round = {
@@ -41,14 +48,34 @@ export type Coach = {
   draftPosition: number
   owed: number
   paid: boolean
+  isAdmin?: boolean
+  /** Sign-in identity linked by an admin (OAuth email). Lives in Azure only, never in git. */
+  email?: string
 }
 
 export type ListEntry = {
+  /** '1'–'20' for draft picks, 'D1'… for in-season changes. */
   pick: string
   player: string
   club: string | null
   change: boolean
+  /** Delisted ("dead"): off the coach's list for good and not available to anyone else. */
+  delisted?: boolean
+  /** For a change pick, the player it replaced (when known; old workbooks don't say). */
+  replaces?: string
+  /** Round the change counts from (when known). */
+  fromRound?: number
 }
+
+export type AuditEntry = {
+  /** ISO timestamp. */
+  at: string
+  by: string
+  action: 'list-change' | 'score' | 'ruling' | 'settings' | 'coaches' | 'players' | 'round-lock'
+  detail: string
+}
+
+export type SeasonStatus = 'setup' | 'drafting' | 'in-season' | 'finals' | 'complete'
 
 export type SeasonSettings = {
   entryFee: number
@@ -57,7 +84,11 @@ export type SeasonSettings = {
   pointsWin: number
   pointsDraw: number
   pointsBye: number
-  finalsFormat: 'top4'
+  finalsFormat: 'top4' | 'top5' | 'top6'
+  /** How a drawn final is decided. */
+  drawnFinal: 'higher-seed' | 'points-for'
+  draftRounds: number
+  teamScoring: TeamScoring
   changesAllowed: number
   slots: SlotCode[]
 }
@@ -77,6 +108,9 @@ export type RecordScore = {
 
 export type Season = {
   season: number
+  status: SeasonStatus
+  /** Rounds an admin has locked: scores can no longer be edited. */
+  lockedRounds: number[]
   settings: SeasonSettings
   coaches: Coach[]
   rounds: Round[]
@@ -85,4 +119,5 @@ export type Season = {
   players: { player: string; club: string }[]
   honourRoll: HonourRollEntry[]
   records: RecordScore[]
+  audit: AuditEntry[]
 }

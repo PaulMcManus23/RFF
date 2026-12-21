@@ -50,6 +50,8 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
       errors = []
       await page.goto(`http://localhost:${port}/iframe.html?id=${s.id}&viewMode=story&globals=theme:${theme}`)
       await page.waitForSelector('#storybook-root > *', { timeout: 15000 })
+      // Stories named *-dialog open a dialog in their play function.
+      if (s.id.endsWith('-dialog')) await page.waitForSelector('[role=dialog]', { timeout: 15000 })
       await page.evaluate(() => document.fonts.ready)
       await page.waitForTimeout(300)
       await page.screenshot({ path: join(out, `${s.id}--${theme}--${vpName}.png`), fullPage: true })

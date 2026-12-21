@@ -20,6 +20,8 @@ type NavItem = NavCollapsible | NavLink
 
 type NavGroup = {
   title: string
+  /** Only shown to league admins. */
+  adminOnly?: boolean
   items: NavItem[]
 }
 

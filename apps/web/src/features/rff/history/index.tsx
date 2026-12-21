@@ -1,5 +1,5 @@
 import { Trophy } from 'lucide-react'
-import { useSeason } from '@/lib/rff/use-season'
+import { useSeason } from '@/lib/league/hooks'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PageShell } from '../components/page-shell'

@@ -1,10 +1,11 @@
 import { Radio, Timer } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useSeason } from '@/lib/rff/use-season'
+import { useSeason } from '@/lib/league/hooks'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { CoachAvatar, coachBorder } from '../components/coach-avatar'
+import { CoachAvatar } from '../components/coach-avatar'
+import { coachBorder } from '../components/coach-colours'
 import { PageShell } from '../components/page-shell'
 
 /**

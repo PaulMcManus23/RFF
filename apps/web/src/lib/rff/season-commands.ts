@@ -1,0 +1,155 @@
+// Pure season commands: each takes a season and returns the changed season plus what to log.
+// No I/O and no React. The gateway stamps who and when; the API runs the same commands in C#.
+import type { AuditEntry, Coach, Season, SeasonSettings, SeasonStatus, Slot } from './types'
+
+/** Rules a brand-new league starts with (the 2026 rules). */
+export const defaultSettings: SeasonSettings = {
+  entryFee: 125,
+  sowAmount: 10,
+  prizeSplit: [0.6, 0.3, 0.1],
+  pointsWin: 4,
+  pointsDraw: 2,
+  pointsBye: 4,
+  finalsFormat: 'top4',
+  drawnFinal: 'higher-seed',
+  draftRounds: 20,
+  teamScoring: 'best-of',
+  changesAllowed: 5,
+  slots: ['F', 'F', 'F', 'M', 'M', 'M', 'T', 'R', 'EF', 'EM', 'ET', 'ER'],
+}
+
+export type CommandResult = { season: Season; action: AuditEntry['action']; detail: string }
+
+export class CommandError extends Error {}
+
+const coachName = (s: Season, id: string) => s.coaches.find((c) => c.id === id)?.name ?? id
+
+export function saveSettings(season: Season, settings: SeasonSettings, status: SeasonStatus): CommandResult {
+  const split = Math.round(settings.prizeSplit.reduce((a, b) => a + b, 0) * 100)
+  if (split !== 100) throw new CommandError(`Prize split adds up to ${split}%, needs 100%.`)
+  return { season: { ...season, settings, status }, action: 'settings', detail: `Season ${season.season} settings saved` }
+}
+
+export type CoachPatch = Partial<Pick<Coach, 'paid' | 'isAdmin' | 'email' | 'owed'>>
+
+export function updateCoach(season: Season, coachId: string, patch: CoachPatch): CommandResult {
+  if (!season.coaches.some((c) => c.id === coachId)) throw new CommandError('No such coach this season.')
+  const name = coachName(season, coachId)
+  const detail =
+    'paid' in patch ? `${name} marked ${patch.paid ? 'paid' : 'unpaid'}`
+    : 'isAdmin' in patch ? `${name} ${patch.isAdmin ? 'made' : 'no longer'} an admin`
+    : 'email' in patch ? `${name}'s sign-in linked`
+    : `${name} updated`
+  return {
+    season: { ...season, coaches: season.coaches.map((c) => (c.id === coachId ? { ...c, ...patch } : c)) },
+    action: 'coaches',
+    detail,
+  }
+}
+
+const requireSetup = (season: Season) => {
+  if (season.status !== 'setup') throw new CommandError('Coaches and draft order are fixed once the draft opens.')
+}
+
+export const coachIdFor = (name: string) => name.trim().toLowerCase().replace(/\W+/g, '-')
+
+export function addCoach(season: Season, name: string): CommandResult {
+  requireSetup(season)
+  const trimmed = name.trim()
+  if (!trimmed) throw new CommandError('A coach needs a name.')
+  if (season.coaches.some((c) => c.name.toLowerCase() === trimmed.toLowerCase()))
+    throw new CommandError(`${trimmed} is already in ${season.season}.`)
+  const id = coachIdFor(trimmed)
+  const coach: Coach = { id, personId: id, name: trimmed, draftPosition: season.coaches.length + 1, owed: 0, paid: false }
+  return {
+    season: { ...season, coaches: [...season.coaches, coach], lists: { ...season.lists, [id]: [] } },
+    action: 'coaches',
+    detail: `${trimmed} added to ${season.season}`,
+  }
+}
+
+/** `order` is every coach id, first pick first. */
+export function setDraftOrder(season: Season, order: string[]): CommandResult {
+  requireSetup(season)
+  const ids = season.coaches.map((c) => c.id).sort()
+  if (order.length !== ids.length || [...order].sort().join() !== ids.join())
+    throw new CommandError('The draft order must list every coach once.')
+  return {
+    season: { ...season, coaches: season.coaches.map((c) => ({ ...c, draftPosition: order.indexOf(c.id) + 1 })) },
+    action: 'coaches',
+    detail: `Draft order: ${order.map((id) => coachName(season, id)).join(', ')}`,
+  }
+}
+
+export type ScoreEdit = { match: number; side: 'home' | 'away'; slot: number; points?: number | null; dnp?: boolean }
+
+export function saveScores(season: Season, round: number, edits: ScoreEdit[]): CommandResult {
+  if (season.lockedRounds.includes(round)) throw new CommandError(`Round ${round} is locked.`)
+  const r = season.rounds.find((x) => x.round === round)
+  if (!r) throw new CommandError('No such round.')
+  const apply = (slots: Slot[], mi: number, side: ScoreEdit['side']) =>
+    slots.map((s, si) => {
+      const e = edits.find((x) => x.match === mi && x.side === side && x.slot === si)
+      if (!e) return s
+      const next = { ...s }
+      if ('points' in e) next.points = e.points ?? null
+      if ('dnp' in e) next.dnp = e.dnp || undefined
+      return next
+    })
+  const rulings = edits.filter((e) => 'dnp' in e).length
+  return {
+    season: {
+      ...season,
+      rounds: season.rounds.map((x) =>
+        x !== r
+          ? x
+          : { ...x, matches: x.matches.map((m, mi) => ({ ...m, homeLineup: apply(m.homeLineup, mi, 'home'), awayLineup: apply(m.awayLineup, mi, 'away') })) }
+      ),
+    },
+    action: rulings ? 'ruling' : 'score',
+    detail: `${r.stage === 'regular' ? `Round ${round}` : r.name}: ${edits.length} score${edits.length === 1 ? '' : 's'} updated${rulings ? `, ${rulings} did-not-play ruling${rulings === 1 ? '' : 's'}` : ''}`,
+  }
+}
+
+export function setRoundLock(season: Season, round: number, locked: boolean): CommandResult {
+  const lockedRounds = locked
+    ? [...new Set([...season.lockedRounds, round])].sort((a, b) => a - b)
+    : season.lockedRounds.filter((r) => r !== round)
+  return { season: { ...season, lockedRounds }, action: 'round-lock', detail: `Round ${round} ${locked ? 'locked' : 'unlocked'}` }
+}
+
+export type NewSeasonInput = {
+  year: number
+  returningCoachIds: string[]
+  newCoachNames: string[]
+  copyRules: boolean
+  copyPlayers: boolean
+}
+
+/** Starts a season from the previous one. New seasons begin here, not in a spreadsheet. */
+export function createSeason(previous: Season, input: NewSeasonInput): CommandResult {
+  const returning = previous.coaches.filter((c) => input.returningCoachIds.includes(c.id))
+  const added = input.newCoachNames.map((name) => ({ id: coachIdFor(name), personId: coachIdFor(name), name }))
+  const coaches: Coach[] = [...returning, ...added].map((c, i) => ({
+    id: c.id, personId: c.personId, name: c.name, draftPosition: i + 1, owed: 0, paid: false,
+  }))
+  if (coaches.length < 2) throw new CommandError('A season needs at least two coaches.')
+  if (new Set(coaches.map((c) => c.id)).size !== coaches.length) throw new CommandError('Two coaches have the same name.')
+  return {
+    season: {
+      season: input.year,
+      status: 'setup',
+      lockedRounds: [],
+      settings: input.copyRules ? previous.settings : defaultSettings,
+      coaches,
+      rounds: [],
+      lists: Object.fromEntries(coaches.map((c) => [c.id, []])),
+      players: input.copyPlayers ? previous.players : [],
+      honourRoll: previous.honourRoll,
+      records: previous.records,
+      audit: [],
+    },
+    action: 'settings',
+    detail: `${input.year} season started with ${coaches.length} coaches`,
+  }
+}

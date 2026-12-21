@@ -1,5 +1,5 @@
 import { money } from '@/lib/rff/compute'
-import { useSeason } from '@/lib/rff/use-season'
+import { useSeason } from '@/lib/league/hooks'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'

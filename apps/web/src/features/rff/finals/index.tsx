@@ -1,7 +1,7 @@
 import { Trophy } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ladder, matchResult, placings } from '@/lib/rff/compute'
-import { useSeason } from '@/lib/rff/use-season'
+import { useSeason } from '@/lib/league/hooks'
 import type { Match, Season } from '@/lib/rff/types'
 import { Card, CardContent } from '@/components/ui/card'
 import { CoachAvatar } from '../components/coach-avatar'
@@ -9,7 +9,7 @@ import { MatchCard } from '../components/match-card'
 import { PageShell } from '../components/page-shell'
 
 function BracketGame({ season, match, note }: { season: Season; match: Match; note: string }) {
-  const r = matchResult(match)
+  const r = matchResult(match, season.settings.teamScoring)
   const row = (id: string, score: number) => {
     const c = season.coaches.find((x) => x.id === id)!
     const won = r.winner === id

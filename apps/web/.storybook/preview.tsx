@@ -13,7 +13,8 @@ import { SearchProvider } from '@/context/search-provider'
 import { LayoutProvider } from '@/context/layout-provider'
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { demoSeason } from '@/test-fixtures/demo-season'
+import { createDemoGateway, demoSeason } from '@/test-fixtures/demo-season'
+import { LeagueGatewayProvider } from '@/lib/league/gateway-context'
 import '../src/styles/index.css'
 
 /**
@@ -23,7 +24,9 @@ import '../src/styles/index.css'
  */
 const withApp: Decorator = (Story, ctx) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  // Pre-fill the cache so pages render on first paint; writes go through an in-memory gateway.
   qc.setQueryData(['season', 2026], demoSeason)
+  const gateway = createDemoGateway()
   const content = ctx.parameters.app ? (
     <SidebarProvider defaultOpen={false}>
       <SidebarInset>
@@ -40,6 +43,7 @@ const withApp: Decorator = (Story, ctx) => {
   })
   return (
     <QueryClientProvider client={qc}>
+      <LeagueGatewayProvider gateway={gateway}>
       <FontProvider>
       <DirectionProvider>
       <LayoutProvider>
@@ -51,6 +55,7 @@ const withApp: Decorator = (Story, ctx) => {
       </LayoutProvider>
       </DirectionProvider>
       </FontProvider>
+      </LeagueGatewayProvider>
     </QueryClientProvider>
   )
 }

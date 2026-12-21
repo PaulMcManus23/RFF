@@ -1,6 +1,6 @@
 import { useSearch } from '@tanstack/react-router'
 import { authProvider } from '@/lib/auth'
-import { useSeason } from '@/lib/rff/use-season'
+import { useSeason } from '@/lib/league/hooks'
 import { Button } from '@/components/ui/button'
 import { AuthLayout } from '../auth-layout'
 import { UserAuthForm } from './components/user-auth-form'

@@ -1,6 +1,6 @@
 // Preview-only rules engine. The authoritative version will live in the C# API
 // (api/Rff.Domain); this mirrors it so the UI can be designed against real shapes.
-import type { Coach, Match, Round, Season, Slot } from './types'
+import type { Coach, Match, Round, Season, Slot, TeamScoring } from './types'
 
 export type ScoredSlot = Slot & {
   counts: boolean
@@ -10,31 +10,67 @@ export type ScoredSlot = Slot & {
 
 const played = (s: Slot) => s.points !== null && !s.dnp
 
-/** Starters score; an emergency replaces the first starter in its position who did not play. */
-export function scoreLineup(slots: Slot[]): { total: number; slots: ScoredSlot[] } {
+type ScoredLineup = { total: number; slots: ScoredSlot[] }
+type LineupScorer = (slots: Slot[]) => ScoredLineup
+
+/** Emergencies mode: starters score; an emergency replaces the first starter in its position who did not play. */
+const withEmergencies: LineupScorer = (slots) => {
   const out: ScoredSlot[] = slots.map((s) => ({ ...s, counts: false }))
-  const starters = out.filter((s) => s.pos.length === 1)
   let total = 0
-  for (const s of starters) {
-    if (played(s)) {
+  for (const s of out)
+    if (s.pos.length === 1 && played(s)) {
       s.counts = true
       total += s.points ?? 0
     }
-  }
   out.forEach((e, ei) => {
-    if (e.pos.length !== 2 || e.points === null) return
-    const pos = e.pos.slice(1)
-    const idx = out.findIndex(
-      (s) => s.pos === pos && !played(s) && s.replacedBy === undefined
-    )
+    if (e.pos.length !== 2 || !played(e)) return
+    const idx = out.findIndex((s) => s.pos === e.pos.slice(1) && !played(s) && s.replacedBy === undefined)
     if (idx >= 0) {
       out[idx].replacedBy = ei
       e.replaces = idx
       e.counts = true
-      total += e.points
+      total += e.points ?? 0
     }
   })
   return { total, slots: out }
+}
+
+/**
+ * Best-scores mode: at each position the top N scores count, where N is the number of starters
+ * there, from the starters plus that position's emergency. Ties go to the starter.
+ */
+const bestOf: LineupScorer = (slots) => {
+  const out: ScoredSlot[] = slots.map((s) => ({ ...s, counts: false }))
+  let total = 0
+  const positions = [...new Set(out.filter((s) => s.pos.length === 1).map((s) => s.pos))]
+  for (const pos of positions) {
+    const seats = out.filter((s) => s.pos === pos).length
+    const pool = out
+      .map((s, i) => ({ s, i }))
+      .filter(({ s }) => (s.pos === pos || s.pos === `E${pos}`) && played(s))
+      .sort((a, b) => (b.s.points ?? 0) - (a.s.points ?? 0) || a.s.pos.length - b.s.pos.length)
+    for (const { s } of pool.slice(0, seats)) {
+      s.counts = true
+      total += s.points ?? 0
+    }
+    // For display: a counting emergency stands in for the starter that dropped out.
+    out.forEach((e, ei) => {
+      if (e.pos !== `E${pos}` || !e.counts) return
+      const idx = out.findIndex((s) => s.pos === pos && !s.counts && s.replacedBy === undefined)
+      if (idx >= 0) {
+        out[idx].replacedBy = ei
+        e.replaces = idx
+      }
+    })
+  }
+  return { total, slots: out }
+}
+
+const scorers: Record<TeamScoring, LineupScorer> = { emergencies: withEmergencies, 'best-of': bestOf }
+
+/** Scores a named team under the season's team-scoring rule. */
+export function scoreLineup(slots: Slot[], scoring: TeamScoring = 'emergencies'): ScoredLineup {
+  return scorers[scoring](slots)
 }
 
 export type MatchResult = {
@@ -47,9 +83,9 @@ export type MatchResult = {
   complete: boolean
 }
 
-export function matchResult(match: Match): MatchResult {
-  const h = scoreLineup(match.homeLineup).total
-  const a = scoreLineup(match.awayLineup).total
+export function matchResult(match: Match, scoring: TeamScoring = 'emergencies'): MatchResult {
+  const h = scoreLineup(match.homeLineup, scoring).total
+  const a = scoreLineup(match.awayLineup, scoring).total
   const complete = h > 0 && a > 0
   const draw = complete && h === a
   return {
@@ -78,9 +114,9 @@ export type LadderRow = {
 }
 
 /** Highest score of each regular round; ties share the prize. */
-export function scoreOfTheWeek(round: Round): { coach: string; score: number; share: number }[] {
+export function scoreOfTheWeek(round: Round, scoring: TeamScoring = 'emergencies'): { coach: string; score: number; share: number }[] {
   const scores = round.matches.flatMap((m) => {
-    const r = matchResult(m)
+    const r = matchResult(m, scoring)
     return r.complete
       ? [
           { coach: m.home, score: r.homeTotal },
@@ -116,7 +152,7 @@ export function ladder(season: Season): LadderRow[] {
   )
   for (const round of season.rounds.filter((r) => r.stage === 'regular')) {
     for (const m of round.matches) {
-      const r = matchResult(m)
+      const r = matchResult(m, season.settings.teamScoring)
       if (!r.complete) continue
       const h = rows.get(m.home)!
       const a = rows.get(m.away)!
@@ -140,7 +176,7 @@ export function ladder(season: Season): LadderRow[] {
         l.form.push('L')
       }
     }
-    for (const s of scoreOfTheWeek(round)) rows.get(s.coach)!.sow += s.share
+    for (const s of scoreOfTheWeek(round, season.settings.teamScoring)) rows.get(s.coach)!.sow += s.share
   }
   for (const r of rows.values()) {
     r.ladderPoints = r.won * pointsWin + r.drawn * pointsDraw
@@ -159,11 +195,11 @@ export function placings(season: Season): Placing {
   const pf = season.rounds.find((r) => r.stage === 'prelim')
   const out: Placing = {}
   if (gf?.matches[0]) {
-    const r = matchResult(gf.matches[0])
+    const r = matchResult(gf.matches[0], season.settings.teamScoring)
     out.first = r.winner ?? undefined
     out.second = r.loser ?? undefined
   }
-  if (pf?.matches[0]) out.third = matchResult(pf.matches[0]).loser ?? undefined
+  if (pf?.matches[0]) out.third = matchResult(pf.matches[0], season.settings.teamScoring).loser ?? undefined
   return out
 }
 

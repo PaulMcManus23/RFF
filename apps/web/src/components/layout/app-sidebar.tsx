@@ -10,15 +10,17 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from '@/components/ui/sidebar'
-import { useSeason } from '@/lib/rff/use-season'
+import { useSeason } from '@/lib/league/hooks'
 import { Logo } from '@/assets/logo'
-import { navGroups } from './data/sidebar-data'
+import { useAuthStore } from '@/stores/auth-store'
+import { visibleNavGroups } from './data/sidebar-data'
 import { NavGroup } from './nav-group'
 import { NavUser } from './nav-user'
 
 export function AppSidebar() {
   const { collapsible, variant } = useLayout()
   const { data: season } = useSeason()
+  const isAdmin = useAuthStore((s) => s.session?.isAdmin ?? false)
   return (
     <Sidebar collapsible={collapsible} variant={variant}>
       <SidebarHeader>
@@ -41,7 +43,7 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        {navGroups.map((props) => (
+        {visibleNavGroups(isAdmin).map((props) => (
           <NavGroup key={props.title} {...props} />
         ))}
       </SidebarContent>

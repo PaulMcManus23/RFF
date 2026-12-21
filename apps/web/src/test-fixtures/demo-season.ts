@@ -1,6 +1,8 @@
 // A fictional league for Storybook, tests and screenshots. No real coaches, money or
 // lineups: the league's own data never goes into this public repo.
 import { ladder, matchResult } from '@/lib/rff/compute'
+import { applyListChange, availablePlayers } from '@/lib/rff/list-rules'
+import { createPreviewGateway } from '@/lib/league/preview-gateway'
 import type { Coach, ListEntry, Match, Round, Season, Slot, SlotCode } from '@/lib/rff/types'
 
 function rng(seed: number) {
@@ -93,8 +95,18 @@ const rounds: Round[] = Array.from({ length: 21 }, (_, i) => ({
   matches: fixture(i + 1).map(([h, a]) => game(h, a)),
 }))
 
+// The season's AFL pool: everyone drafted plus undrafted players.
+const pool = [
+  ...Object.values(lists).flat().map(({ player, club }) => ({ player, club: club! })),
+  ...Array.from({ length: 160 }, () => ({ player: `${pick(first)} ${pick(last)}`, club: pick(clubs) })),
+].filter((p, i, all) => all.findIndex((q) => q.player === p.player) === i)
+
 const base: Season = {
   season: 2026,
+  status: 'in-season',
+  // Round 21 left open so the scores page has something to edit.
+  lockedRounds: Array.from({ length: 20 }, (_, i) => i + 1),
+  audit: [],
   settings: {
     entryFee: 125,
     sowAmount: 10,
@@ -103,13 +115,16 @@ const base: Season = {
     pointsDraw: 2,
     pointsBye: 4,
     finalsFormat: 'top4',
+    drawnFinal: 'higher-seed',
+    draftRounds: 20,
+    teamScoring: 'best-of',
     changesAllowed: 5,
     slots,
   },
   coaches,
   rounds,
   lists,
-  players: Array.from({ length: 40 }, () => ({ player: `${pick(first)} ${pick(last)}`, club: pick(clubs) })),
+  players: pool,
   honourRoll: [2019, 2020, 2021, 2022, 2023, 2024, 2025].map((year) => ({
     year,
     winner: pick(coachNames),
@@ -126,13 +141,43 @@ const base: Season = {
 // Finals from the generated ladder: wk1 1v2 + 3v4, prelim, grand final.
 const top = ladder(base).map((r) => r.coach.id)
 const wk1 = [game(top[0], top[1]), game(top[2], top[3])]
-const [q, e] = wk1.map(matchResult)
+const [q, e] = wk1.map((m) => matchResult(m, 'best-of'))
 const prelim = game(q.loser ?? top[1], e.winner ?? top[2])
-const grand = game(q.winner ?? top[0], matchResult(prelim).winner ?? top[2])
+const grand = game(q.winner ?? top[0], matchResult(prelim, 'best-of').winner ?? top[2])
 base.rounds.push(
   { round: 22, stage: 'finals1', name: 'Finals week 1', matches: wk1 },
   { round: 23, stage: 'prelim', name: 'Preliminary final', matches: [prelim] },
   { round: 24, stage: 'grand', name: 'Enchilada Bowl', matches: [grand] }
 )
 
-export const demoSeason: Season = base
+// A few in-season list changes, made through the same rules the app uses.
+let season: Season = base
+const changes: [coach: string, outPick: string, round: number][] = [
+  ['alex', '7', 4], ['alex', '15', 11], ['billie', '12', 6], ['casey', '3', 2], ['casey', '18', 9],
+  ['casey', '19', 14], ['eden', '9', 8], ['frankie', '20', 5], ['harper', '11', 3], ['harper', '16', 10],
+]
+changes.forEach(([coachId, outPick, fromRound], i) => {
+  const incoming = availablePlayers(season)[i * 7]
+  const { season: next, action, detail } = applyListChange(season, { coachId, outPick, incoming, fromRound })
+  const at = new Date(Date.UTC(2026, 2, 20 + fromRound * 7, 9, 30)).toISOString()
+  season = { ...next, audit: [{ at, by: coachId[0].toUpperCase() + coachId.slice(1), action, detail }, ...next.audit] }
+})
+season.audit.push(
+  { at: '2026-08-15T11:05:00Z', by: 'Drew', action: 'score', detail: 'Round 20: 24 scores updated' },
+  { at: '2026-08-16T08:40:00Z', by: 'Alex', action: 'ruling', detail: 'Round 20: Gus\u2019s forward marked did not play, emergency counted' },
+  { at: '2026-08-16T08:41:00Z', by: 'Alex', action: 'round-lock', detail: 'Round 20 locked' },
+  { at: '2026-03-01T10:00:00Z', by: 'Alex', action: 'players', detail: 'AFL lists imported: 812 added, 0 changed club, 0 removed' },
+  { at: '2026-03-08T09:00:00Z', by: 'Alex', action: 'coaches', detail: 'Draft order drawn: Alex, Billie, Casey, Drew, Eden, Frankie, Gus, Harper' }
+)
+season.audit.sort((a, b) => b.at.localeCompare(a.at))
+
+export const demoSeason: Season = season
+
+/** A fresh in-memory gateway over a copy of the demo season, acting as Alex (an admin). */
+export function createDemoGateway(overrides: Partial<Season> = {}) {
+  return createPreviewGateway({
+    load: async () => ({ ...structuredClone(demoSeason), ...overrides }),
+    currentUser: () => 'Alex',
+    now: () => new Date('2026-08-20T10:00:00Z'),
+  })
+}

@@ -1,0 +1,57 @@
+# RFF: working rules
+
+RFF is an AFL fantasy league app: a PWA built with React, hosted on Azure Static Web Apps with a C# Functions API.
+The web app is in `apps/web` (pnpm, Vite, TanStack Router and Query, shadcn/ui, Tailwind v4).
+
+## Data stays out of git
+
+The repo is public. Never commit league data: coach names, emails, scores, money, lineups or lists.
+- `apps/web/public/data/` is gitignored. Real season JSON lives there only on a dev machine.
+- Tests, stories and screenshots use the fictional demo season in `src/test-fixtures/demo-season.ts`.
+
+## Architecture (SOLID, MVVM)
+
+- **Domain** (`src/lib/rff/`): pure functions with no React and no I/O.
+  - A command takes a season and input and returns a `CommandResult {season, action, detail}`.
+  - It throws a `CommandError` when the input breaks a rule.
+- **Gateway** (`src/lib/league/gateway.ts`): `LeagueGateway` is the only way views read or change league data.
+  - The preview gateway runs commands in memory.
+  - The HTTP gateway will call the API.
+  - The gateway, not the command, stamps the audit entry (who and when).
+- **View-model hooks** (`use-*.ts` beside each feature): one hook per view.
+  - It returns a `ready` discriminated union with labels, options and handlers already worked out.
+  - Use `useSeason` and `useLeagueCommand` from `@/lib/league/hooks`.
+- **Views** (`index.tsx`, `components/*.tsx`): markup only.
+  - Bind to one view-model hook.
+  - No calculations, formatting, branching rules or data fetching in the view.
+  - Keep components small.
+- Rule variants are strategy maps, for example `scorers: Record<TeamScoring, LineupScorer>`, not `if` chains.
+- Rules are per-season settings (`season.settings`). Never hard-code them.
+
+Some read-only pages (ladder, rounds, finals, draft, money, history, my-team, rules) still compute in the component. Move that code into hooks when you touch those pages.
+
+## Tests
+
+- Test domain modules with plain Vitest tests (`*.test.ts`).
+- Test view-model hooks with `renderWithLeague` from `src/test-utils/league.tsx`. Pass a demo gateway.
+- Tests and screenshots use the preinstalled Chromium:
+  ```sh
+  CHROMIUM_PATH=/opt/pw-browsers/chromium pnpm test
+  CHROMIUM_PATH=/opt/pw-browsers/chromium pnpm screenshots
+  ```
+- Before you push, run `pnpm exec tsc -b`, `pnpm lint`, `pnpm test` and `pnpm build`. All must pass.
+- Each new page or dialog gets a story in `src/features/rff/pages.stories.tsx`.
+  - Give dialog stories an id ending in `-dialog` so the screenshot script waits for the dialog to open.
+
+## Platform
+
+- Hosting: Azure Static Web Apps Free, with managed C# .NET isolated Functions.
+- Database: Azure SQL Database free tier.
+  - It pauses when idle, so use EF Core retry-on-failure.
+  - Set it to "auto-pause until next month" so it never bills.
+- No Aspire.
+  - Local dev: SWA CLI, Functions Core Tools, Azurite and a `dev.ps1` script.
+  - Production infra: Bicep.
+- Scripts are PowerShell. Pipelines run in Azure DevOps.
+- Work items are in Azure DevOps. A PR description links its item with `AB#<id>`.
+- Auth is pluggable (OIDC preferred). Sign-in is required for every page.

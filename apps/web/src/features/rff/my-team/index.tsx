@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { positionLabel, scoringRule } from '@/lib/rff/compute'
 import type { Slot, SlotCode } from '@/lib/rff/types'
-import { useSeason } from '@/lib/rff/use-season'
+import { useSeason } from '@/lib/league/hooks'
 import { useAuthStore } from '@/stores/auth-store'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -32,7 +32,7 @@ export function MyTeamPage() {
   const [picks, setPicks] = useState<string[] | null>(null)
 
   if (!season) return <PageShell title='My team' loading={isLoading} error={error} />
-  const list = season.lists[coachId] ?? []
+  const list = (season.lists[coachId] ?? []).filter((p) => !p.delisted)
   const current = picks ?? lastTeam.map((s) => (s.player ? key(s) : ''))
   const chosen = new Set(current.filter(Boolean))
   const dirty = picks !== null

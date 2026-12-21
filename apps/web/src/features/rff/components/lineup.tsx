@@ -1,18 +1,19 @@
 import { ArrowDownRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { scoreLineup } from '@/lib/rff/compute'
-import type { Slot } from '@/lib/rff/types'
+import type { Slot, TeamScoring } from '@/lib/rff/types'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 type Props = {
+  scoring?: TeamScoring
   slots: Slot[]
   align?: 'start' | 'end'
   className?: string
 }
 
 /** A coach's 12 named players; emergencies that came in are highlighted. */
-export function Lineup({ slots, align = 'start', className }: Props) {
-  const { slots: scored } = scoreLineup(slots)
+export function Lineup({ slots, scoring, align = 'start', className }: Props) {
+  const { slots: scored } = scoreLineup(slots, scoring)
   return (
     <ol className={cn('divide-y text-sm', className)}>
       {scored.map((s, i) => {

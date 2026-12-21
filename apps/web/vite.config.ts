@@ -23,6 +23,10 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  // Pre-bundle what browser tests import so Vite doesn't reload mid-run on a cold cache (CI).
+  optimizeDeps: {
+    include: ['@tanstack/react-query', 'sonner', 'zustand', 'cmdk', 'vitest-browser-react', 'react-dom/client'],
+  },
   test: {
     silent: 'passed-only',
     unstubEnvs: true,

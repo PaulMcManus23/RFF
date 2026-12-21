@@ -3,7 +3,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { Crown, Flame, Medal, Target } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ladder, matchResult, placings, scoreOfTheWeek } from '@/lib/rff/compute'
-import { useSeason } from '@/lib/rff/use-season'
+import { useSeason } from '@/lib/league/hooks'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { CoachName } from '../components/coach-avatar'
@@ -23,7 +23,7 @@ export function LadderPage() {
   const name = (id?: string) => season.coaches.find((c) => c.id === id)?.name ?? '—'
   const allScores = regular.flatMap((r) =>
     r.matches.flatMap((m) => {
-      const x = matchResult(m)
+      const x = matchResult(m, season.settings.teamScoring)
       return [
         { coach: m.home, score: x.homeTotal, round: r.round },
         { coach: m.away, score: x.awayTotal, round: r.round },
@@ -34,7 +34,7 @@ export function LadderPage() {
   const sowLeader = [...rows].sort((a, b) => b.sow - a.sow)[0]
   const last = season.rounds[season.rounds.length - 1]
   const lastRegular = regular[regular.length - 1]
-  const lastSow = scoreOfTheWeek(lastRegular).map((s) => s.coach)
+  const lastSow = scoreOfTheWeek(lastRegular, season.settings.teamScoring).map((s) => s.coach)
   const chart = rows.map((r) => ({ name: r.coach.name, avg: Math.round(r.average * 10) / 10 }))
 
   return (
