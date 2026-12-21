@@ -26,6 +26,8 @@ The pipeline (`azure-pipelines.yml`) builds and tests every push and pull reques
    - `RFF_SQL_APP_PASSWORD`: the API's database password, at least 12 characters.
    - `RFF_ADMIN_EMAILS`: comma-separated sign-ins that are admins in every season. You need one to
      link the coaches' sign-ins the first time.
+   - `RFF_AGENT_TOKEN_HASHES` (optional): comma-separated token hashes for Claude's MCP server.
+     See [docs/claude.md](claude.md).
 
    Use letters, digits and symbols other than `;`, `'` and `"` in the passwords (they go into a
    connection string).

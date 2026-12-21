@@ -15,6 +15,8 @@ namespace Rff.Api;
 /// </summary>
 public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
 {
+    private readonly Endpoint endpoint = new(league, signIn);
+
     public sealed record RoundLock(bool Locked);
 
     [Function("Me")]
@@ -25,12 +27,12 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
     [Function("Seasons")]
     public Task<IActionResult> SeasonsAsync(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "seasons")] HttpRequest request, CancellationToken cancellationToken) =>
-        Handle(request, async user => ApiResults.Json(await league.YearsAsync(user, cancellationToken)));
+        endpoint.YearsAsync(request, cancellationToken);
 
     [Function("Season")]
     public Task<IActionResult> SeasonAsync(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "seasons/{year:int}")] HttpRequest request, int year, CancellationToken cancellationToken) =>
-        Handle(request, async user => ApiResults.Json(await league.GetSeasonAsync(year, user, cancellationToken)));
+        endpoint.SeasonAsync(request, year, cancellationToken);
 
     [Function("ChangeList")]
     public Task<IActionResult> ChangeListAsync(
@@ -76,12 +78,7 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
     [Function("PreviewPlayers")]
     public Task<IActionResult> PreviewPlayersAsync(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/players/preview")] HttpRequest request, int year, CancellationToken cancellationToken) =>
-        Handle(request, async user =>
-        {
-            using var reader = new StreamReader(request.Body);
-            var text = await reader.ReadToEndAsync(cancellationToken);
-            return ApiResults.Json(await league.PreviewImportAsync(year, user, text, cancellationToken));
-        });
+        endpoint.PreviewPlayersAsync(request, year, cancellationToken);
 
     [Function("ImportPlayers")]
     public Task<IActionResult> ImportPlayersAsync(
@@ -99,12 +96,8 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
         });
 
     private Task<IActionResult> Run<TBody>(HttpRequest request, int year, Func<TBody, ISeasonCommand> command, CancellationToken cancellationToken) =>
-        Handle(request, async user =>
-        {
-            var body = await ApiResults.BodyAsync<TBody>(request, cancellationToken);
-            return ApiResults.Json(await league.RunAsync(year, user, command(body), cancellationToken));
-        });
+        endpoint.RunAsync(request, year, command, cancellationToken);
 
     private Task<IActionResult> Handle(HttpRequest request, Func<LeagueUser, Task<IActionResult>> work) =>
-        ApiResults.HandleAsync(() => work(signIn.UserOf(request) ?? throw new UnauthorizedException("Sign in first.")));
+        endpoint.HandleAsync(request, work);
 }

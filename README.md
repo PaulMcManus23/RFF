@@ -27,6 +27,7 @@ You need Node 22, the .NET 10 SDK, PowerShell 7 and Docker. To run the API as we
 ./dev.ps1 -Seed      # import the workbooks in apps/web/public/data into it
 ./dev.ps1            # site and API together at http://localhost:4280
 ./dev.ps1 -Check     # every check the pipeline runs
+./dev.ps1 -Mcp       # Claude's tools for the league (see docs/claude.md)
 ```
 
 Put the season workbooks in `apps/web/public/data` as `RFF_<year>.xlsx`. If someone's name is
@@ -37,6 +38,7 @@ telemetry; the scripts opt out of .NET's.
 
 ## Deploy
 
-See [docs/deploy.md](docs/deploy.md).
+See [docs/deploy.md](docs/deploy.md). To let Claude enter scores and AFL lists, see
+[docs/claude.md](docs/claude.md).
 
 Working on the code? Read [CLAUDE.md](CLAUDE.md) for the architecture and the rules.

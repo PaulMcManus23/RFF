@@ -12,6 +12,7 @@ builder.ConfigureFunctionsWebApplication();
 builder.Services.Configure<LeagueOptions>(builder.Configuration.GetSection("League"));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ISignIn, StaticWebAppsSignIn>();
+builder.Services.AddSingleton<AgentTokenSignIn>();
 builder.Services.AddSingleton<LeagueService>();
 
 // Azure SQL in production. Without a connection string (offline dev) seasons live in memory,

@@ -4,7 +4,8 @@
 #  - an Azure Resource Manager service connection named in `azureServiceConnection`
 #  - a resource group named in `resourceGroup`
 #  - a variable group `rff-production` with secrets RFF_SQL_ADMIN_PASSWORD, RFF_SQL_APP_PASSWORD
-#    and RFF_ADMIN_EMAILS (comma-separated sign-ins that are admins in every season)
+#    and RFF_ADMIN_EMAILS (comma-separated sign-ins that are admins in every season); optionally
+#    RFF_AGENT_TOKEN_HASHES (comma-separated hashes from `rff agent-token`, for Claude's MCP server)
 #  - an environment `production` (add an approval check there if you want one)
 
 trigger:
@@ -110,6 +111,7 @@ stages:
                     RFF_SQL_ADMIN_PASSWORD: $(RFF_SQL_ADMIN_PASSWORD)
                     RFF_SQL_APP_PASSWORD: $(RFF_SQL_APP_PASSWORD)
                     RFF_ADMIN_EMAILS: $(RFF_ADMIN_EMAILS)
+                    RFF_AGENT_TOKEN_HASHES: $(RFF_AGENT_TOKEN_HASHES)
                 - task: AzureStaticWebApp@0
                   displayName: Site and API
                   inputs:

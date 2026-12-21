@@ -91,7 +91,7 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
         await store.GetAsync(year, cancellationToken) ?? throw new NotFoundException($"There's no {year} season.");
 
     private async Task<bool> IsMemberAsync(LeagueUser user, CancellationToken cancellationToken) =>
-        Options.AdminEmails.Any(e => LeagueAccess.SameEmail(e, user.Email)) || await store.IsMemberAsync(user.Email, cancellationToken);
+        user.IsAgent || Options.AdminEmails.Any(e => LeagueAccess.SameEmail(e, user.Email)) || await store.IsMemberAsync(user.Email, cancellationToken);
 
     private async Task RequireMemberAsync(LeagueUser user, CancellationToken cancellationToken)
     {

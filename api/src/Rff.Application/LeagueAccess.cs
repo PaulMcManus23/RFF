@@ -8,11 +8,14 @@ namespace Rff.Application;
 /// <summary>What one signed-in person may do in one season.</summary>
 public sealed class LeagueAccess
 {
-    private LeagueAccess(Season season, Coach? coach, bool isAdmin)
+    private readonly bool showsEmails;
+
+    private LeagueAccess(Season season, Coach? coach, bool isAdmin, bool showsEmails)
     {
         Season = season;
         Coach = coach;
         IsAdmin = isAdmin;
+        this.showsEmails = showsEmails;
     }
 
     public Season Season { get; }
@@ -27,9 +30,10 @@ public sealed class LeagueAccess
 
     public static LeagueAccess For(Season season, LeagueUser user, LeagueOptions options)
     {
-        var coach = season.Coaches.FirstOrDefault(c => SameEmail(c.Email, user.Email));
-        var isAdmin = coach?.IsAdmin == true || options.AdminEmails.Any(e => SameEmail(e, user.Email));
-        return new LeagueAccess(season, coach, isAdmin);
+        var coach = user.IsAgent ? null : season.Coaches.FirstOrDefault(c => SameEmail(c.Email, user.Email));
+        var isAdmin = user.IsAgent || coach?.IsAdmin == true || options.AdminEmails.Any(e => SameEmail(e, user.Email));
+        // Admins link sign-ins, so they see them. An assistant acts as admin but has no use for them.
+        return new LeagueAccess(season, coach, isAdmin, showsEmails: isAdmin && !user.IsAgent);
     }
 
     /// <exception cref="ForbiddenException">The person may not run this command.</exception>
@@ -57,7 +61,7 @@ public sealed class LeagueAccess
 
     /// <summary>The season as this person may see it: sign-in emails are for admins only.</summary>
     public Season Visible() =>
-        IsAdmin ? Season : Season with { Coaches = [.. Season.Coaches.Select(c => c with { Email = null })] };
+        showsEmails ? Season : Season with { Coaches = [.. Season.Coaches.Select(c => c with { Email = null })] };
 
     public static bool SameEmail(string? a, string? b) =>
         a is not null && b is not null && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);

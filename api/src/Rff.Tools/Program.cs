@@ -9,6 +9,7 @@ using Rff.Import;
 //   rff migrate [--connection "..."]
 //   rff load <season-2025.json>... [--replace] [--connection "..."]
 //   rff app-user --name rff_app [--connection "..."]   (password from RFF_SQL_APP_PASSWORD)
+//   rff agent-token   (a new API token for Claude, and the hash to configure)
 // The connection string defaults to RFF_SQL. Workbooks, exports and people.json are league data:
 // keep them out of git (apps/web/public/data is ignored).
 return await Cli.RunAsync(args);
@@ -26,6 +27,8 @@ internal static partial class Cli
         rff app-user --name <user> [--connection <sql>]
             Creates or updates the database user the API signs in as (read and write data, no schema
             changes). The password comes from RFF_SQL_APP_PASSWORD. Azure SQL only (contained users).
+        rff agent-token [--json]
+            Makes an API token for an assistant (the RFF MCP server) and the hash the API is configured with.
         The connection string defaults to the RFF_SQL environment variable.
         """;
 
@@ -46,6 +49,9 @@ internal static partial class Cli
                     }
 
                     Console.WriteLine("Database is up to date.");
+                    return 0;
+                case "agent-token":
+                    AgentToken(options.ContainsKey("json"));
                     return 0;
                 case "app-user":
                     await AppUserAsync(options);
@@ -100,6 +106,26 @@ internal static partial class Cli
             await store.AddAsync(season, CancellationToken.None);
             Console.WriteLine($"Stored {season.Year}: {season.Coaches.Count} coaches, {season.Rounds.Count} rounds.");
         }
+    }
+
+    private static void AgentToken(bool json)
+    {
+        var (token, hash) = Rff.Application.AgentTokens.Create();
+        if (json)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(new { token, hash }));
+            return;
+        }
+
+        Console.WriteLine($"""
+            Token (give this to the RFF MCP server as RFF_AGENT_TOKEN; it isn't stored anywhere else):
+              {token}
+
+            Hash (add it to RFF_AGENT_TOKEN_HASHES in the rff-production variable group, comma-separated):
+              {hash}
+
+            To revoke the token, remove its hash and redeploy.
+            """);
     }
 
     /// <summary>A contained database user with data read/write only. Safe to run on every deploy.</summary>

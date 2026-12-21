@@ -50,7 +50,10 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - Schema changes: `dotnet ef migrations add <Name> --project src/Rff.Data --output-dir Migrations` (tool in `dotnet-tools.json`).
 - `Rff.Api`: Functions (.NET isolated) for Static Web Apps. Endpoints stay thin: read the caller (`ISignIn`), bind the body to a domain command, call `LeagueService`.
 - `Rff.Import`: reads a season workbook (`WorkbookImport.Read`). Layout positions live there.
-- `Rff.Tools` (`rff`): `import-workbook`, `migrate`, `load`. The connection string comes from `RFF_SQL`.
+- `Rff.Tools` (`rff`): `import-workbook`, `migrate`, `load`, `app-user`, `agent-token`. The connection string comes from `RFF_SQL`.
+- `Rff.Mcp` (`rff-mcp`): a stdio MCP server for Claude that calls the API's `agent/*` routes with an agent token (`docs/claude.md`).
+  - Agent routes sign in with `AgentTokenSignIn` (hashes in `League:AgentTokenHashes`); an agent is an admin that never sees emails.
+  - A tool's errors must be `McpException`s (`RffApiException` is one), or Claude sees only "an error occurred".
 
 Some read-only pages (ladder, rounds, finals, draft, money, history, my-team, rules) still compute in the component. Move that code into hooks when you touch those pages.
 

@@ -29,6 +29,9 @@ param sqlAppPassword string
 @description('Sign-ins that are admins in every season (needed to link the first coaches). Kept out of git: pass them from the pipeline.')
 param adminEmails array = []
 
+@description('SHA-256 hashes (hex) of the API tokens Claude uses through rff-mcp. Make one with `rff agent-token`; the token itself is never stored.')
+param agentTokenHashes array = []
+
 var suffix = uniqueString(resourceGroup().id)
 
 resource sql 'Microsoft.Sql/servers@2023-08-01' = {
@@ -91,7 +94,8 @@ resource web 'Microsoft.Web/staticSites@2024-04-01' = {
         // Connection Timeout is long because the database may be waking from auto-pause.
         ConnectionStrings__Rff: 'Server=tcp:${sql.properties.fullyQualifiedDomainName},1433;Database=${name};User ID=${sqlAppLogin};Password=${sqlAppPassword};Encrypt=True;Connection Timeout=60'
       },
-      reduce(range(0, length(adminEmails)), {}, (all, i) => union(all, { 'League__AdminEmails__${i}': adminEmails[i] }))
+      reduce(range(0, length(adminEmails)), {}, (all, i) => union(all, { 'League__AdminEmails__${i}': adminEmails[i] })),
+      reduce(range(0, length(agentTokenHashes)), {}, (all, i) => union(all, { 'League__AgentTokenHashes__${i}': agentTokenHashes[i] }))
     )
   }
 }

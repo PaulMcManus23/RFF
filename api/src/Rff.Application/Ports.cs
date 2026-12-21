@@ -1,7 +1,11 @@
 namespace Rff.Application;
 
 /// <summary>The signed-in person, as the sign-in provider reports them.</summary>
-public sealed record LeagueUser(string Email, string Name);
+/// <param name="IsAgent">
+/// An assistant (such as Claude) calling with an admin API token: an admin in every season, named
+/// in the activity log as itself.
+/// </param>
+public sealed record LeagueUser(string Email, string Name, bool IsAgent = false);
 
 /// <summary>A season as stored, with the token that detects someone else saving first.</summary>
 public sealed record StoredSeason(Season Season, string Version);
@@ -31,6 +35,15 @@ public sealed class LeagueOptions
     /// Needed to link the first coaches' sign-ins.
     /// </summary>
     public IReadOnlyCollection<string> AdminEmails { get; set; } = [];
+
+    /// <summary>
+    /// SHA-256 hashes (hex) of the API tokens an assistant may use (`rff agent-token` makes one).
+    /// Only hashes are configured, so the settings never hold a usable token.
+    /// </summary>
+    public IReadOnlyCollection<string> AgentTokenHashes { get; set; } = [];
+
+    /// <summary>How the assistant appears in the activity log.</summary>
+    public string AgentName { get; set; } = "Claude";
 }
 
 public class NotFoundException(string message) : Exception(message);

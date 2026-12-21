@@ -9,12 +9,15 @@
   ./dev.ps1            # the site and API together at http://localhost:4280 (SWA CLI + Functions)
   ./dev.ps1 -Preview   # the web app alone, in memory on the exported seasons (no API, no SQL)
   ./dev.ps1 -Check     # every check the pipeline runs
+  ./dev.ps1 -Mcp       # install rff-mcp (Claude's tools for the league) and print the Claude config
+  ./dev.ps1 -Mcp -ApiUrl https://<site>.azurestaticapps.net   # the same, for the live site
 
 .NOTES
   Needs Node 22 (with corepack), the .NET 10 SDK and Docker. Running the API also needs Azure
   Functions Core Tools v4 (`func`). League data (workbooks, exports, people.json) stays in
   apps/web/public/data, which git ignores. The local SQL password is made once and kept in
-  ~/.rff/sql-password, outside the repo.
+  ~/.rff/sql-password, outside the repo. The local API token for rff-mcp is kept in
+  ~/.rff/agent-token.json; the live site's token is yours to keep (see docs/claude.md).
 #>
 [CmdletBinding(DefaultParameterSetName = 'Run')]
 param(
@@ -23,6 +26,10 @@ param(
     [Parameter(ParameterSetName = 'Seed')] [switch] $Seed,
     [Parameter(ParameterSetName = 'Preview')] [switch] $Preview,
     [Parameter(ParameterSetName = 'Check')] [switch] $Check,
+    [Parameter(ParameterSetName = 'Mcp')] [switch] $Mcp,
+
+    # The RFF site rff-mcp talks to. Anything but localhost needs a token from `rff agent-token`.
+    [Parameter(ParameterSetName = 'Mcp')] [string] $ApiUrl = 'http://localhost:4280',
 
     # The sign-in that is admin when you run the API locally. Type it into the SWA sign-in emulator.
     [Parameter(ParameterSetName = 'Run')] [string] $AdminEmail = 'admin@localhost',
@@ -49,11 +56,12 @@ function Require([string] $command, [string] $hint) {
     if (-not (Get-Command $command -ErrorAction SilentlyContinue)) { throw "$command isn't installed. $hint" }
 }
 
+$rffHome = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.rff'
+
 function SqlPassword {
-    $folder = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.rff'
-    $file = Join-Path $folder 'sql-password'
+    $file = Join-Path $rffHome 'sql-password'
     if (-not (Test-Path $file)) {
-        New-Item -ItemType Directory -Force $folder | Out-Null
+        New-Item -ItemType Directory -Force $rffHome | Out-Null
         $bytes = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(18)
         # SQL Server wants upper, lower, digits and a symbol.
         "Rff-$([Convert]::ToBase64String($bytes).Replace('/', 'x').Replace('+', 'y'))-1a" | Set-Content -NoNewline $file
@@ -73,6 +81,16 @@ function SqlServer([string] $database) {
 
 function Rff {
     dotnet run --project (Join-Path $api 'src/Rff.Tools') -- @args
+}
+
+# The API token rff-mcp uses against the local API. The local API accepts its hash.
+function LocalAgentToken {
+    $file = Join-Path $rffHome 'agent-token.json'
+    if (-not (Test-Path $file)) {
+        New-Item -ItemType Directory -Force $rffHome | Out-Null
+        Rff agent-token --json | Where-Object { $_ -like '{*' } | Select-Object -Last 1 | Set-Content -NoNewline $file
+    }
+    Get-Content -Raw $file | ConvertFrom-Json
 }
 
 function StartSql {
@@ -163,6 +181,24 @@ switch ($PSCmdlet.ParameterSetName) {
             Pop-Location
         }
     }
+    'Mcp' {
+        $out = Join-Path $rffHome 'mcp'
+        dotnet publish (Join-Path $api 'src/Rff.Mcp') -c Release -o $out --nologo -v q
+        $dll = Join-Path $out 'rff-mcp.dll'
+        $local = ([Uri] $ApiUrl).IsLoopback
+        $token = if ($local) { (LocalAgentToken).token } else { '<the token from rff agent-token>' }
+        $server = [ordered] @{ command = 'dotnet'; args = @($dll); env = [ordered] @{ RFF_API_URL = $ApiUrl; RFF_AGENT_TOKEN = $token } }
+
+        Write-Host "Installed rff-mcp in $out."
+        Write-Host ''
+        Write-Host 'Claude Desktop: Settings, Developer, Edit Config, and add this under "mcpServers", then restart Claude:'
+        Write-Host (@{ rff = $server } | ConvertTo-Json -Depth 4)
+        Write-Host ''
+        Write-Host 'Claude Code:'
+        Write-Host "  claude mcp add rff --env RFF_API_URL=$ApiUrl --env RFF_AGENT_TOKEN=$token -- dotnet `"$dll`""
+        if ($local) { Write-Host ''; Write-Host 'Start the local site first: ./dev.ps1' }
+        else { Write-Host ''; Write-Host "Put the hash from the same 'rff agent-token' run in RFF_AGENT_TOKEN_HASHES and deploy (docs/claude.md)." }
+    }
     'Run' {
         Require func 'Install Azure Functions Core Tools v4: https://aka.ms/func-core-tools'
         StartSql
@@ -172,6 +208,7 @@ switch ($PSCmdlet.ParameterSetName) {
         # The Functions host passes these on to the API (they override local.settings.json).
         $env:ConnectionStrings__Rff = SqlServer $Database
         $env:League__AdminEmails__0 = $AdminEmail
+        $env:League__AgentTokenHashes__0 = (LocalAgentToken).hash
         Write-Host "Open http://localhost:4280 and sign in as $AdminEmail in the sign-in emulator to be admin."
         Push-Location $web
         try {
@@ -180,7 +217,7 @@ switch ($PSCmdlet.ParameterSetName) {
                 --api-location $functions
         }
         finally {
-            Remove-Item Env:ConnectionStrings__Rff, Env:League__AdminEmails__0 -ErrorAction SilentlyContinue
+            Remove-Item Env:ConnectionStrings__Rff, Env:League__AdminEmails__0, Env:League__AgentTokenHashes__0 -ErrorAction SilentlyContinue
             Pop-Location
         }
     }
