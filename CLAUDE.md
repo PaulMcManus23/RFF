@@ -1,0 +1,102 @@
+# RFF: working rules
+
+RFF is an AFL fantasy league app: a PWA built with React, hosted on Azure Static Web Apps with a C# Functions API.
+The web app is in `apps/web` (pnpm, Vite, TanStack Router and Query, shadcn/ui, Tailwind v4).
+The C# side is in `api` (.NET 10, `Rff.slnx`): `src/Rff.Domain` holds the rules, `tests/Rff.Domain.Tests` tests them.
+
+## Data stays out of git
+
+The repo is public. Never commit league data: coach names, emails, scores, money, lineups or lists.
+- `apps/web/public/data/` is gitignored. Real season JSON lives there only on a dev machine.
+- Tests, stories and screenshots use made-up seasons: `src/test-fixtures/demo-season.ts` on the web, `TestSeason.cs` in C#.
+- Workbook exports (`season-{year}.json`, `season-{year}.expected.json`) also live in `apps/web/public/data/`, as do the workbooks and `people.json` (name spellings that map to one person).
+- `pnpm build:swa` (the deployed site) drops `public/data` from `dist`. Keep it that way.
+
+## Architecture (SOLID, MVVM)
+
+- **Domain** (`src/lib/rff/`): pure functions with no React and no I/O.
+  - The draft (`draft.ts`, C# `Draft/DraftRules.cs`) is derived from the lists: a coach's pick "3" is their round 3 pick.
+  - A command takes a season and input and returns a `CommandResult {season, action, detail}`.
+  - It throws a `CommandError` when the input breaks a rule.
+- **Gateway** (`src/lib/league/gateway.ts`): `LeagueGateway` is the only way views read or change league data.
+  - The preview gateway runs commands in memory.
+  - The HTTP gateway will call the API.
+  - The gateway, not the command, stamps the audit entry (who and when).
+- **View-model hooks** (`use-*.ts` beside each feature): one hook per view.
+  - It returns a `ready` discriminated union with labels, options and handlers already worked out.
+  - Use `useSeason` and `useLeagueCommand` from `@/lib/league/hooks`.
+- **Views** (`index.tsx`, `components/*.tsx`): markup only.
+  - Bind to one view-model hook.
+  - No calculations, formatting, branching rules or data fetching in the view.
+  - Keep components small.
+- **Season in the address** (`src/lib/league/season-scope.ts`):
+  - `?season=2025` names a season; links keep it (`retainSearchParams`). No `?season` means the current season: the newest one in season, in finals or complete (`currentSeason` in `src/lib/rff/seasons.ts`).
+  - Read the season through `useSeason()` (no year) and roles through `useSeasonRole()`. Never read `session.coachId` or `session.isAdmin` directly: roles are per season (`/api/me`).
+  - A league, if one is added, goes beside the season in the address and in this one module, so existing links keep working.
+- Rule variants are strategy maps, for example `scorers: Record<TeamScoring, LineupScorer>`, not `if` chains.
+- Rules are per-season settings (`season.settings`). Never hard-code them.
+
+### C# domain (`api/src/Rff.Domain`)
+
+- The same rules as `src/lib/rff/`. Change both together, and port the tests.
+- Records are immutable. A season change is an `ISeasonCommand` whose `Apply` returns a `CommandResult` or throws a `CommandException`.
+- `SeasonCommandRunner.Run` stamps the audit entry. The API passes in the user and the time.
+- Variants are strategies: `ILineupScorer` (via `LineupScorers.For`) and `IFinalsFormat` (via `FinalsFormats.For`).
+- `SeasonJson.Options` reads and writes the web app's JSON (camelCase, kebab-case enums). Keep `types.ts` and `Model.cs` in step.
+  - Reads ignore case, so a wrong spelling still round-trips. Assert the spellings the web app expects in `SeasonJsonTests`.
+  - Computed properties on records need `[JsonIgnore]`.
+
+### C# layers (`api/src`)
+
+- `Rff.Application`: `LeagueService` is the API's one entry point. `LeagueAccess` says who may run which command. `ISeasonStore` is the storage port.
+- `Rff.Data`: `SqlSeasonStore` (EF Core, Azure SQL). One table per part of a season.
+  - A save rewrites only the parts a command replaced (reference equality), so commands must keep untouched parts as the same objects.
+  - The season row's rowversion is the season's version; a stale save throws `ConflictException`.
+  - Schema changes: `dotnet ef migrations add <Name> --project src/Rff.Data --output-dir Migrations` (tool in `dotnet-tools.json`).
+- `Rff.Api`: Functions (.NET isolated) for Static Web Apps. Endpoints stay thin: read the caller (`ISignIn`), bind the body to a domain command, call `LeagueService`.
+- `Rff.Import`: reads a season workbook (`WorkbookImport.Read`). Layout positions live there.
+- `Rff.Tools` (`rff`): `import-workbook`, `migrate`, `load`, `app-user`, `agent-token`. The connection string comes from `RFF_SQL`.
+- `Rff.Mcp` (`rff-mcp`): a stdio MCP server for Claude that calls the API's `agent/*` routes with an agent token (`docs/claude.md`).
+  - Agent routes sign in with `AgentTokenSignIn` (hashes in `League:AgentTokenHashes`); an agent is an admin that never sees emails.
+  - A tool's errors must be `McpException`s (`RffApiException` is one), or Claude sees only "an error occurred".
+
+Some read-only pages (finals, money, history, rules) still compute in the component. Move that code into hooks when you touch those pages.
+
+## Tests
+
+- Test domain modules with plain Vitest tests (`*.test.ts`).
+- Test view-model hooks with `renderWithLeague` from `src/test-utils/league.tsx`. Pass a demo gateway.
+- Tests and screenshots use the preinstalled Chromium:
+  ```sh
+  CHROMIUM_PATH=/opt/pw-browsers/chromium pnpm test
+  CHROMIUM_PATH=/opt/pw-browsers/chromium pnpm screenshots
+  ```
+- Before you push, run `pnpm exec tsc -b`, `pnpm lint`, `pnpm test` and `pnpm build`. All must pass.
+- C#: from `api`, run `dotnet format --verify-no-changes` and `dotnet test`. Warnings are errors.
+  - Set `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `TESTINGPLATFORM_TELEMETRY_OPTOUT=1`.
+  - `WorkbookReplayTests` replays each exported season against the workbook's own figures. It skips when the export isn't there (CI, and anyone without the data). Point `RFF_DATA_DIR` elsewhere if needed.
+  - `Rff.Data.Tests` run against a real SQL Server named by `RFF_SQL_TESTS` (a connection string without a database). They skip when it isn't set. Each test class makes and drops its own database.
+  - Importer tests build a made-up workbook in code (`TestWorkbook.cs`). Never commit a real workbook.
+- Each new page or dialog gets a story in `src/features/rff/pages.stories.tsx`.
+  - Give dialog stories an id ending in `-dialog` so the screenshot script waits for the dialog to open. Menu stories end in `-menu`.
+  - `parameters.years` lists seasons in the switcher; `parameters.chosen` shows one as if picked.
+
+## Platform
+
+- Hosting: Azure Static Web Apps Free, with managed C# .NET isolated Functions.
+- Database: Azure SQL Database free tier.
+  - It pauses when idle, so use EF Core retry-on-failure.
+  - Set it to "auto-pause until next month" so it never bills.
+- Live updates: Azure SignalR Service Free, Serverless mode (managed Functions have no SignalR bindings).
+  - `ILiveUpdates` is the port; `SignalRLiveUpdates` negotiates and broadcasts over REST. Without `ConnectionStrings:SignalR` it's off.
+  - The only message is `seasonChanged(year)`; apps refetch that season (`useLiveUpdates`). Never push season data over SignalR.
+  - Live updates are best effort: a page that must stay current (the draft) passes `pollWhenNotLive` to `useSeason`.
+- No Aspire.
+  - Local dev: `dev.ps1` (SQL Server in Docker, SWA CLI, Functions Core Tools). `./dev.ps1 -Check` runs what CI runs.
+  - Production infra: `infra/main.bicep`, deployed by `infra/deploy.ps1`. Check it with `bicep build infra/main.bicep` (no warnings).
+  - Deploying is documented in `docs/deploy.md`. Keep it in step with the pipeline and the Bicep.
+- Scripts are PowerShell. CI and deploys run in GitHub Actions (`.github/workflows/ci.yml`), not Azure DevOps.
+  - Azure sign-in is OIDC (`azure/login`); secrets live in the GitHub `production` environment, never in git.
+  - Static Web Apps preview environments are off: they would share the one database.
+- This is a personal project, not an Altus one: organisation policy (Azure DevOps work items, `AB#` links, Aspire) doesn't apply. No work-item links in PRs.
+- Auth is pluggable (OIDC preferred). Sign-in is required for every page.

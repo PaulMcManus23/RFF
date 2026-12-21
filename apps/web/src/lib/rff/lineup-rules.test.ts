@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest'
+import { demoSeason } from '@/test-fixtures/demo-season'
+import {
+  carryOverLineups,
+  defaultLineup,
+  effectiveLineup,
+  eligiblePlayers,
+  isNamed,
+  isOpenForTeams,
+  lineupOf,
+  submitLineup,
+} from './lineup-rules'
+import { applyListChange, availablePlayers } from './list-rules'
+import { saveScores } from './season-commands'
+
+const r21 = () => demoSeason.rounds.find((r) => r.round === 21)!
+const r20 = () => demoSeason.rounds.find((r) => r.round === 20)!
+
+describe('naming a team (rule 2.6)', () => {
+  it('is open until the round locks or scores come in', () => {
+    expect(isOpenForTeams(demoSeason, 21)).toBe(true)
+    expect(isOpenForTeams(demoSeason, 20)).toBe(false)
+  })
+
+  it('starts from last round’s team with scores cleared', () => {
+    const { slots, from } = defaultLineup(demoSeason, 21, 'alex')
+    expect(from).toBe(20)
+    const last = lineupOf(r20(), 'alex')!
+    expect(slots.map((s) => s.player)).toEqual(
+      last.map((s) => (eligiblePlayers(demoSeason, 'alex', 21).some((p) => p.player === s.player) ? s.player : ''))
+    )
+    expect(slots.every((s) => s.points === null)).toBe(true)
+  })
+
+  it('leaves a delisted player out of the default', () => {
+    const out = lineupOf(r20(), 'alex')!.find((s) => s.player)!
+    const pick = demoSeason.lists.alex.find((p) => p.player === out.player && !p.delisted)!
+    const { season } = applyListChange(demoSeason, { coachId: 'alex', outPick: pick.pick, incoming: availablePlayers(demoSeason)[0], fromRound: 21 })
+    expect(defaultLineup(season, 21, 'alex').slots.some((s) => s.player === out.player)).toBe(false)
+  })
+
+  it('carries the last team over for a coach who names none, and scores count against it', () => {
+    expect(isNamed(lineupOf(r21(), 'alex'))).toBe(false)
+    expect(effectiveLineup(demoSeason, r21(), 'alex')).toEqual(defaultLineup(demoSeason, 21, 'alex').slots)
+    const { coaches } = carryOverLineups(demoSeason, 21)
+    expect(coaches).toEqual(['alex'])
+
+    const seat = r21().matches.findIndex((m) => m.home === 'alex' || m.away === 'alex')
+    const side = r21().matches[seat].home === 'alex' ? 'home' : 'away'
+    const { season, detail } = saveScores(demoSeason, 21, [{ match: seat, side, slot: 0, points: 50 }])
+    expect(lineupOf(season.rounds.find((r) => r.round === 21)!, 'alex')![0]).toMatchObject({ points: 50 })
+    expect(detail).toContain('1 team carried over')
+  })
+
+  it('names a team from the coach’s own eligible list', () => {
+    const picks = eligiblePlayers(demoSeason, 'alex', 21).slice(0, 12).map(({ player, club }) => ({ player, club }))
+    const { season, action, detail } = submitLineup(demoSeason, { round: 21, coachId: 'alex', picks })
+    expect(lineupOf(season.rounds.find((r) => r.round === 21)!, 'alex')!.map((s) => s.player)).toEqual(picks.map((p) => p.player))
+    expect(action).toBe('lineup')
+    expect(detail).toBe('Alex: team named for round 21')
+  })
+
+  it('refuses players off the list, doubles, gaps and locked rounds', () => {
+    const own = eligiblePlayers(demoSeason, 'alex', 21).slice(0, 12).map(({ player, club }) => ({ player, club }))
+    const someoneElse = demoSeason.lists.billie[0]
+    expect(() => submitLineup(demoSeason, { round: 21, coachId: 'alex', picks: [someoneElse, ...own.slice(1)] })).toThrow(/isn't on your list/)
+    expect(() => submitLineup(demoSeason, { round: 21, coachId: 'alex', picks: [own[0], own[0], ...own.slice(2)] })).toThrow(/twice/)
+    expect(() => submitLineup(demoSeason, { round: 21, coachId: 'alex', picks: [null, ...own.slice(1)] })).toThrow(/every starting position/)
+    expect(() => submitLineup(demoSeason, { round: 20, coachId: 'alex', picks: own })).toThrow(/locked/)
+    // Emergencies may be left blank.
+    expect(() => submitLineup(demoSeason, { round: 21, coachId: 'alex', picks: [...own.slice(0, 8), null, null, null, null] })).not.toThrow()
+  })
+})

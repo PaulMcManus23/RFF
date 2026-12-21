@@ -1,0 +1,314 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using ClosedXML.Excel;
+using Rff.Domain.Commands;
+using Rff.Domain.Players;
+using Rff.Domain.Scoring;
+using Match = Rff.Domain.Match;
+
+namespace Rff.Import;
+
+/// <summary>What the workbook itself says, to check the rules engine against.</summary>
+public sealed record WorkbookFigures(int Season, IReadOnlyList<MatchFigures> Matches, IReadOnlyList<LadderFigures> Ladder);
+
+public sealed record MatchFigures(int Round, int Match, int HomeTotal, int AwayTotal);
+
+public sealed record LadderFigures(
+    string Coach, int Played, int Won, int Lost, int Drawn, int PointsFor, int LadderPoints,
+    decimal Sow, decimal SowMoney, decimal Prize, decimal Balance, decimal SowByResults)
+{
+    /// <summary>Set when the Ladder sheet and the Results sheet disagree about score of the week.</summary>
+    public string? Disputed { get; init; }
+}
+
+/// <summary>A workbook read into a season, with what didn't add up.</summary>
+public sealed record WorkbookSeason(Season Season, WorkbookFigures Expected, IReadOnlyList<string> Notes);
+
+/// <summary>
+/// Reads one season's league workbook (the layout used from 2025: sheets R1 to R21, finals sheets,
+/// Lists, Ladder, Results, Players, HONOUR ROLL and Highest Scores) into a completed season.
+/// </summary>
+public static partial class WorkbookImport
+{
+    private const int RegularRounds = 21;
+    private const int SlotsPerTeam = 12;
+    private const string RedFill = "FFFF0000";
+
+    /// <summary>Each match on a round sheet: the header row, the name column and the score column of each side.</summary>
+    private static readonly (Side Home, Side Away)[] Blocks =
+    [
+        (new(2, "B", "C"), new(2, "E", "F")),
+        (new(2, "I", "J"), new(2, "L", "M")),
+        (new(2, "P", "Q"), new(2, "S", "T")),
+        (new(17, "B", "C"), new(17, "E", "F")),
+    ];
+
+    /// <param name="people">
+    /// Coach names that belong to a person under another id, when a name is spelt differently from
+    /// one workbook to the next. Kept outside git with the workbooks.
+    /// </param>
+    public static WorkbookSeason Read(string path, int year, IReadOnlyDictionary<string, string>? people = null)
+    {
+        using var workbook = new XLWorkbook(path);
+        return new Reader(workbook, year, people ?? new Dictionary<string, string>()).Read();
+    }
+
+    private sealed record Side(int Row, string NameColumn, string ScoreColumn);
+
+    [GeneratedRegex(@"^(.*?)\s*\(([^)]+)\)$")]
+    private static partial Regex PlayerAndClub();
+
+    private sealed class Reader(XLWorkbook workbook, int year, IReadOnlyDictionary<string, string> people)
+    {
+        private readonly List<MatchFigures> matches = [];
+        private readonly List<string> notes = [];
+        private int bestOfAgrees;
+        private int emergenciesAgree;
+        private int sides;
+
+        public WorkbookSeason Read()
+        {
+            var rounds = Enumerable.Range(1, RegularRounds)
+                .Select(n => new Round(n, Stage.Regular, $"Round {n}", Matches(workbook.Worksheet($"R{n}"), n, Blocks)))
+                .Concat(Finals())
+                .ToList();
+            var (lists, listOrder) = Lists(LadderNames().Select(CoachId).ToHashSet());
+            var (coaches, ladder) = Ladder(listOrder);
+
+            // A tie means the season can't tell the rules apart: use the rule of the day (best-of began in 2026).
+            var scoring = bestOfAgrees > emergenciesAgree || (bestOfAgrees == emergenciesAgree && year >= 2026)
+                ? TeamScoring.BestOf
+                : TeamScoring.Emergencies;
+            notes.Insert(0, $"{year}: team totals agree with best-of {bestOfAgrees}/{sides}, emergencies {emergenciesAgree}/{sides}; using {Spell(scoring)}.");
+
+            var season = new Season(
+                year,
+                SeasonStatus.Complete,
+                [.. rounds.Select(r => r.Number)],
+                CreateSeason.DefaultSettings with { TeamScoring = scoring },
+                coaches,
+                rounds,
+                lists,
+                Players(),
+                HonourRoll(),
+                Records(),
+                []);
+            return new WorkbookSeason(season, new WorkbookFigures(year, matches, ladder), notes);
+        }
+
+        private IEnumerable<Round> Finals()
+        {
+            var grand = workbook.Worksheets.First(s => s.Name.StartsWith("GF", StringComparison.Ordinal));
+            var grandName = grand.Name.Split(" - ", 2) is [_, var name] ? $"{name.Trim()} {Roman(year - 2000)}" : "Grand final";
+            yield return new Round(RegularRounds + 1, Stage.Finals1, "Finals week 1", Matches(workbook.Worksheet("Final wk1"), RegularRounds + 1, Blocks[..2]));
+            yield return new Round(RegularRounds + 2, Stage.Prelim, "Preliminary final", Matches(workbook.Worksheet("Prelim Final"), RegularRounds + 2, Blocks[..1]));
+            yield return new Round(RegularRounds + 3, Stage.Grand, grandName, Matches(grand, RegularRounds + 3, Blocks[..1]));
+        }
+
+        private List<Match> Matches(IXLWorksheet sheet, int round, IEnumerable<(Side Home, Side Away)> blocks) =>
+            [.. blocks.Select((b, i) =>
+            {
+                var (home, homeSlots, homeTotal) = Team(sheet, b.Home, round, i, "home");
+                var (away, awaySlots, awayTotal) = Team(sheet, b.Away, round, i, "away");
+                matches.Add(new MatchFigures(round, i, homeTotal, awayTotal));
+                return new Match(home, away, homeSlots, awaySlots);
+            })];
+
+        private (string Coach, List<Slot> Slots, int Total) Team(IXLWorksheet sheet, Side side, int round, int match, string label)
+        {
+            var coach = CoachId(Text(sheet.Cell($"{side.NameColumn}{side.Row}")));
+            var posColumn = XLHelper.GetColumnNumberFromLetter(side.NameColumn) - 1;
+            var slots = Enumerable.Range(side.Row + 1, SlotsPerTeam).Select(r =>
+            {
+                var (player, club) = Player(Text(sheet.Cell($"{side.NameColumn}{r}")));
+                var pos = Enum.Parse<SlotCode>(Text(sheet.Cell(r, posColumn)));
+                var score = sheet.Cell($"{side.ScoreColumn}{r}").CachedValue;
+                return score.IsNumber
+                    ? new Slot(pos, player, club, (int)score.GetNumber())
+                    : score.IsText && score.GetText().Trim() is { Length: > 0 } note
+                        ? new Slot(pos, player, club, null) { Dnp = true, Note = note }
+                        : new Slot(pos, player, club, null);
+            }).ToList();
+            var total = (int)Number(sheet.Cell($"{side.ScoreColumn}{side.Row + SlotsPerTeam + 1}"));
+
+            var bestOf = LineupScorers.Score(slots, TeamScoring.BestOf).Total == total;
+            var emergencies = LineupScorers.Score(slots, TeamScoring.Emergencies).Total == total;
+            bestOfAgrees += bestOf ? 1 : 0;
+            emergenciesAgree += emergencies ? 1 : 0;
+            sides++;
+            if (!bestOf || !emergencies)
+            {
+                notes.Add($"Round {round} match {match} {label}: workbook {total}, best-of {LineupScorers.Score(slots, TeamScoring.BestOf).Total}, emergencies {LineupScorers.Score(slots, TeamScoring.Emergencies).Total}.");
+            }
+
+            return (coach, slots, total);
+        }
+
+        private IEnumerable<string> LadderNames()
+        {
+            var sheet = workbook.Worksheet("Ladder");
+            for (var r = 3; !sheet.Cell(r, 2).IsEmpty(); r++)
+            {
+                yield return Text(sheet.Cell(r, 2));
+            }
+        }
+
+        /// <summary>Each coach's list is a column headed with their name (other columns are the sheet's own notes).</summary>
+        private (Dictionary<string, IReadOnlyList<ListEntry>> Lists, List<string> Order) Lists(HashSet<string> coachIds)
+        {
+            var sheet = workbook.Worksheet("Lists");
+            var lists = new Dictionary<string, IReadOnlyList<ListEntry>>();
+            var order = new List<string>();
+            for (var c = 2; !sheet.Cell(2, c).IsEmpty(); c++)
+            {
+                var name = Text(sheet.Cell(2, c));
+                if (!coachIds.Contains(CoachId(name)))
+                {
+                    continue;
+                }
+
+                order.Add(name);
+                var picks = new List<ListEntry>();
+                for (var r = 4; r < 40; r++)
+                {
+                    var cell = sheet.Cell(r, c);
+                    if (Text(cell) is not { Length: > 0 } text)
+                    {
+                        continue;
+                    }
+
+                    var (player, club) = Player(text);
+                    var label = sheet.Cell(r, 1).CachedValue;
+                    var delisted = cell.Style.Fill.BackgroundColor is { ColorType: XLColorType.Color } fill && fill.Color.ToArgb().ToString("X8", CultureInfo.InvariantCulture) == RedFill;
+                    picks.Add(new ListEntry(label.IsNumber ? ((int)label.GetNumber()).ToString(CultureInfo.InvariantCulture) : label.ToString(CultureInfo.InvariantCulture).Trim(), player, club, label.IsText)
+                    {
+                        Delisted = delisted ? true : null,
+                    });
+                }
+
+                lists[CoachId(name)] = picks;
+            }
+
+            return (lists, order);
+        }
+
+        private (List<Coach> Coaches, List<LadderFigures> Ladder) Ladder(List<string> listOrder)
+        {
+            var sheet = workbook.Worksheet("Ladder");
+            var byResults = SowByResults();
+            var hasDraftColumn = Text(sheet.Cell(2, 1)) == "Draft position";
+            var coaches = new List<Coach>();
+            var ladder = new List<LadderFigures>();
+            for (var r = 3; !sheet.Cell(r, 2).IsEmpty(); r++)
+            {
+                decimal Get(int column) => (decimal)Number(sheet.Cell(r, column));
+                var name = Text(sheet.Cell(r, 2));
+                var id = CoachId(name);
+                var draft = hasDraftColumn ? (int)Get(1) : listOrder.IndexOf(name) + 1;
+                coaches.Add(new Coach(id, id, name, draft, Get(14), Text(sheet.Cell(r, 20)) == "YES"));
+                var sowByResults = Math.Round(byResults.GetValueOrDefault(id), 6);
+                var row = new LadderFigures(id, (int)Get(3), (int)Get(4), (int)Get(5), (int)Get(6), (int)Get(8), (int)Get(9), Get(11), Get(16), Get(17), Get(19), sowByResults);
+                if (Math.Abs(sowByResults - row.Sow) > 0.000001m)
+                {
+                    row = row with { Disputed = $"Ladder pays {row.Sow:0.0#} SOW, Results sheet awards {sowByResults:0.##}" };
+                    notes.Add($"{name}: {row.Disputed}.");
+                }
+
+                ladder.Add(row);
+            }
+
+            return ([.. coaches.OrderBy(c => c.DraftPosition)], ladder);
+        }
+
+        /// <summary>Score of the week as the Results sheet awards it (a tie splits it).</summary>
+        private Dictionary<string, decimal> SowByResults()
+        {
+            var sheet = workbook.Worksheet("Results");
+            var winners = sheet.RowsUsed().Skip(1)
+                .Where(row => !row.Cell(1).IsEmpty() && Text(row.Cell(10)) is { Length: > 0 })
+                .GroupBy(row => (int)Number(row.Cell(1)), row => CoachId(Text(row.Cell(10))));
+            var shares = new Dictionary<string, decimal>();
+            foreach (var round in winners)
+            {
+                var names = round.ToList();
+                foreach (var name in names)
+                {
+                    shares[name] = shares.GetValueOrDefault(name) + (1m / names.Count);
+                }
+            }
+
+            return shares;
+        }
+
+        private List<PoolPlayer> Players() =>
+            [.. workbook.Worksheet("Players").RowsUsed().Skip(1)
+                .Where(row => Text(row.Cell(1)).Length > 0 && Text(row.Cell(2)).Length > 0)
+                .Select(row => new PoolPlayer(Text(row.Cell(1)), Club(Text(row.Cell(2)))))];
+
+        private List<HonourRollEntry> HonourRoll()
+        {
+            var sheet = workbook.Worksheet("HONOUR ROLL");
+            var roll = new List<HonourRollEntry>();
+            int? year = null;
+            for (var r = 4; r < 40; r++)
+            {
+                if (sheet.Cell(r, 1).CachedValue.IsNumber)
+                {
+                    year = (int)Number(sheet.Cell(r, 1));
+                }
+
+                if (year is { } y && Text(sheet.Cell(r, 2)) is { Length: > 0 } winner)
+                {
+                    roll.Add(new HonourRollEntry(y, winner, Text(sheet.Cell(r, 3)) is { Length: > 0 } runnerUp ? runnerUp : null));
+                }
+            }
+
+            return roll;
+        }
+
+        private List<RecordScore> Records()
+        {
+            var sheet = workbook.Worksheet("Highest Scores");
+            return [.. sheet.RowsUsed().Where(row => row.RowNumber() >= 3 && row.Cell(5).CachedValue.IsNumber)
+                .Select(row => new RecordScore(
+                    RoundLabel(row.Cell(2).CachedValue),
+                    (int)Number(row.Cell(3)),
+                    Text(row.Cell(4)),
+                    (int)Number(row.Cell(5))))];
+        }
+
+        /// <summary>A round number, even when the cell was formatted as a date (5 shows as 5 Jan 1900).</summary>
+        private static string RoundLabel(XLCellValue value) =>
+            value.IsNumber ? ((int)value.GetNumber()).ToString(CultureInfo.InvariantCulture)
+            : value.IsDateTime ? (value.GetDateTime() - new DateTime(1899, 12, 31)).Days.ToString(CultureInfo.InvariantCulture)
+            : value.ToString(CultureInfo.InvariantCulture).Trim();
+
+        private string CoachId(string name) => people.TryGetValue(name.Trim(), out var id) ? id : Setup.CoachIdFor(name);
+
+        private static (string Player, string? Club) Player(string text) =>
+            PlayerAndClub().Match(text) is { Success: true } m ? (m.Groups[1].Value.Trim(), Club(m.Groups[2].Value)) : (text, null);
+
+        private static string Club(string raw) =>
+            AflImport.ClubCode(raw) ?? throw new FormatException($"Unknown club '{raw}'.");
+
+        private static string Text(IXLCell cell) => cell.CachedValue.ToString(CultureInfo.InvariantCulture).Trim();
+
+        private static double Number(IXLCell cell) => cell.CachedValue is { IsNumber: true } v ? v.GetNumber() : 0;
+
+        private static string Spell(TeamScoring scoring) => scoring == TeamScoring.BestOf ? "best-of" : "emergencies";
+
+        private static string Roman(int n)
+        {
+            var result = "";
+            foreach (var (value, numeral) in new[] { (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I") })
+            {
+                for (; n >= value; n -= value)
+                {
+                    result += numeral;
+                }
+            }
+
+            return result;
+        }
+    }
+}

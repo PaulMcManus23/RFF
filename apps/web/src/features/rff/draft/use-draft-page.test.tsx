@@ -1,0 +1,95 @@
+import { demoDraftSeason, demoSetupSeason } from '@/test-fixtures/demo-draft'
+import { createDemoGateway } from '@/test-fixtures/demo-season'
+import { renderWithLeague } from '@/test-utils/league'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { useAuthStore } from '@/stores/auth-store'
+import { availablePlayers } from '@/lib/rff/list-rules'
+import { useDraftPage } from './use-draft-page'
+
+const signIn = (coachId: string, isAdmin: boolean) =>
+  useAuthStore.setState({
+    session: { coachId, name: coachId, isAdmin, token: 'test' },
+  })
+
+async function render(season = demoDraftSeason(0, 3)) {
+  const r = await renderWithLeague(() => useDraftPage(), {
+    gateway: createDemoGateway(season),
+  })
+  await expect.poll(() => r.result.current.ready).toBe(true)
+  return r
+}
+
+const ready = <T extends { ready: boolean }>(vm: T) =>
+  vm as Extract<T, { ready: true }>
+
+describe('useDraftPage', () => {
+  beforeEach(() => signIn('alex', true))
+
+  it('lets an admin open the draft, putting the first pick on the clock', async () => {
+    const { result, act } = await render(demoSetupSeason(3))
+    expect(ready(result.current).canOpen).toBe(true)
+    expect(ready(result.current).clock).toBeNull()
+
+    await act(async () => {
+      await ready(result.current).openDraft()
+    })
+
+    const vm = ready(result.current)
+    expect(vm.season.status).toBe('drafting')
+    expect(vm.clock).toMatchObject({
+      overall: 1,
+      mine: true,
+      heading: 'Your pick',
+    })
+    expect(vm.description).toBe("Pick 1 of 24, round 1. You're on the clock.")
+    expect(vm.rows[0].cells[0].onClock).toBe(true)
+  })
+
+  it('shows a coach who is waiting when their next pick comes', async () => {
+    signIn('casey', false)
+    const { result } = await render()
+
+    const vm = ready(result.current)
+    expect(vm.clock).toMatchObject({
+      heading: 'Waiting for Alex',
+      canPick: false,
+      note: 'Your next pick is #3, in 2 picks.',
+    })
+    expect(vm.canOpen).toBe(false)
+    expect(vm.undo).toBeNull()
+  })
+
+  it('confirms and saves a pick, then moves the clock on', async () => {
+    const { result, act, gateway } = await render()
+    const player = availablePlayers(ready(result.current).season)[0]
+
+    await act(() => ready(result.current).confirm.choose(player))
+    expect(ready(result.current).confirm.title).toBe(`Draft ${player.player}?`)
+    await act(async () => {
+      await ready(result.current).confirm.submit()
+    })
+
+    const saved = await gateway.getSeason(2026)
+    expect(saved.lists.alex).toEqual([
+      { pick: '1', player: player.player, club: player.club, change: false },
+    ])
+    expect(saved.audit[0]).toMatchObject({ by: 'Alex', action: 'draft' })
+    expect(ready(result.current).confirm.player).toBeNull()
+    expect(ready(result.current).clock).toMatchObject({
+      overall: 2,
+      heading: 'Picking for Billie',
+    })
+  })
+
+  it('lets an admin undo the last pick', async () => {
+    const { result, act } = await render(demoDraftSeason(2, 3))
+    expect(ready(result.current).undo?.label).toBe('Undo pick 2')
+
+    await act(async () => {
+      await ready(result.current).undo!.confirm()
+    })
+
+    expect(ready(result.current).progress.made).toBe(1)
+    expect(ready(result.current).clock?.overall).toBe(2)
+  })
+})

@@ -1,0 +1,246 @@
+using System.Globalization;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+using Rff.Domain.Lineups;
+
+namespace Rff.Domain.Commands;
+
+public sealed record SaveSettings(SeasonSettings Settings, SeasonStatus Status) : ISeasonCommand
+{
+    public CommandResult Apply(Season season)
+    {
+        var split = (int)Math.Round(Settings.PrizeSplit.Sum() * 100);
+        return split != 100
+            ? throw new CommandException($"Prize split adds up to {split}%, needs 100%.")
+            : new(season with { Settings = Settings, Status = Status }, AuditAction.Settings, $"Season {season.Year} settings saved");
+    }
+}
+
+/// <summary>Fields left null stay as they are.</summary>
+public sealed record CoachPatch(bool? Paid = null, bool? IsAdmin = null, string? Email = null, decimal? Owed = null);
+
+public sealed record UpdateCoach(string CoachId, CoachPatch Patch) : ISeasonCommand
+{
+    public CommandResult Apply(Season season)
+    {
+        var coach = season.Coaches.FirstOrDefault(c => c.Id == CoachId) ?? throw new CommandException("No such coach this season.");
+        var updated = coach with
+        {
+            Paid = Patch.Paid ?? coach.Paid,
+            IsAdmin = Patch.IsAdmin ?? coach.IsAdmin,
+            Email = Patch.Email ?? coach.Email,
+            Owed = Patch.Owed ?? coach.Owed,
+        };
+        var detail = Patch switch
+        {
+            { Paid: { } paid } => $"{coach.Name} marked {(paid ? "paid" : "unpaid")}",
+            { IsAdmin: { } admin } => $"{coach.Name} {(admin ? "made" : "no longer")} an admin",
+            { Email: not null } => $"{coach.Name}'s sign-in linked",
+            _ => $"{coach.Name} updated",
+        };
+        return new(season with { Coaches = [.. season.Coaches.Select(c => c == coach ? updated : c)] }, AuditAction.Coaches, detail);
+    }
+}
+
+public static partial class Setup
+{
+    public static void Require(Season season)
+    {
+        if (season.Status != SeasonStatus.Setup)
+        {
+            throw new CommandException("Coaches and draft order are fixed once the draft opens.");
+        }
+    }
+
+    public static string CoachIdFor(string name) => NonWord().Replace(name.Trim().ToLowerInvariant(), "-");
+
+    [GeneratedRegex(@"\W+")]
+    private static partial Regex NonWord();
+}
+
+public sealed record AddCoach(string Name) : ISeasonCommand
+{
+    public CommandResult Apply(Season season)
+    {
+        Setup.Require(season);
+        var name = Name.Trim();
+        if (name.Length == 0)
+        {
+            throw new CommandException("A coach needs a name.");
+        }
+
+        if (season.Coaches.Any(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new CommandException($"{name} is already in {season.Year}.");
+        }
+
+        var id = Setup.CoachIdFor(name);
+        var coach = new Coach(id, id, name, season.Coaches.Count + 1, 0, false);
+        return new(
+            season with
+            {
+                Coaches = [.. season.Coaches, coach],
+                Lists = new Dictionary<string, IReadOnlyList<ListEntry>>(season.Lists) { [id] = [] },
+            },
+            AuditAction.Coaches,
+            $"{name} added to {season.Year}");
+    }
+}
+
+/// <summary><paramref name="Order"/> is every coach id, first pick first.</summary>
+public sealed record SetDraftOrder(IReadOnlyList<string> Order) : ISeasonCommand
+{
+    public CommandResult Apply(Season season)
+    {
+        Setup.Require(season);
+        if (!Order.Order(StringComparer.Ordinal).SequenceEqual(season.Coaches.Select(c => c.Id).Order(StringComparer.Ordinal)))
+        {
+            throw new CommandException("The draft order must list every coach once.");
+        }
+
+        var order = Order.ToList();
+        return new(
+            season with { Coaches = [.. season.Coaches.Select(c => c with { DraftPosition = order.IndexOf(c.Id) + 1 })] },
+            AuditAction.Coaches,
+            $"Draft order: {string.Join(", ", Order.Select(season.CoachName))}");
+    }
+}
+
+public enum MatchSide { Home, Away }
+
+/// <summary>
+/// One score change. <see cref="Points"/> and <see cref="Dnp"/> change only when given; sending
+/// points as null clears a score.
+/// </summary>
+public sealed record ScoreEdit(int Match, MatchSide Side, int Slot)
+{
+    private readonly int? points;
+
+    public int? Points
+    {
+        get => points;
+        init
+        {
+            points = value;
+            HasPoints = true;
+        }
+    }
+
+    [JsonIgnore]
+    public bool HasPoints { get; private init; }
+
+    public bool? Dnp { get; init; }
+}
+
+public sealed record SaveScores(int Round, IReadOnlyList<ScoreEdit> Edits) : ISeasonCommand
+{
+    public CommandResult Apply(Season season)
+    {
+        if (season.LockedRounds.Contains(Round))
+        {
+            throw new CommandException($"Round {Round} is locked.");
+        }
+
+        if (season.Rounds.All(r => r.Number != Round))
+        {
+            throw new CommandException("No such round.");
+        }
+
+        // Rule 2.6: a coach who didn't name a team plays last round's, so scores go against that team.
+        var (withTeams, carried) = LineupRules.CarryOver(season, Round);
+        var round = withTeams.Rounds.First(r => r.Number == Round);
+        var updated = round with
+        {
+            Matches = [.. round.Matches.Select((m, mi) => m with
+            {
+                HomeLineup = ApplyTo(m.HomeLineup, mi, MatchSide.Home),
+                AwayLineup = ApplyTo(m.AwayLineup, mi, MatchSide.Away),
+            })],
+        };
+        var rulings = Edits.Count(e => e.Dnp is not null);
+        var name = round.Stage == Stage.Regular ? $"Round {Round}" : round.Name;
+        var detail = $"{name}: {Plural(Edits.Count, "score")} updated"
+            + (rulings > 0 ? $", {Plural(rulings, "did-not-play ruling")}" : "")
+            + (carried.Count > 0 ? $", {Plural(carried.Count, "team")} carried over" : "");
+        return new(
+            withTeams with { Rounds = [.. withTeams.Rounds.Select(r => r == round ? updated : r)] },
+            rulings > 0 ? AuditAction.Ruling : AuditAction.Score,
+            detail);
+    }
+
+    private IReadOnlyList<Slot> ApplyTo(IReadOnlyList<Slot> slots, int match, MatchSide side) =>
+        [.. slots.Select((slot, si) =>
+        {
+            var edit = Edits.FirstOrDefault(e => e.Match == match && e.Side == side && e.Slot == si);
+            if (edit is null)
+            {
+                return slot;
+            }
+
+            var next = edit.HasPoints ? slot with { Points = edit.Points } : slot;
+            return edit.Dnp is { } dnp ? next with { Dnp = dnp ? true : null } : next;
+        })];
+
+    private static string Plural(int n, string noun) => string.Create(CultureInfo.InvariantCulture, $"{n} {noun}{(n == 1 ? "" : "s")}");
+}
+
+public sealed record SetRoundLock(int Round, bool Locked) : ISeasonCommand
+{
+    public CommandResult Apply(Season season)
+    {
+        IReadOnlyList<int> locked = Locked
+            ? [.. season.LockedRounds.Append(Round).Distinct().Order()]
+            : [.. season.LockedRounds.Where(r => r != Round)];
+        return new(season with { LockedRounds = locked }, AuditAction.RoundLock, $"Round {Round} {(Locked ? "locked" : "unlocked")}");
+    }
+}
+
+public sealed record CreateSeason(int Year, IReadOnlyList<string> ReturningCoachIds, IReadOnlyList<string> NewCoachNames, bool CopyRules, bool CopyPlayers)
+    : ISeasonCommand
+{
+    /// <summary>Rules a brand-new league starts with (the 2026 rules).</summary>
+    public static SeasonSettings DefaultSettings { get; } = new(
+        EntryFee: 125,
+        SowAmount: 10,
+        PrizeSplit: [0.6m, 0.3m, 0.1m],
+        PointsWin: 4,
+        PointsDraw: 2,
+        PointsBye: 4,
+        FinalsFormat: FinalsFormat.Top4,
+        DrawnFinal: DrawnFinal.HigherSeed,
+        DraftRounds: 20,
+        TeamScoring: TeamScoring.BestOf,
+        ChangesAllowed: 5,
+        Slots: [SlotCode.F, SlotCode.F, SlotCode.F, SlotCode.M, SlotCode.M, SlotCode.M, SlotCode.T, SlotCode.R, SlotCode.EF, SlotCode.EM, SlotCode.ET, SlotCode.ER]);
+
+    /// <summary>Starts a season from <paramref name="season"/>, the previous one.</summary>
+    public CommandResult Apply(Season season)
+    {
+        var returning = season.Coaches.Where(c => ReturningCoachIds.Contains(c.Id)).Select(c => (c.Id, c.PersonId, c.Name));
+        var added = NewCoachNames.Select(n => n.Trim()).Select(n => (Id: Setup.CoachIdFor(n), PersonId: Setup.CoachIdFor(n), Name: n));
+        var coaches = returning.Concat(added).Select((c, i) => new Coach(c.Id, c.PersonId, c.Name, i + 1, 0, false)).ToList();
+        if (coaches.Count < 2)
+        {
+            throw new CommandException("A season needs at least two coaches.");
+        }
+
+        if (coaches.DistinctBy(c => c.Id).Count() != coaches.Count)
+        {
+            throw new CommandException("Two coaches have the same name.");
+        }
+
+        var next = new Season(
+            Year,
+            SeasonStatus.Setup,
+            [],
+            CopyRules ? season.Settings : DefaultSettings,
+            coaches,
+            [],
+            coaches.ToDictionary(c => c.Id, IReadOnlyList<ListEntry> (_) => []),
+            CopyPlayers ? season.Players : [],
+            season.HonourRoll,
+            season.Records,
+            []);
+        return new(next, AuditAction.Settings, $"{Year} season started with {coaches.Count} coaches");
+    }
+}

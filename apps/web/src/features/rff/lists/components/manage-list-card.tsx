@@ -1,0 +1,38 @@
+import type { listSummary } from '@/lib/rff/list-rules'
+import type { Coach } from '@/lib/rff/types'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { CoachAvatar } from '../../components/coach-avatar'
+import { ChangesMeter } from './changes-meter'
+import { CoachSelect } from './coach-select'
+import { ListTable } from './list-table'
+
+type Props = {
+  coach: Coach
+  summary: ReturnType<typeof listSummary>
+  canChange: boolean
+  /** Shown to admins so they can manage any coach's list. */
+  coaches?: Coach[]
+  onCoachChange: (id: string) => void
+  onDelist: (pick: string) => void
+}
+
+export function ManageListCard({ coach, summary, canChange, coaches, onCoachChange, onDelist }: Props) {
+  return (
+    <Card className='gap-0 pb-0'>
+      <CardHeader className='flex flex-row flex-wrap items-center gap-3 border-b pb-4'>
+        <CoachAvatar name={coach.name} draftPosition={coach.draftPosition} size='lg' />
+        <div className='min-w-0 flex-1'>
+          <CardTitle>{coach.name}</CardTitle>
+          <CardDescription>
+            {summary.active} players · {summary.left} of {summary.allowed} changes left
+          </CardDescription>
+        </div>
+        {coaches && <CoachSelect coaches={coaches} value={coach.id} onChange={onCoachChange} />}
+        <ChangesMeter used={summary.used} allowed={summary.allowed} />
+      </CardHeader>
+      <CardContent className='px-0'>
+        <ListTable entries={summary.entries} canChange={canChange} onDelist={onDelist} />
+      </CardContent>
+    </Card>
+  )
+}

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>rff</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Rff.Import\Rff.Import.csproj" />
+    <ProjectReference Include="..\Rff.Data\Rff.Data.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Rff.Domain" />
+  </ItemGroup>
+</Project>

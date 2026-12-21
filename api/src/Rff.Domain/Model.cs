@@ -1,0 +1,142 @@
+using System.Text.Json.Serialization;
+
+namespace Rff.Domain;
+
+// The season model. Property names and enum spellings match the web app's JSON
+// (apps/web/src/lib/rff/types.ts), so one season document means the same thing on both sides.
+
+public enum Position
+{
+    [JsonStringEnumMemberName("F")] F,
+    [JsonStringEnumMemberName("M")] M,
+    [JsonStringEnumMemberName("T")] T,
+    [JsonStringEnumMemberName("R")] R,
+}
+
+public enum SlotCode
+{
+    [JsonStringEnumMemberName("F")] F,
+    [JsonStringEnumMemberName("M")] M,
+    [JsonStringEnumMemberName("T")] T,
+    [JsonStringEnumMemberName("R")] R,
+    [JsonStringEnumMemberName("EF")] EF,
+    [JsonStringEnumMemberName("EM")] EM,
+    [JsonStringEnumMemberName("ET")] ET,
+    [JsonStringEnumMemberName("ER")] ER,
+}
+
+public static class SlotCodes
+{
+    public static bool IsEmergency(this SlotCode code) => code >= SlotCode.EF;
+
+    /// <summary>The position a slot plays: an emergency forward plays forward.</summary>
+    public static Position Position(this SlotCode code) => (Position)((int)code % 4);
+}
+
+/// <summary>How a named team scores each week.</summary>
+public enum TeamScoring
+{
+    /// <summary>An emergency only comes in for a starter who didn't play.</summary>
+    Emergencies,
+
+    /// <summary>At each position the highest scores count, emergency included.</summary>
+    BestOf,
+}
+
+public enum Stage { Regular, Finals1, Prelim, Grand }
+
+public enum SeasonStatus { Setup, Drafting, InSeason, Finals, Complete }
+
+public enum FinalsFormat { Top4, Top5, Top6 }
+
+/// <summary>How a drawn final is decided.</summary>
+public enum DrawnFinal
+{
+    /// <summary>The side that finished higher on the ladder goes through.</summary>
+    HigherSeed,
+
+    /// <summary>The side with more regular-season points for goes through.</summary>
+    PointsFor,
+}
+
+public enum AuditAction { ListChange, Lineup, Score, Ruling, Settings, Coaches, Players, RoundLock, Draft }
+
+public sealed record Slot(SlotCode Pos, string Player, string? Club, int? Points)
+{
+    /// <summary>Ruling: treat as not played even if a score is recorded.</summary>
+    public bool? Dnp { get; init; }
+
+    public string? Note { get; init; }
+
+    [JsonIgnore]
+    public bool Played => Points is not null && Dnp != true;
+}
+
+public sealed record Match(string Home, string Away, IReadOnlyList<Slot> HomeLineup, IReadOnlyList<Slot> AwayLineup);
+
+public sealed record Round([property: JsonPropertyName("round")] int Number, Stage Stage, string Name, IReadOnlyList<Match> Matches);
+
+/// <summary>
+/// A coach's place in one season. Each season has its own coaches; <see cref="PersonId"/> is the
+/// league member behind the coach and stays the same across seasons.
+/// </summary>
+public sealed record Coach(string Id, string PersonId, string Name, int DraftPosition, decimal Owed, bool Paid)
+{
+    public bool? IsAdmin { get; init; }
+
+    /// <summary>Sign-in identity linked by an admin. Lives in the database only, never in git.</summary>
+    public string? Email { get; init; }
+}
+
+public sealed record ListEntry(string Pick, string Player, string? Club, bool Change)
+{
+    /// <summary>Delisted: off the coach's list for good and not available to anyone else.</summary>
+    public bool? Delisted { get; init; }
+
+    /// <summary>For a change pick, the player it replaced (old workbooks don't say).</summary>
+    public string? Replaces { get; init; }
+
+    /// <summary>Round the change counts from.</summary>
+    public int? FromRound { get; init; }
+}
+
+public sealed record PoolPlayer(string Player, string? Club);
+
+public sealed record AuditEntry(DateTimeOffset At, string By, AuditAction Action, string Detail);
+
+public sealed record SeasonSettings(
+    decimal EntryFee,
+    decimal SowAmount,
+    IReadOnlyList<decimal> PrizeSplit,
+    int PointsWin,
+    int PointsDraw,
+    int PointsBye,
+    FinalsFormat FinalsFormat,
+    DrawnFinal DrawnFinal,
+    int DraftRounds,
+    TeamScoring TeamScoring,
+    int ChangesAllowed,
+    IReadOnlyList<SlotCode> Slots);
+
+public sealed record HonourRollEntry(int Year, string Winner, string? RunnerUp);
+
+public sealed record RecordScore(string Round, int Year, string Coach, int Score);
+
+public sealed record Season(
+    [property: JsonPropertyName("season")] int Year,
+    SeasonStatus Status,
+    IReadOnlyList<int> LockedRounds,
+    SeasonSettings Settings,
+    IReadOnlyList<Coach> Coaches,
+    IReadOnlyList<Round> Rounds,
+    IReadOnlyDictionary<string, IReadOnlyList<ListEntry>> Lists,
+    IReadOnlyList<PoolPlayer> Players,
+    IReadOnlyList<HonourRollEntry> HonourRoll,
+    IReadOnlyList<RecordScore> Records,
+    IReadOnlyList<AuditEntry> Audit)
+{
+    public string CoachName(string id) => Coaches.FirstOrDefault(c => c.Id == id)?.Name ?? id;
+
+    [JsonIgnore]
+    public IEnumerable<Round> RegularRounds => Rounds.Where(r => r.Stage == Stage.Regular);
+}

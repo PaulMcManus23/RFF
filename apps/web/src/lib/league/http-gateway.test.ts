@@ -1,0 +1,153 @@
+import { demoSeason } from '@/test-fixtures/demo-season'
+import { describe, expect, it, vi } from 'vitest'
+import { createHttpGateway, GatewayError } from './http-gateway'
+
+const ok = (body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  })
+
+function gatewayWith(response: Response) {
+  const send = vi.fn<typeof fetch>().mockResolvedValue(response)
+  return {
+    send,
+    gateway: createHttpGateway({
+      fetch: send,
+      headers: () => ({ 'x-test': '1' }),
+    }),
+  }
+}
+
+describe('http gateway', () => {
+  it('reads a season from /api/seasons/{year}', async () => {
+    const { send, gateway } = gatewayWith(ok(demoSeason))
+
+    const season = await gateway.getSeason(2030)
+
+    expect(season.season).toBe(demoSeason.season)
+    const [url, init] = send.mock.calls[0]
+    expect(url).toBe('/api/seasons/2030')
+    expect(init?.method).toBe('GET')
+    expect(init?.headers).toMatchObject({ 'x-test': '1' })
+  })
+
+  it('sends commands as JSON to the matching endpoint', async () => {
+    const { send, gateway } = gatewayWith(ok(demoSeason))
+
+    await gateway.saveScores(2030, 3, [
+      { match: 0, side: 'home', slot: 1, points: 90 },
+    ])
+
+    const [url, init] = send.mock.calls[0]
+    expect(url).toBe('/api/seasons/2030/rounds/3/scores')
+    expect(init?.method).toBe('PUT')
+    expect(JSON.parse(String(init?.body))).toEqual([
+      { match: 0, side: 'home', slot: 1, points: 90 },
+    ])
+  })
+
+  it.each([
+    [
+      'setRoundLock',
+      (g: ReturnType<typeof createHttpGateway>) =>
+        g.setRoundLock(2030, 4, true),
+      'PUT',
+      '/api/seasons/2030/rounds/4/lock',
+      { locked: true },
+    ],
+    [
+      'updateCoach',
+      (g: ReturnType<typeof createHttpGateway>) =>
+        g.updateCoach(2030, 'a b', { paid: true }),
+      'PATCH',
+      '/api/seasons/2030/coaches/a%20b',
+      { paid: true },
+    ],
+    [
+      'createSeason',
+      (g: ReturnType<typeof createHttpGateway>) =>
+        g.createSeason(2030, {
+          year: 2031,
+          returningCoachIds: [],
+          newCoachNames: [],
+          copyRules: true,
+          copyPlayers: true,
+        }),
+      'POST',
+      '/api/seasons/2030/next',
+      {
+        year: 2031,
+        returningCoachIds: [],
+        newCoachNames: [],
+        copyRules: true,
+        copyPlayers: true,
+      },
+    ],
+  ])('%s calls %s', async (_, run, method, url, body) => {
+    const { send, gateway } = gatewayWith(ok(demoSeason))
+
+    await run(gateway)
+
+    expect(send.mock.calls[0][0]).toBe(url)
+    expect(send.mock.calls[0][1]?.method).toBe(method)
+    expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toEqual(body)
+  })
+
+  it.each([
+    [
+      'openDraft',
+      (g: ReturnType<typeof createHttpGateway>) => g.openDraft(2031),
+      'POST',
+      '/api/seasons/2031/draft/open',
+    ],
+    [
+      'undoPick',
+      (g: ReturnType<typeof createHttpGateway>) => g.undoPick(2031),
+      'DELETE',
+      '/api/seasons/2031/draft/picks/last',
+    ],
+  ])('%s calls %s with no body', async (_, run, method, url) => {
+    const { send, gateway } = gatewayWith(ok(demoSeason))
+
+    await run(gateway)
+
+    expect(send.mock.calls[0][0]).toBe(url)
+    expect(send.mock.calls[0][1]?.method).toBe(method)
+    expect(send.mock.calls[0][1]?.body).toBeUndefined()
+  })
+
+  it('sends a draft pick', async () => {
+    const { send, gateway } = gatewayWith(ok(demoSeason))
+    const pick = {
+      coachId: 'billie',
+      player: { player: 'Sam Lee', club: 'GCS' },
+    }
+
+    await gateway.makePick(2031, pick)
+
+    expect(send.mock.calls[0][0]).toBe('/api/seasons/2031/draft/picks')
+    expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toEqual(pick)
+  })
+
+  it("passes on the API's reason when a rule is broken", async () => {
+    const { gateway } = gatewayWith(
+      new Response(JSON.stringify({ error: 'Round 1 is locked.' }), {
+        status: 400,
+      })
+    )
+
+    const error = await gateway.saveScores(2030, 1, []).catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(GatewayError)
+    expect(error).toMatchObject({ status: 400, message: 'Round 1 is locked.' })
+  })
+
+  it('explains a conflict even when the body is empty', async () => {
+    const { gateway } = gatewayWith(new Response('', { status: 409 }))
+
+    await expect(gateway.addCoach(2030, 'Erin')).rejects.toThrow(
+      'Someone else changed this season'
+    )
+  })
+})

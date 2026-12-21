@@ -1,0 +1,115 @@
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
+using Rff.Domain.Commands;
+using Rff.Domain.Lists;
+using Rff.Domain.Tests;
+
+namespace Rff.Application.Tests;
+
+public class LeagueServiceTests
+{
+    private static readonly LeagueUser Alex = new("alex@example.com", "Alex S");
+    private static readonly LeagueUser Billie = new("billie@example.com", "Billie T");
+    private static readonly LeagueUser Stranger = new("someone@example.com", "Someone");
+    private static readonly LeagueUser Owner = new("owner@example.com", "Owner");
+
+    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2030, 4, 1, 9, 0, 0, TimeSpan.Zero));
+    private readonly InMemorySeasonStore store;
+    private readonly LeagueService service;
+
+    public LeagueServiceTests()
+    {
+        var season = TestSeason.Build();
+        season = season with
+        {
+            Coaches = [.. season.Coaches.Select(c => c.Id switch
+            {
+                "alex" => c with { Email = Alex.Email },
+                "billie" => c with { Email = Billie.Email, IsAdmin = true },
+                _ => c,
+            })],
+        };
+        store = new InMemorySeasonStore([season]);
+        service = new LeagueService(store, clock, Options.Create(new LeagueOptions { AdminEmails = [Owner.Email] }));
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Only_league_members_can_read()
+    {
+        Assert.Equal(2030, (await service.GetSeasonAsync(2030, Alex, Ct)).Year);
+        Assert.Equal(2030, (await service.GetSeasonAsync(2030, Owner, Ct)).Year);
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.GetSeasonAsync(2030, Stranger, Ct));
+        await Assert.ThrowsAsync<NotFoundException>(() => service.GetSeasonAsync(1999, Alex, Ct));
+    }
+
+    [Fact]
+    public async Task Sign_in_emails_are_shown_to_admins_only()
+    {
+        Assert.All((await service.GetSeasonAsync(2030, Alex, Ct)).Coaches, c => Assert.Null(c.Email));
+        Assert.Contains((await service.GetSeasonAsync(2030, Billie, Ct)).Coaches, c => c.Email == Alex.Email);
+    }
+
+    [Fact]
+    public async Task Any_coach_can_enter_scores_and_the_log_shows_who_and_when()
+    {
+        var season = await service.RunAsync(2030, Alex, new SaveScores(3, [new ScoreEdit(0, MatchSide.Home, 0) { Points = 1 }]), Ct);
+        Assert.Equal(new AuditEntry(clock.GetUtcNow(), "Alex", AuditAction.Score, "Round 3: 1 score updated"), season.Audit[0]);
+    }
+
+    [Fact]
+    public async Task Coaches_change_their_own_list_and_admins_any()
+    {
+        var incoming = ListRules.AvailablePlayers(TestSeason.Build())[0];
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.RunAsync(2030, Alex, new ChangeList("drew", "1", incoming, 4), Ct));
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.RunAsync(2030, Alex, new ChangeList("alex", "1", incoming, 4, Override: true), Ct));
+        await service.RunAsync(2030, Alex, new ChangeList("alex", "1", incoming, 4), Ct);
+        await service.RunAsync(2030, Billie, new ChangeList("drew", "1", ListRules.AvailablePlayers(TestSeason.Build())[1], 4), Ct);
+    }
+
+    [Fact]
+    public async Task Admin_commands_need_an_admin()
+    {
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.RunAsync(2030, Alex, new SetRoundLock(3, true), Ct));
+        Assert.Contains(3, (await service.RunAsync(2030, Billie, new SetRoundLock(3, true), Ct)).LockedRounds);
+        Assert.DoesNotContain(3, (await service.RunAsync(2030, Owner, new SetRoundLock(3, false), Ct)).LockedRounds);
+    }
+
+    [Fact]
+    public async Task A_stale_save_is_refused()
+    {
+        var stale = (await store.GetAsync(2030, Ct))!;
+        await service.RunAsync(2030, Billie, new SetRoundLock(3, true), Ct);
+        await Assert.ThrowsAsync<ConflictException>(() => store.SaveAsync(stale, stale.Season, Ct));
+    }
+
+    [Fact]
+    public async Task A_new_season_keeps_returning_coaches_sign_ins()
+    {
+        var next = await service.CreateSeasonAsync(2030, Billie, new CreateSeason(2031, ["alex", "billie"], ["Indy"], true, false), Ct);
+        Assert.Equal(Alex.Email, next.Coaches.Single(c => c.Id == "alex").Email);
+        Assert.True(next.Coaches.Single(c => c.Id == "billie").IsAdmin);
+        Assert.Equal([2030, 2031], await service.YearsAsync(Alex, Ct));
+        Assert.Equal([new SeasonSummary(2030, SeasonStatus.InSeason), new SeasonSummary(2031, SeasonStatus.Setup)], await service.SeasonsAsync(Alex, Ct));
+        await Assert.ThrowsAsync<ConflictException>(() => service.CreateSeasonAsync(2030, Billie, new CreateSeason(2031, ["alex", "billie"], [], true, false), Ct));
+    }
+
+    [Fact]
+    public async Task The_profile_lists_each_season_role()
+    {
+        var profile = await service.ProfileAsync(Billie, Ct);
+        Assert.True(profile.IsMember);
+        Assert.Equal([new MySeason(2030, SeasonStatus.InSeason, "billie", true)], profile.Seasons);
+        Assert.False((await service.ProfileAsync(Stranger, Ct)).IsMember);
+    }
+
+    [Fact]
+    public async Task Previewing_an_import_changes_nothing()
+    {
+        var preview = await service.PreviewImportAsync(2030, Owner, "Brand New, RIC\nBad line", Ct);
+        Assert.Single(preview.Diff.Added);
+        Assert.Single(preview.Errors);
+        Assert.Equal(100, (await store.GetAsync(2030, Ct))!.Season.Players.Count);
+    }
+}

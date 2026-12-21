@@ -1,0 +1,94 @@
+import { useEffect } from 'react'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useLiveStore } from '@/stores/live-store'
+import type { Season } from '@/lib/rff/types'
+import type { LeagueGateway } from './gateway'
+import { useLeagueGateway } from './gateway-context'
+import { SEASONS_KEY, useSeasonYear } from './season-scope'
+
+export const seasonKey = (year: number) => ['season', year] as const
+
+/** How often a page that needs to stay current (the draft) refetches when changes aren't live. */
+export const POLL_MS = 5_000
+
+type SeasonOptions = {
+  /** Refetch on a timer while changes can't arrive live. */
+  pollWhenNotLive?: boolean
+}
+
+export type SeasonQuery = {
+  data: Season | undefined
+  isLoading: boolean
+  error: Error | null
+}
+
+/** A season: the one given, else the one being shown (see useSeasonYear). */
+export function useSeason(
+  year?: number,
+  { pollWhenNotLive = false }: SeasonOptions = {}
+): SeasonQuery {
+  const gateway = useLeagueGateway()
+  const live = useLiveStore((s) => s.status) === 'live'
+  const shown = useSeasonYear()
+  const y = year ?? shown.year
+  // The gateway is one instance for the app's lifetime, so it isn't part of the cache key.
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps
+  const query = useQuery({
+    queryKey: seasonKey(y ?? 0),
+    queryFn: y === undefined ? skipToken : () => gateway.getSeason(y),
+    // Live updates (useLiveUpdates) refetch a season when it changes, so it never goes stale.
+    staleTime: Infinity,
+    refetchInterval: pollWhenNotLive && !live ? POLL_MS : false,
+  })
+  const waitingForList = year === undefined
+  return {
+    data: query.data,
+    isLoading: query.isLoading || (waitingForList && shown.isLoading),
+    error: query.error ?? (waitingForList ? shown.error : null),
+  }
+}
+
+/**
+ * Keeps every open season current: when the gateway says a season changed, fetch it again.
+ * Mounted once, in the signed-in layout.
+ */
+export function useLiveUpdates() {
+  const gateway = useLeagueGateway()
+  const qc = useQueryClient()
+  const setStatus = useLiveStore((s) => s.setStatus)
+  useEffect(
+    () =>
+      gateway.watch({
+        status: setStatus,
+        changed: (year) => {
+          void qc.invalidateQueries({
+            queryKey: year === undefined ? ['season'] : seasonKey(year),
+          })
+          // A season may have moved on (drafting to in-season), or a new one appeared.
+          void qc.invalidateQueries({ queryKey: SEASONS_KEY })
+        },
+      }),
+    [gateway, qc, setStatus]
+  )
+}
+
+/**
+ * Wraps one gateway write. On success the returned season replaces the cached one, so every
+ * screen shows the change. Errors are left to the caller (view models turn them into messages).
+ */
+export function useLeagueCommand<TArgs>(
+  run: (gateway: LeagueGateway, args: TArgs) => Promise<Season>
+) {
+  const gateway = useLeagueGateway()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (args: TArgs) => run(gateway, args),
+    onSuccess: (season) => {
+      const before = qc.getQueryData<Season>(seasonKey(season.season))
+      qc.setQueryData(seasonKey(season.season), season)
+      // The season switcher lists statuses (and the current season depends on them).
+      if (before?.status !== season.status)
+        void qc.invalidateQueries({ queryKey: SEASONS_KEY })
+    },
+  })
+}

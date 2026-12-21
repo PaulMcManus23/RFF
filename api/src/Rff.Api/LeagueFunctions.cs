@@ -1,0 +1,119 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Azure.Functions.Worker;
+using Rff.Domain.Commands;
+using Rff.Domain.Draft;
+using Rff.Domain.Lineups;
+using Rff.Domain.Lists;
+using Rff.Domain.Players;
+
+namespace Rff.Api;
+
+/// <summary>
+/// The league's HTTP endpoints. Each one reads the caller and the body, hands a command to
+/// <see cref="LeagueService"/>, and returns the season as it now stands. Rules live in the domain;
+/// who may do what lives in <see cref="LeagueAccess"/>.
+/// </summary>
+public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
+{
+    private readonly Endpoint endpoint = new(league, signIn);
+
+    public sealed record RoundLock(bool Locked);
+
+    [Function("Me")]
+    public Task<IActionResult> MeAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "me")] HttpRequest request, CancellationToken cancellationToken) =>
+        Handle(request, async user => ApiResults.Json(await league.ProfileAsync(user, cancellationToken)));
+
+    [Function("Seasons")]
+    public Task<IActionResult> SeasonsAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "seasons")] HttpRequest request, CancellationToken cancellationToken) =>
+        endpoint.SeasonsAsync(request, cancellationToken);
+
+    [Function("Season")]
+    public Task<IActionResult> SeasonAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "seasons/{year:int}")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        endpoint.SeasonAsync(request, year, cancellationToken);
+
+    [Function("ChangeList")]
+    public Task<IActionResult> ChangeListAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/list-changes")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Run<ChangeList>(request, year, change => change, cancellationToken);
+
+    [Function("SubmitLineup")]
+    public Task<IActionResult> SubmitLineupAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/lineups")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Run<SubmitLineup>(request, year, lineup => lineup, cancellationToken);
+
+    [Function("SaveScores")]
+    public Task<IActionResult> SaveScoresAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/rounds/{round:int}/scores")] HttpRequest request, int year, int round, CancellationToken cancellationToken) =>
+        Run<List<ScoreEdit>>(request, year, edits => new SaveScores(round, edits), cancellationToken);
+
+    [Function("SetRoundLock")]
+    public Task<IActionResult> SetRoundLockAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/rounds/{round:int}/lock")] HttpRequest request, int year, int round, CancellationToken cancellationToken) =>
+        Run<RoundLock>(request, year, body => new SetRoundLock(round, body.Locked), cancellationToken);
+
+    [Function("SaveSettings")]
+    public Task<IActionResult> SaveSettingsAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/settings")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Run<SaveSettings>(request, year, settings => settings, cancellationToken);
+
+    [Function("UpdateCoach")]
+    public Task<IActionResult> UpdateCoachAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "patch", Route = "seasons/{year:int}/coaches/{coachId}")] HttpRequest request, int year, string coachId, CancellationToken cancellationToken) =>
+        Run<CoachPatch>(request, year, patch => new UpdateCoach(coachId, patch), cancellationToken);
+
+    [Function("AddCoach")]
+    public Task<IActionResult> AddCoachAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/coaches")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Run<AddCoach>(request, year, coach => coach, cancellationToken);
+
+    [Function("SetDraftOrder")]
+    public Task<IActionResult> SetDraftOrderAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/draft-order")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Run<SetDraftOrder>(request, year, order => order, cancellationToken);
+
+    [Function("OpenDraft")]
+    public Task<IActionResult> OpenDraftAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/draft/open")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Handle(request, async user => ApiResults.Json(await league.RunAsync(year, user, new OpenDraft(), cancellationToken)));
+
+    [Function("MakePick")]
+    public Task<IActionResult> MakePickAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/draft/picks")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Run<MakePick>(request, year, pick => pick, cancellationToken);
+
+    [Function("UndoPick")]
+    public Task<IActionResult> UndoPickAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "seasons/{year:int}/draft/picks/last")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Handle(request, async user => ApiResults.Json(await league.RunAsync(year, user, new UndoPick(), cancellationToken)));
+
+    /// <summary>Checks a pasted AFL list (plain text) and says what importing it would change.</summary>
+    [Function("PreviewPlayers")]
+    public Task<IActionResult> PreviewPlayersAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/players/preview")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        endpoint.PreviewPlayersAsync(request, year, cancellationToken);
+
+    [Function("ImportPlayers")]
+    public Task<IActionResult> ImportPlayersAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/players")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Run<ImportPlayers>(request, year, import => import, cancellationToken);
+
+    /// <summary>Starts the next season from <paramref name="year"/>.</summary>
+    [Function("CreateSeason")]
+    public Task<IActionResult> CreateSeasonAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/next")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Handle(request, async user =>
+        {
+            var command = await ApiResults.BodyAsync<CreateSeason>(request, cancellationToken);
+            return ApiResults.Json(await league.CreateSeasonAsync(year, user, command, cancellationToken), StatusCodes.Status201Created);
+        });
+
+    private Task<IActionResult> Run<TBody>(HttpRequest request, int year, Func<TBody, ISeasonCommand> command, CancellationToken cancellationToken) =>
+        endpoint.RunAsync(request, year, command, cancellationToken);
+
+    private Task<IActionResult> Handle(HttpRequest request, Func<LeagueUser, Task<IActionResult>> work) =>
+        endpoint.HandleAsync(request, work);
+}
