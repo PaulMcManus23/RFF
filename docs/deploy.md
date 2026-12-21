@@ -13,8 +13,9 @@ and deploys `main`. Deploying runs `infra/deploy.ps1`, which:
 
 1. deploys `infra/main.bicep` (the Static Web App, the SQL server, the free database and the free
    SignalR Service),
-2. runs `rff migrate` as the SQL admin, then `rff app-user` so the API signs in as a user that can
-   read and write data but not change the schema,
+2. lets the runner's IP through the SQL firewall, runs `rff migrate` as the SQL admin, then
+   `rff app-user` so the API signs in as a user that can read and write data but not change the
+   schema, and closes the firewall again,
 3. hands the site and the prebuilt API to the Static Web Apps deploy action.
 
 ## One-off setup

@@ -49,7 +49,8 @@ resource sql 'Microsoft.Sql/servers@2023-08-01' = {
   }
 
   // Managed Functions have no fixed outbound address or managed identity, so the server lets in
-  // Azure services (this also covers the hosted pipeline agents). Sign-in still needs a password.
+  // Azure services. Sign-in still needs a password. GitHub runners aren't always on Azure IPs:
+  // deploy.ps1 adds a rule for the runner's own IP while it migrates.
   resource azure 'firewallRules' = {
     name: 'AllowAllWindowsAzureIps'
     properties: {
