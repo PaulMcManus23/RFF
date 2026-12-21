@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Rff.Domain.Fixtures;
 using Rff.Domain.Lineups;
 using Rff.Domain.Scoring;
 
@@ -25,6 +26,11 @@ public sealed record SaveSettings(SeasonSettings Settings, SeasonStatus Status) 
         if (StatScoring.IsFixed(season.Status) && !StatScoring.SameScoring(season.Settings, Settings))
         {
             throw new CommandException($"Player scoring is fixed for {season.Year}: it can only change before the season starts.");
+        }
+
+        if (Status.IsUnderWay() && !season.Status.IsUnderWay() && !season.Rounds.Any(r => r.Stage == Stage.Regular))
+        {
+            throw new CommandException($"{season.Year} can't start without a fixture: make it under Fixture first.");
         }
 
         return new(season with { Settings = Settings, Status = Status }, AuditAction.Settings, $"Season {season.Year} settings saved");

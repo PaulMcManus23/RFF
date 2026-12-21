@@ -72,7 +72,7 @@ public enum DrawnFinal
     PointsFor,
 }
 
-public enum AuditAction { ListChange, Lineup, Score, Ruling, Settings, Coaches, Players, RoundLock, Draft }
+public enum AuditAction { ListChange, Lineup, Score, Ruling, Settings, Coaches, Players, RoundLock, Draft, Fixture }
 
 public sealed record Slot(SlotCode Pos, string Player, string? Club, int? Points)
 {

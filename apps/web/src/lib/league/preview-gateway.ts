@@ -1,6 +1,7 @@
 import { importPlayers } from '@/lib/rff/afl-import'
 import type { CommandResult } from '@/lib/rff/command'
 import * as draft from '@/lib/rff/draft'
+import * as fixture from '@/lib/rff/fixture'
 import { submitLineup } from '@/lib/rff/lineup-rules'
 import { applyListChange } from '@/lib/rff/list-rules'
 import * as commands from '@/lib/rff/season-commands'
@@ -62,6 +63,8 @@ export function createPreviewGateway({
       run(y, (s) => commands.saveSettings(s, settings, status)),
     setRoundLock: (y, round, locked) =>
       run(y, (s) => commands.setRoundLock(s, round, locked)),
+    makeFixture: (y, rounds) => run(y, (s) => fixture.makeFixture(s, rounds)),
+    scheduleFinals: (y, name) => run(y, (s) => fixture.scheduleFinals(s, name)),
     updateCoach: (y, id, patch) =>
       run(y, (s) => commands.updateCoach(s, id, patch)),
     addCoach: (y, name) => run(y, (s) => commands.addCoach(s, name)),

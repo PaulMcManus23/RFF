@@ -244,9 +244,7 @@ public sealed class SqlSeasonStore(IDbContextFactory<RffDbContext> contexts) : I
                 SeasonRows.Parse<Stage>(r.Stage),
                 r.Name,
                 [.. matchesByRound[r.Number].Select(m => new Match(m.Home, m.Away, Lineup(m, SeasonRows.Home), Lineup(m, SeasonRows.Away)))]))],
-            lists.GroupBy(l => l.CoachId).ToDictionary(
-                g => g.Key,
-                g => (IReadOnlyList<ListEntry>)[.. g.Select(SeasonRows.ListEntry)]),
+            ListsOf(lists, coaches.Select(c => c.Coach.Id)),
             [.. players.Select(p => new PoolPlayer(p.Name, p.Club))],
             [.. honours.Select(h => new HonourRollEntry(h.Year, h.Winner, h.RunnerUp))],
             [.. records.Select(r => new RecordScore(r.Round, r.Year, r.Coach, r.Score))],
@@ -268,4 +266,16 @@ public sealed class SqlSeasonStore(IDbContextFactory<RffDbContext> contexts) : I
         }, cancellationToken);
 
     private static string Version(byte[] rowVersion) => Convert.ToBase64String(rowVersion);
+
+    /// <summary>Each coach's list. A list with no entries has no rows, but every coach still has one (empty while the season is set up).</summary>
+    private static Dictionary<string, IReadOnlyList<ListEntry>> ListsOf(IEnumerable<ListEntryRow> rows, IEnumerable<string> coachIds)
+    {
+        var lists = rows.GroupBy(l => l.CoachId).ToDictionary(g => g.Key, g => (IReadOnlyList<ListEntry>)[.. g.Select(SeasonRows.ListEntry)]);
+        foreach (var id in coachIds)
+        {
+            lists.TryAdd(id, []);
+        }
+
+        return lists;
+    }
 }

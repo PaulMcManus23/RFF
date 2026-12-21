@@ -78,6 +78,8 @@ export function createHttpGateway({
       call('PUT', season(y, '/settings'), { settings, status }),
     setRoundLock: (y, round, locked) =>
       call('PUT', season(y, `/rounds/${round}/lock`), { locked }),
+    makeFixture: (y, rounds) => call('PUT', season(y, '/fixture'), { rounds }),
+    scheduleFinals: (y, name) => call('POST', season(y, '/finals'), { name }),
     updateCoach: (y, id, patch) =>
       call('PATCH', season(y, `/coaches/${encodeURIComponent(id)}`), patch),
     addCoach: (y, name) => call('POST', season(y, '/coaches'), { name }),

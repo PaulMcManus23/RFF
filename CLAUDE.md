@@ -36,6 +36,10 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 - **Player scores**: a season takes points or stats (`settings.scoreEntry`; strategies `scoreEntries` in `stat-scoring.ts`, `ScoreEntries` in C#).
   - With stats, a slot keeps its `stats` and the command works out `points` from `settings.statPoints` (what each stat is worth at each position). Everything else scores on `points`.
   - Player scoring (`scoreEntry`, `statPoints`) is fixed once a season is under way (`scoringFixed`), so every round scores the same way. Workbook seasons take points.
+- **Fixtures** (`fixture.ts`, C# `Fixtures/Fixtures.cs`): a season started in the app has no rounds until an admin makes the fixture (Admin, Fixture).
+  - `makeFixture` builds a round robin (circle method, same draw on both sides) and only works before the season starts. A season can't start without one.
+  - `scheduleFinals` adds the next finals week from the finals format (`finals.ts`, C# `Finals/Finals.cs`) once every regular game, or the week before, has a result. The first one moves the season to finals.
+  - Byes aren't supported yet: a fixture needs an even number of coaches.
 - Rule variants are strategy maps, for example `scorers: Record<TeamScoring, LineupScorer>`, not `if` chains.
 - Rules are per-season settings (`season.settings`). Never hard-code them.
 

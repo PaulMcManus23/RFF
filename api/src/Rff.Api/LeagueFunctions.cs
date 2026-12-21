@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.Functions.Worker;
 using Rff.Domain.Commands;
 using Rff.Domain.Draft;
+using Rff.Domain.Fixtures;
 using Rff.Domain.Lineups;
 using Rff.Domain.Lists;
 using Rff.Domain.Players;
@@ -19,6 +20,8 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
     private readonly Endpoint endpoint = new(league, signIn);
 
     public sealed record RoundLock(bool Locked);
+
+    public sealed record FinalsWeek(string? Name);
 
     [Function("Me")]
     public Task<IActionResult> MeAsync(
@@ -54,6 +57,16 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
     public Task<IActionResult> SetRoundLockAsync(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/rounds/{round:int}/lock")] HttpRequest request, int year, int round, CancellationToken cancellationToken) =>
         Run<RoundLock>(request, year, body => new SetRoundLock(round, body.Locked), cancellationToken);
+
+    [Function("MakeFixture")]
+    public Task<IActionResult> MakeFixtureAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/fixture")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Run<MakeFixture>(request, year, fixture => fixture, cancellationToken);
+
+    [Function("ScheduleFinals")]
+    public Task<IActionResult> ScheduleFinalsAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/finals")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Run<FinalsWeek>(request, year, week => new ScheduleFinals(week.Name), cancellationToken);
 
     [Function("SaveSettings")]
     public Task<IActionResult> SaveSettingsAsync(

@@ -1,5 +1,6 @@
 using Rff.Domain.Commands;
 using Rff.Domain.Draft;
+using Rff.Domain.Fixtures;
 using Rff.Domain.Lineups;
 using Rff.Domain.Lists;
 using Rff.Domain.Players;
@@ -54,7 +55,7 @@ public sealed class LeagueAccess
             // The coach on the clock picks (the command checks whose turn it is); admins pick for anyone.
             MakePick pick => IsAdmin || Coach?.Id == pick.CoachId,
 
-            OpenDraft or UndoPick or SaveSettings or UpdateCoach or AddCoach or SetDraftOrder or SetRoundLock or ImportPlayers or CreateSeason => IsAdmin,
+            OpenDraft or UndoPick or SaveSettings or UpdateCoach or AddCoach or SetDraftOrder or SetRoundLock or ImportPlayers or CreateSeason or MakeFixture or ScheduleFinals => IsAdmin,
             _ => false,
         };
         if (!allowed)

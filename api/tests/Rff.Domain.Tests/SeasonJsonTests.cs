@@ -1,3 +1,4 @@
+using Rff.Domain.Fixtures;
 using Rff.Domain.Commands;
 using Rff.Domain.Serialization;
 
@@ -29,6 +30,17 @@ public class SeasonJsonTests
         Assert.Equal(SeasonJson.Write(season), SeasonJson.Write(back));
         Assert.Equal(AuditAction.RoundLock, back.Audit[0].Action);
         Assert.Contains("\"action\":\"round-lock\"", SeasonJson.Write(season), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_scheduled_final_reads_as_the_web_app_writes_it()
+    {
+        var season = SeasonCommandRunner.Run(TestSeason.Build(), new ScheduleFinals(), "Alex", DateTimeOffset.UnixEpoch);
+        var json = SeasonJson.Write(season);
+        Assert.Contains("\"action\":\"fixture\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"stage\":\"finals1\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"status\":\"finals\"", json, StringComparison.Ordinal);
+        Assert.Equal(json, SeasonJson.Write(SeasonJson.Read(json)));
     }
 
     [Fact]

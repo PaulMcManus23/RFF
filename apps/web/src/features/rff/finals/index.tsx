@@ -1,6 +1,7 @@
 import { Trophy } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { ladder, matchResult, placings } from '@/lib/rff/compute'
+import { ladder, matchResult } from '@/lib/rff/compute'
+import { placings } from '@/lib/rff/finals'
 import { useSeason } from '@/lib/league/hooks'
 import type { Match, Season } from '@/lib/rff/types'
 import { Card, CardContent } from '@/components/ui/card'

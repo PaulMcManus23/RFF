@@ -1,10 +1,12 @@
 import { demoDraftSeason, demoSetupSeason } from '@/test-fixtures/demo-draft'
-import { demoStatsSeason } from '@/test-fixtures/demo-season'
+import { demoSeason, demoStatsSeason } from '@/test-fixtures/demo-season'
+import { makeFixture } from '@/lib/rff/fixture'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { screen } from 'storybook/test'
 import { useAuthStore } from '@/stores/auth-store'
 import { AdminActivityPage } from './admin/activity'
 import { AdminCoachesPage } from './admin/coaches'
+import { AdminFixturePage } from './admin/fixture'
 import { AdminPlayersPage } from './admin/players'
 import { AdminSeasonPage } from './admin/season'
 import { DraftPage } from './draft'
@@ -155,6 +157,33 @@ export const AdminCoaches: Story = {
   parameters: { path: '/admin/coaches' },
   name: 'Admin coaches',
   render: () => <AdminCoachesPage />,
+}
+export const AdminFixture: Story = {
+  name: 'Admin fixture',
+  // A season started in the app: no rounds until the fixture is made.
+  parameters: { path: '/admin/fixture', season: demoSetupSeason() },
+  render: () => <AdminFixturePage />,
+}
+export const AdminFixtureMade: Story = {
+  name: 'Admin fixture made',
+  parameters: { path: '/admin/fixture', season: makeFixture(demoSetupSeason(), 21).season },
+  render: () => <AdminFixturePage />,
+}
+export const AdminFixtureFinals: Story = {
+  name: 'Admin fixture finals',
+  // Every regular round and two finals weeks played (round 21 scored like round 14, the same
+  // games): the grand final is next.
+  parameters: {
+    path: '/admin/fixture',
+    season: {
+      ...demoSeason,
+      status: 'finals',
+      rounds: demoSeason.rounds
+        .filter((r) => r.stage !== 'grand')
+        .map((r) => (r.round === 21 ? { ...r, matches: demoSeason.rounds[13].matches } : r)),
+    },
+  },
+  render: () => <AdminFixturePage />,
 }
 export const AdminPlayers: Story = {
   parameters: { path: '/admin/players' },

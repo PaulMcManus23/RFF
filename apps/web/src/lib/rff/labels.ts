@@ -19,6 +19,7 @@ export const auditLabels: Record<AuditEntry['action'], string> = {
   players: 'AFL players',
   'round-lock': 'Round lock',
   draft: 'Draft',
+  fixture: 'Fixture',
 }
 
 export const money = (n: number) => `$${n.toLocaleString()}`

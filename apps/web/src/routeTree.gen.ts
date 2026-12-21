@@ -29,6 +29,7 @@ import { Route as AuthenticatedFinalsIndexRouteImport } from './routes/_authenti
 import { Route as AuthenticatedDraftIndexRouteImport } from './routes/_authenticated/draft/index'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as AuthenticatedAdminPlayersIndexRouteImport } from './routes/_authenticated/admin/players/index'
+import { Route as AuthenticatedAdminFixtureIndexRouteImport } from './routes/_authenticated/admin/fixture/index'
 import { Route as AuthenticatedAdminCoachesIndexRouteImport } from './routes/_authenticated/admin/coaches/index'
 import { Route as AuthenticatedAdminActivityIndexRouteImport } from './routes/_authenticated/admin/activity/index'
 
@@ -137,6 +138,12 @@ const AuthenticatedAdminPlayersIndexRoute =
     path: '/players/',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminFixtureIndexRoute =
+  AuthenticatedAdminFixtureIndexRouteImport.update({
+    id: '/fixture/',
+    path: '/fixture/',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminCoachesIndexRoute =
   AuthenticatedAdminCoachesIndexRouteImport.update({
     id: '/coaches/',
@@ -171,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/scores/': typeof AuthenticatedScoresIndexRoute
   '/admin/activity/': typeof AuthenticatedAdminActivityIndexRoute
   '/admin/coaches/': typeof AuthenticatedAdminCoachesIndexRoute
+  '/admin/fixture/': typeof AuthenticatedAdminFixtureIndexRoute
   '/admin/players/': typeof AuthenticatedAdminPlayersIndexRoute
 }
 export interface FileRoutesByTo {
@@ -193,6 +201,7 @@ export interface FileRoutesByTo {
   '/scores': typeof AuthenticatedScoresIndexRoute
   '/admin/activity': typeof AuthenticatedAdminActivityIndexRoute
   '/admin/coaches': typeof AuthenticatedAdminCoachesIndexRoute
+  '/admin/fixture': typeof AuthenticatedAdminFixtureIndexRoute
   '/admin/players': typeof AuthenticatedAdminPlayersIndexRoute
 }
 export interface FileRoutesById {
@@ -218,6 +227,7 @@ export interface FileRoutesById {
   '/_authenticated/scores/': typeof AuthenticatedScoresIndexRoute
   '/_authenticated/admin/activity/': typeof AuthenticatedAdminActivityIndexRoute
   '/_authenticated/admin/coaches/': typeof AuthenticatedAdminCoachesIndexRoute
+  '/_authenticated/admin/fixture/': typeof AuthenticatedAdminFixtureIndexRoute
   '/_authenticated/admin/players/': typeof AuthenticatedAdminPlayersIndexRoute
 }
 export interface FileRouteTypes {
@@ -243,6 +253,7 @@ export interface FileRouteTypes {
     | '/scores/'
     | '/admin/activity/'
     | '/admin/coaches/'
+    | '/admin/fixture/'
     | '/admin/players/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -265,6 +276,7 @@ export interface FileRouteTypes {
     | '/scores'
     | '/admin/activity'
     | '/admin/coaches'
+    | '/admin/fixture'
     | '/admin/players'
   id:
     | '__root__'
@@ -289,6 +301,7 @@ export interface FileRouteTypes {
     | '/_authenticated/scores/'
     | '/_authenticated/admin/activity/'
     | '/_authenticated/admin/coaches/'
+    | '/_authenticated/admin/fixture/'
     | '/_authenticated/admin/players/'
   fileRoutesById: FileRoutesById
 }
@@ -444,6 +457,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminPlayersIndexRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/fixture/': {
+      id: '/_authenticated/admin/fixture/'
+      path: '/fixture'
+      fullPath: '/admin/fixture/'
+      preLoaderRoute: typeof AuthenticatedAdminFixtureIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/coaches/': {
       id: '/_authenticated/admin/coaches/'
       path: '/coaches'
@@ -465,6 +485,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminActivityIndexRoute: typeof AuthenticatedAdminActivityIndexRoute
   AuthenticatedAdminCoachesIndexRoute: typeof AuthenticatedAdminCoachesIndexRoute
+  AuthenticatedAdminFixtureIndexRoute: typeof AuthenticatedAdminFixtureIndexRoute
   AuthenticatedAdminPlayersIndexRoute: typeof AuthenticatedAdminPlayersIndexRoute
 }
 
@@ -473,6 +494,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
     AuthenticatedAdminActivityIndexRoute: AuthenticatedAdminActivityIndexRoute,
     AuthenticatedAdminCoachesIndexRoute: AuthenticatedAdminCoachesIndexRoute,
+    AuthenticatedAdminFixtureIndexRoute: AuthenticatedAdminFixtureIndexRoute,
     AuthenticatedAdminPlayersIndexRoute: AuthenticatedAdminPlayersIndexRoute,
   }
 

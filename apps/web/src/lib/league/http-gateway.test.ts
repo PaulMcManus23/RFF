@@ -57,6 +57,21 @@ describe('http gateway', () => {
       { locked: true },
     ],
     [
+      'makeFixture',
+      (g: ReturnType<typeof createHttpGateway>) => g.makeFixture(2030, 21),
+      'PUT',
+      '/api/seasons/2030/fixture',
+      { rounds: 21 },
+    ],
+    [
+      'scheduleFinals',
+      (g: ReturnType<typeof createHttpGateway>) =>
+        g.scheduleFinals(2030, 'Grand final'),
+      'POST',
+      '/api/seasons/2030/finals',
+      { name: 'Grand final' },
+    ],
+    [
       'updateCoach',
       (g: ReturnType<typeof createHttpGateway>) =>
         g.updateCoach(2030, 'a b', { paid: true }),

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Rff.Domain.Commands;
 using Rff.Domain.Draft;
+using Rff.Domain.Fixtures;
 using Rff.Domain.Lists;
 using Rff.Domain.Lineups;
 using Rff.Domain.Tests;
@@ -151,6 +152,23 @@ public class SqlSeasonStoreTests(SqlDatabase database) : IClassFixture<SqlDataba
         Assert.Equal(SeasonStatus.Drafting, read.Status);
         Assert.Equal(7, DraftRules.State(read).Picks.Count);
         Assert.Equal(AuditAction.Draft, read.Audit[0].Action);
+    }
+
+    [Fact]
+    public async Task A_fixture_is_stored_and_can_be_remade()
+    {
+        SqlDatabase.SkipWithoutServer();
+        var setup = TestSeason.Setup(2) with { Year = Interlocked.Increment(ref nextYear) };
+        setup = setup with { Coaches = [setup.Coaches[0] with { Email = $"alex{setup.Year}@example.com" }, .. setup.Coaches.Skip(1)] };
+        var stored = await store.AddAsync(setup, Token);
+
+        stored = await store.SaveAsync(stored, SeasonCommandRunner.Run(stored.Season, new MakeFixture(6), "Alex", At), Token);
+        stored = await store.SaveAsync(stored, SeasonCommandRunner.Run(stored.Season, new MakeFixture(3), "Alex", At), Token);
+
+        var read = (await store.GetAsync(stored.Season.Year, Token))!.Season;
+        SameSeason.Equal(stored.Season, read);
+        Assert.Equal(3, read.Rounds.Count);
+        Assert.Equal(AuditAction.Fixture, read.Audit[0].Action);
     }
 
     [Fact]

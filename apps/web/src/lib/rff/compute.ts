@@ -187,56 +187,6 @@ export function ladder(season: Season): LadderRow[] {
   )
 }
 
-export type Placing = { first?: string; second?: string; third?: string }
-
-/** Top-4 page playoff: wk1 1v2 & 3v4, prelim = loser(1v2) v winner(3v4), then GF. */
-export function placings(season: Season): Placing {
-  const gf = season.rounds.find((r) => r.stage === 'grand')
-  const pf = season.rounds.find((r) => r.stage === 'prelim')
-  const out: Placing = {}
-  if (gf?.matches[0]) {
-    const r = matchResult(gf.matches[0], season.settings.teamScoring)
-    out.first = r.winner ?? undefined
-    out.second = r.loser ?? undefined
-  }
-  if (pf?.matches[0]) out.third = matchResult(pf.matches[0], season.settings.teamScoring).loser ?? undefined
-  return out
-}
-
-export type MoneyRow = {
-  coach: Coach
-  entry: number
-  sowMoney: number
-  prize: number
-  winnings: number
-  balance: number
-}
-
-export function money(season: Season): { rows: MoneyRow[]; pool: number; prizePool: number; prizes: number[] } {
-  const { entryFee, sowAmount, prizeSplit } = season.settings
-  const regularRounds = season.rounds.filter((r) => r.stage === 'regular').length
-  const pool = season.coaches.length * entryFee
-  const prizePool = pool - regularRounds * sowAmount
-  const prizes = prizeSplit.map((p) => Math.round(prizePool * p))
-  const place = placings(season)
-  const lad = ladder(season)
-  const rows = season.coaches.map((c) => {
-    const sowMoney = (lad.find((l) => l.coach.id === c.id)?.sow ?? 0) * sowAmount
-    const prize =
-      c.id === place.first ? prizes[0] : c.id === place.second ? prizes[1] : c.id === place.third ? prizes[2] : 0
-    return {
-      coach: c,
-      entry: entryFee,
-      sowMoney,
-      prize,
-      winnings: sowMoney + prize,
-      balance: c.owed - entryFee + sowMoney + prize,
-    }
-  })
-  rows.sort((a, b) => b.winnings - a.winnings)
-  return { rows, pool, prizePool, prizes }
-}
-
 export const coachName = (season: Season, id: string) =>
   season.coaches.find((c) => c.id === id)?.name ?? id
 

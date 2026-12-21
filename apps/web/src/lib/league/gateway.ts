@@ -44,6 +44,10 @@ export interface LeagueGateway {
     status: SeasonStatus
   ): Promise<Season>
   setRoundLock(year: number, round: number, locked: boolean): Promise<Season>
+  /** Makes (or remakes) the regular-season fixture, before the season starts. */
+  makeFixture(year: number, rounds: number): Promise<Season>
+  /** Schedules the next finals week; `name` defaults to the week's usual name. */
+  scheduleFinals(year: number, name?: string): Promise<Season>
   updateCoach(year: number, coachId: string, patch: CoachPatch): Promise<Season>
   addCoach(year: number, name: string): Promise<Season>
   setDraftOrder(year: number, order: string[]): Promise<Season>

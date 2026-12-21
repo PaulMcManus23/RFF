@@ -13,6 +13,7 @@ import {
   UserCog,
   Contact,
   ScrollText,
+  CalendarRange,
 } from 'lucide-react'
 import { type NavGroup } from '../types'
 
@@ -48,6 +49,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { title: 'Season setup', url: '/admin', icon: Settings2 },
       { title: 'Coaches', url: '/admin/coaches', icon: UserCog },
+      { title: 'Fixture', url: '/admin/fixture', icon: CalendarRange },
       { title: 'AFL players', url: '/admin/players', icon: Contact },
       { title: 'Activity log', url: '/admin/activity', icon: ScrollText },
     ],

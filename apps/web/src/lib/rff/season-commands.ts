@@ -2,6 +2,7 @@
 // No I/O and no React. The gateway stamps who and when; the API runs the same commands in C#.
 import { CommandError, type CommandResult } from './command'
 import { carryOverLineups } from './lineup-rules'
+import { isUnderWay } from './seasons'
 import { sameScoring, scoreEntries, scoringFixed, STANDARD_STAT_POINTS } from './stat-scoring'
 import type { Coach, Season, SeasonSettings, SeasonStatus, Slot, StatLine } from './types'
 
@@ -35,6 +36,8 @@ export function saveSettings(season: Season, settings: SeasonSettings, status: S
   // Every round of a season is scored the same way: player scoring is fixed once it's under way.
   if (scoringFixed(season.status) && !sameScoring(season.settings, settings))
     throw new CommandError(`Player scoring is fixed for ${season.season}: it can only change before the season starts.`)
+  if (isUnderWay(status) && !isUnderWay(season.status) && !season.rounds.some((r) => r.stage === 'regular'))
+    throw new CommandError(`${season.season} can't start without a fixture: make it under Fixture first.`)
   return { season: { ...season, settings, status }, action: 'settings', detail: `Season ${season.season} settings saved` }
 }
 

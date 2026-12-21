@@ -1,4 +1,5 @@
-import { ladder, matchResult, placings, scoreOfTheWeek } from '@/lib/rff/compute'
+import { ladder, matchResult, scoreOfTheWeek } from '@/lib/rff/compute'
+import { placings } from '@/lib/rff/finals'
 import { statusLabels } from '@/lib/rff/labels'
 import { useSeason } from '@/lib/league/hooks'
 

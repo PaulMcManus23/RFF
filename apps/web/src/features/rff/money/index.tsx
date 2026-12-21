@@ -1,4 +1,4 @@
-import { money } from '@/lib/rff/compute'
+import { money } from '@/lib/rff/money'
 import { useSeason } from '@/lib/league/hooks'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'

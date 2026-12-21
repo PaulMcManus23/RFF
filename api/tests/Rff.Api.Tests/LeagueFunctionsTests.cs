@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using Rff.Domain;
 using Rff.Domain.Serialization;
 using Rff.Domain.Tests;
 using static Rff.Api.Tests.Swa;
@@ -117,6 +118,30 @@ public class LeagueFunctionsTests
 
         Assert.Equal(200, status);
         Assert.Contains(3, SeasonJson.Read(body.GetRawText()).LockedRounds);
+    }
+
+    [Fact]
+    public async Task Scheduling_finals_is_for_admins()
+    {
+        Assert.Equal(403, Read(await functions.ScheduleFinalsAsync(Request(AlexEmail, "{}"), 2030, Ct)).Status);
+
+        var (status, body) = Read(await functions.ScheduleFinalsAsync(Request(OwnerEmail, """{"name":"Qualifying finals"}"""), 2030, Ct));
+
+        Assert.Equal(200, status);
+        var season = SeasonJson.Read(body.GetRawText());
+        Assert.Equal("Qualifying finals", season.Rounds[^1].Name);
+        Assert.Equal(SeasonStatus.Finals, season.Status);
+    }
+
+    [Fact]
+    public async Task The_fixture_cannot_be_remade_once_the_season_starts()
+    {
+        Assert.Equal(403, Read(await functions.MakeFixtureAsync(Request(AlexEmail, """{"rounds":6}"""), 2030, Ct)).Status);
+
+        var (status, body) = Read(await functions.MakeFixtureAsync(Request(OwnerEmail, """{"rounds":6}"""), 2030, Ct));
+
+        Assert.Equal(400, status);
+        Assert.Contains("fixed", body.GetProperty("error").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]

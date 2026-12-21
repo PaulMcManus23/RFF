@@ -1,3 +1,5 @@
+using Rff.Domain.Fixtures;
+
 namespace Rff.Domain.Scoring;
 
 /// <summary>Turns a player's stats into fantasy points with a season's <see cref="SeasonSettings.StatPoints"/>.</summary>
@@ -31,7 +33,7 @@ public static class StatScoring
     /// Whether a season's scoring is fixed: once it's under way, what each stat is worth and how
     /// scores are entered can't change, so every round is scored the same way.
     /// </summary>
-    public static bool IsFixed(SeasonStatus status) => status is SeasonStatus.InSeason or SeasonStatus.Finals or SeasonStatus.Complete;
+    public static bool IsFixed(SeasonStatus status) => status.IsUnderWay();
 
     /// <summary>Same scoring: the same entry and the same worth for every stat (a stat left out is 0).</summary>
     public static bool SameScoring(SeasonSettings a, SeasonSettings b) =>

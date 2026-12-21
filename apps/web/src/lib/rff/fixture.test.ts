@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest'
+import { demoSeason } from '@/test-fixtures/demo-season'
+import { CommandError } from './command'
+import { fixtureSummary, makeFixture, nextFinalsStage, roundRobin, scheduleFinals } from './fixture'
+import { finalsFormat, placings } from './finals'
+import { ladder } from './compute'
+import { saveSettings } from './season-commands'
+import type { Round, Season } from './types'
+
+const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+const pair = (home: string, away: string) => [home, away].sort().join('-')
+
+/** A season being set up: the demo's coaches, no rounds. */
+const setup: Season = { ...demoSeason, status: 'setup', rounds: [], lockedRounds: [] }
+/** The demo's regular season with every game played (round 21 scored like round 14, the same games), no finals yet. */
+const regularDone = (): Season => ({
+  ...demoSeason,
+  lockedRounds: [],
+  rounds: demoSeason.rounds
+    .filter((r) => r.stage === 'regular')
+    .map((r) => (r.round === 21 ? { ...r, matches: demoSeason.rounds.find((x) => x.round === 14)!.matches } : r)),
+})
+/** Finals week scores from another round's games, so every final has a result. */
+const playLike = (finals: Round, from: Round): Round => ({
+  ...finals,
+  matches: finals.matches.map((m, i) => ({ ...m, homeLineup: from.matches[i].homeLineup, awayLineup: from.matches[i].awayLineup })),
+})
+
+describe('round robin', () => {
+  it('has everyone play everyone once every cycle', () => {
+    const rounds = roundRobin(ids, 21)
+    for (let cycle = 0; cycle < 3; cycle++) {
+      const games = rounds.slice(cycle * 7, cycle * 7 + 7).flatMap((r) => r.matches.map((m) => pair(m.home, m.away)))
+      expect(new Set(games).size).toBe(28)
+    }
+  })
+
+  it('gives every coach one game a round', () => {
+    for (const r of roundRobin(ids, 21)) expect(r.matches.flatMap((m) => [m.home, m.away]).sort()).toEqual(ids)
+  })
+
+  it('evens out home games', () => {
+    const rounds = roundRobin(ids, 14)
+    for (const id of ids) expect(rounds.filter((r) => r.matches.some((m) => m.home === id)).length).toBe(7)
+  })
+
+  it('makes the same draw as the API', () => {
+    // Mirrored in api/tests/Rff.Domain.Tests/FixtureTests.cs.
+    const [r1, r2] = roundRobin(ids, 2)
+    expect(r1.matches.map((m) => `${m.home}-${m.away}`)).toEqual(['a-h', 'b-g', 'c-f', 'd-e'])
+    expect(r2.matches.map((m) => `${m.home}-${m.away}`)).toEqual(['g-a', 'h-f', 'b-e', 'c-d'])
+  })
+
+  it('numbers and names regular rounds, with no teams named yet', () => {
+    const [first] = roundRobin(ids, 1)
+    expect(first).toMatchObject({ round: 1, stage: 'regular', name: 'Round 1' })
+    expect(first.matches[0]).toMatchObject({ homeLineup: [], awayLineup: [] })
+  })
+
+  it('says what a number of rounds means', () => {
+    expect(fixtureSummary(8, 21)).toBe('Everyone plays everyone 3 times.')
+    expect(fixtureSummary(8, 15)).toBe('Everyone plays everyone twice, then 1 more round.')
+    expect(fixtureSummary(8, 5)).toBe('5 of the 7 rounds it takes for everyone to play everyone once.')
+    expect(fixtureSummary(7, 21)).toBe('A fixture needs an even number of coaches.')
+  })
+})
+
+describe('making the fixture', () => {
+  it('makes the regular season before the season starts', () => {
+    const { season, action, detail } = makeFixture(setup, 21)
+    expect(season.rounds).toHaveLength(21)
+    expect(season.rounds[0].matches.flatMap((m) => [m.home, m.away]).sort()).toEqual(demoSeason.coaches.map((c) => c.id).sort())
+    expect({ action, detail }).toEqual({ action: 'fixture', detail: '2026 fixture made: 21 rounds' })
+  })
+
+  it('remakes it while the season is still being set up', () => {
+    expect(makeFixture(makeFixture(setup, 21).season, 14).season.rounds).toHaveLength(14)
+  })
+
+  it('is fixed once the season starts', () => {
+    expect(() => makeFixture(demoSeason, 21)).toThrow(/fixed: the season has started/)
+  })
+
+  it('needs an even number of coaches and a sensible number of rounds', () => {
+    expect(() => makeFixture({ ...setup, coaches: setup.coaches.slice(0, 7) }, 21)).toThrow(/even number of coaches; 2026 has 7/)
+    expect(() => makeFixture(setup, 0)).toThrow(CommandError)
+    expect(() => makeFixture(setup, 41)).toThrow(/between 1 and 40/)
+  })
+
+  it('has to be made before the season can start', () => {
+    expect(() => saveSettings(setup, setup.settings, 'in-season')).toThrow(/can't start without a fixture/)
+    expect(saveSettings(makeFixture(setup, 21).season, setup.settings, 'in-season').season.status).toBe('in-season')
+  })
+})
+
+describe('scheduling finals', () => {
+  it('plays 1st v 2nd and 3rd v 4th in week 1, and moves the season to finals', () => {
+    const season = regularDone()
+    const top = ladder(season).map((r) => r.coach.id)
+    const { season: next, action, detail } = scheduleFinals(season)
+    const week1 = next.rounds.slice(-1)[0]!
+    expect(week1).toMatchObject({ round: 22, stage: 'finals1', name: 'Finals week 1' })
+    expect(week1.matches.map((m) => [m.home, m.away])).toEqual([[top[0], top[1]], [top[2], top[3]]])
+    expect(next.status).toBe('finals')
+    expect({ action, detail }).toEqual({ action: 'fixture', detail: 'Finals week 1 scheduled' })
+  })
+
+  it('waits for every regular-season game to have a result', () => {
+    expect(() => scheduleFinals({ ...demoSeason, rounds: demoSeason.rounds.filter((r) => r.stage === 'regular') })).toThrow(
+      /Round 21 isn't finished/
+    )
+  })
+
+  it('waits for the week before, then schedules the next week', () => {
+    let season = scheduleFinals(regularDone()).season
+    expect(() => scheduleFinals(season)).toThrow(/earlier final has no result/)
+    season = { ...season, rounds: season.rounds.map((r) => (r.stage === 'finals1' ? playLike(r, season.rounds[0]) : r)) }
+    const week1 = season.rounds.slice(-1)[0]!
+    const prelim = scheduleFinals(season, '  ').season.rounds.slice(-1)[0]!
+    expect(prelim).toMatchObject({ round: 23, stage: 'prelim', name: 'Preliminary final' })
+    expect(prelim.matches.map((m) => [m.home, m.away])).toEqual(finalsFormat('top4').pairings(season, 'prelim').map((p) => [p.home, p.away]))
+    expect(prelim.matches[0].away).not.toBe(week1.matches[0].home)
+  })
+
+  it('takes a name for the week', () => {
+    const played = demoSeason.rounds.filter((r) => r.stage !== 'grand')
+    const season: Season = { ...regularDone(), status: 'finals', rounds: [...regularDone().rounds, ...played.filter((r) => r.stage !== 'regular')] }
+    expect(nextFinalsStage(season)).toBe('grand')
+    expect(scheduleFinals(season, 'The Big One').season.rounds.slice(-1)[0]).toMatchObject({ stage: 'grand', name: 'The Big One', round: 24 })
+  })
+
+  it('stops once every week is scheduled', () => {
+    expect(() => scheduleFinals({ ...demoSeason, status: 'finals', rounds: regularDone().rounds.concat(demoSeason.rounds.filter((r) => r.stage !== 'regular')) })).toThrow(
+      /all scheduled/
+    )
+  })
+
+  it('only happens during the season', () => {
+    expect(() => scheduleFinals({ ...regularDone(), status: 'drafting' })).toThrow(/isn't/)
+  })
+})
+
+describe('placings', () => {
+  it('decides a drawn grand final by the drawn-final rule', () => {
+    const grand = demoSeason.rounds.find((r) => r.stage === 'grand')!
+    const m = grand.matches[0]
+    const drawn: Season = {
+      ...demoSeason,
+      rounds: demoSeason.rounds.map((r) => (r === grand ? { ...r, matches: [{ ...m, awayLineup: m.homeLineup }] } : r)),
+    }
+    const table = ladder(drawn).map((r) => r.coach.id)
+    const higher = table.indexOf(m.home) < table.indexOf(m.away) ? m.home : m.away
+    expect(placings(drawn).first).toBe(higher)
+  })
+})
