@@ -403,6 +403,23 @@ namespace Rff.Data.Migrations
                     b.ToTable("LineupSlots", (string)null);
                 });
 
+            modelBuilder.Entity("Rff.Data.Rows.VisitorRow", b =>
+                {
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTimeOffset>("LastSeen")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Visits")
+                        .HasColumnType("int");
+
+                    b.HasKey("Email");
+
+                    b.ToTable("Visitors", (string)null);
+                });
+
             modelBuilder.Entity("Rff.Data.Rows.AuditRow", b =>
                 {
                     b.HasOne("Rff.Data.Rows.SeasonRow", null)

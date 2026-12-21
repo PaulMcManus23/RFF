@@ -7,13 +7,14 @@ Everything runs on free tiers:
 | Site, sign-in, API | Static Web Apps **Free** (managed .NET 10 isolated Functions) | Free |
 | Database | Azure SQL Database **free offer** (serverless GP, 100k vCore-seconds and 32 GB a month) | Free; pauses for the rest of the month instead of billing if the allowance runs out |
 | Live updates (draft picks, scores) | Azure SignalR Service **Free** in Serverless mode (20 connections, 20,000 messages a day) | Free |
+| API requests and errors | Application Insights, 0.1 GB a day cap | Free up to 5 GB a month for each billing account |
 
 The GitHub workflow (`.github/workflows/ci.yml`) builds, tests and deploys every push to `main`.
 Pull requests don't run it; start it by hand (Actions, CI, Run workflow) to check a branch.
 Deploying runs `infra/deploy.ps1`, which:
 
-1. deploys `infra/main.bicep` (the Static Web App, the SQL server, the free database and the free
-   SignalR Service),
+1. deploys `infra/main.bicep` (the Static Web App, the SQL server, the free database, the free
+   SignalR Service and Application Insights),
 2. lets the runner's IP through the SQL firewall, runs `rff migrate` as the SQL admin, then
    `rff app-user` so the API signs in as a user that can read and write data but not change the
    schema, and closes the firewall again,
@@ -99,6 +100,13 @@ the web app's auth is pluggable for when that's wanted.
   builds it into `dist/storybook` from the made-up demo seasons, then
   `scripts/check-no-league-data.mjs` fails the build if `dist` holds any league data (a `data`
   folder, a workbook, `people.json` or a season export).
+- **Who has opened the app** is on the Coaches admin page: each coach's last visit and how many, and
+  sign-ins that aren't linked to a coach (kept for 30 days, at most 100). It's in the `Visitors`
+  table. Opening the app again within 30 minutes is the same visit.
+- **Errors and slow requests** are in Application Insights (`rff-insights-…` in the portal, under
+  Failures and Performance). It never gets sign-in emails: don't put them in log messages. A new
+  subscription needs its providers registered once: `az provider register -n Microsoft.Insights`
+  and `az provider register -n Microsoft.OperationalInsights`.
 - **Preview environments are off**, because they'd share the one database. Deploy from `main`.
 - **Backups**: the free database keeps 7 days of point-in-time restore on local redundancy.
 - **One free SignalR per subscription.** Azure allows only one Free SignalR Service in a

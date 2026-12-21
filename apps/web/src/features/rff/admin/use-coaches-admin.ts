@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
+import type { Visit } from '@/lib/league/gateway'
+import { useLeagueCommand, useSeason, useVisits } from '@/lib/league/hooks'
+import { useNow } from '@/lib/league/use-now'
 import type { CoachPatch } from '@/lib/rff/season-commands'
 import type { Coach } from '@/lib/rff/types'
+import { whenLabel } from '../format'
 
 /** Fisher–Yates; injectable so tests can fix the order. */
 export function shuffle<T>(items: T[], random = Math.random): T[] {
@@ -16,9 +19,14 @@ export function shuffle<T>(items: T[], random = Math.random): T[] {
 
 const report = (e: unknown) => toast.error(e instanceof Error ? e.message : 'Something went wrong.')
 
+/** "Last seen today, 2:10 pm · 14 visits". */
+const seenLabel = (v: Visit, now: Date) => `Last seen ${whenLabel(v.lastSeen, now)} · ${v.visits} visit${v.visits === 1 ? '' : 's'}`
+
 /** Coaches admin: the season's coaches, sign-in links, paid/admin flags and draft order. */
 export function useCoachesAdmin({ random = Math.random }: { random?: () => number } = {}) {
   const query = useSeason()
+  const visits = useVisits(query.data?.season)
+  const now = useNow()
   const [linking, setLinking] = useState<Coach | null>(null)
   const [adding, setAdding] = useState(false)
   const patch = useLeagueCommand((g, a: { year: number; id: string; patch: CoachPatch }) => g.updateCoach(a.year, a.id, a.patch))
@@ -31,6 +39,12 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
   const coaches = [...season.coaches].sort((a, b) => a.draftPosition - b.draftPosition)
   const inSetup = season.status === 'setup'
   const update = (id: string, p: CoachPatch) => patch.mutateAsync({ year, id, patch: p }).catch(report)
+  // Nothing until the visits arrive, so nobody is wrongly "not seen yet".
+  const seen = (c: Coach) => {
+    if (!visits.data) return null
+    const visit = visits.data.coaches.find((v) => v.coachId === c.id)
+    return visit ? seenLabel(visit, now) : c.email ? 'Not seen yet' : null
+  }
   const saveOrder = (ids: string[]) => order.mutateAsync({ year, ids }).catch(report)
   const swap = (i: number, j: number) => {
     const ids = coaches.map((c) => c.id)
@@ -47,6 +61,7 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
     removeLabel: `Remove from ${year}`,
     rows: coaches.map((c, i) => ({
       coach: c,
+      seen: seen(c),
       owed: c.owed ? `$${c.owed}` : null,
       togglePaid: (v: boolean) => update(c.id, { paid: v }),
       toggleAdmin: (v: boolean) => update(c.id, { isAdmin: v }),
@@ -57,6 +72,8 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
       moveUp: () => swap(i, i - 1),
       moveDown: () => swap(i, i + 1),
     })),
+    /** Sign-ins that aren't linked to a coach: perhaps a coach using another email. */
+    unlinked: (visits.data?.unlinked ?? []).map((v) => ({ email: v.email, seen: seenLabel(v, now) })),
     drawOrder: async () => {
       await saveOrder(shuffle(coaches.map((c) => c.id), random))
       toast.success('Draft order drawn.')
@@ -66,6 +83,7 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
       close: () => setLinking(null),
       save: async (email: string) => {
         if (linking) await update(linking.id, { email })
+        void visits.refresh()
         setLinking(null)
       },
     },

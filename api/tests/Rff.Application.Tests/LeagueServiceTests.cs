@@ -112,4 +112,31 @@ public class LeagueServiceTests
         Assert.Single(preview.Errors);
         Assert.Equal(100, (await store.GetAsync(2030, Ct))!.Season.Players.Count);
     }
+
+    [Fact]
+    public async Task Admins_see_who_has_opened_the_app()
+    {
+        await service.ProfileAsync(Alex, Ct);
+        clock.Advance(TimeSpan.FromMinutes(5));
+        await service.ProfileAsync(Alex, Ct);
+        clock.Advance(TimeSpan.FromHours(1));
+        await service.ProfileAsync(Alex, Ct);
+        await service.ProfileAsync(Stranger, Ct);
+        await service.ProfileAsync(Owner, Ct);
+        await service.ProfileAsync(new LeagueUser("claude", "Claude", IsAgent: true), Ct);
+
+        var visits = await service.VisitsAsync(2030, Billie, Ct);
+
+        // Two opens five minutes apart are one visit; the owner and the assistant aren't strangers.
+        Assert.Equal([new CoachVisits("alex", clock.GetUtcNow(), 2)], visits.Coaches);
+        Assert.Equal([new UnlinkedVisits(Stranger.Email, clock.GetUtcNow(), 1)], visits.Unlinked);
+    }
+
+    [Fact]
+    public async Task Only_people_who_are_admins_see_visits()
+    {
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.VisitsAsync(2030, Alex, Ct));
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.VisitsAsync(2030, Stranger, Ct));
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.VisitsAsync(2030, new LeagueUser("claude", "Claude", IsAgent: true), Ct));
+    }
 }

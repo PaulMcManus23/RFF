@@ -24,6 +24,15 @@ export type LiveListener = {
   status: (status: LiveStatus) => void
 }
 
+/** When someone last opened the app, and how many times they have. */
+export type Visit = { lastSeen: string; visits: number }
+
+/** Who has opened the app: a season's coaches, and sign-ins that aren't linked to a coach. */
+export type SeasonVisits = {
+  coaches: ({ coachId: string } & Visit)[]
+  unlinked: ({ email: string } & Visit)[]
+}
+
 /** Every write returns the season as it now stands, so callers can refresh in one step. */
 export interface LeagueGateway {
   /** Every season, oldest first, with where it's up to. */
@@ -39,6 +48,7 @@ export interface LeagueGateway {
   watch(listener: LiveListener): () => void
 
   // Admin
+  getVisits(year: number): Promise<SeasonVisits>
   saveSettings(
     year: number,
     settings: SeasonSettings,

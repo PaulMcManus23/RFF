@@ -99,6 +99,8 @@ Money and labels are formatted in hooks with `features/rff/format.ts` (`aud`, `o
 ## Platform
 
 - Hosting: Azure Static Web Apps Free, with managed C# .NET isolated Functions.
+- Who opens the app: `IVisitLog` (`SqlVisitLog`, table `Visitors`), noted when the app asks `/api/me`; admins see it on the Coaches page.
+- Errors and slow requests: Application Insights, through the Functions host (daily cap in `infra/main.bicep`). Never log an email or a coach's name.
 - Database: Azure SQL Database free tier.
   - It pauses when idle, so use EF Core retry-on-failure.
   - Set it to "auto-pause until next month" so it never bills.

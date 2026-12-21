@@ -6,13 +6,14 @@ namespace Rff.Data;
 public static class DataServices
 {
     /// <summary>
-    /// Stores seasons in SQL. Retries on transient faults, which include the free tier's
+    /// Stores seasons and visits in SQL. Retries on transient faults, which include the free tier's
     /// "database is resuming" error after it auto-pauses.
     /// </summary>
     public static IServiceCollection AddSqlSeasonStore(this IServiceCollection services, string connectionString)
     {
         services.AddDbContextFactory<RffDbContext>(options => Configure(options, connectionString));
         services.AddSingleton<ISeasonStore, SqlSeasonStore>();
+        services.AddSingleton<IVisitLog, SqlVisitLog>();
         return services;
     }
 

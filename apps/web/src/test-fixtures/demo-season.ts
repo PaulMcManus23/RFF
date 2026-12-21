@@ -204,6 +204,10 @@ export function createDemoGateway(
     years: async () => years ?? [main],
     currentUser: () => 'Alex',
     now: () => new Date('2026-08-20T10:00:00Z'),
+    visits: {
+      coaches: [{ coachId: 'alex', lastSeen: '2026-08-20T09:30:00Z', visits: 14 }],
+      unlinked: [{ email: 'someone@example.com', lastSeen: '2026-08-12T09:30:00Z', visits: 1 }],
+    },
   })
 }
 

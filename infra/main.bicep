@@ -3,6 +3,7 @@
 //  - Azure SQL Database free offer: serverless, pauses when idle, and pauses for the rest of the
 //    month instead of billing if the free allowance runs out
 //  - Azure SignalR Service Free (Serverless mode): live updates, such as draft picks
+//  - Application Insights: API requests and errors, capped well inside the free 5 GB a month
 // Deploy to a resource group: az deployment group create -g <rg> -f infra/main.bicep -p infra/main.bicepparam
 
 @description('Region for the database. Pick the one nearest the league.')
@@ -35,6 +36,9 @@ param agentTokenHashes array = []
 
 @description('Live updates through Azure SignalR Service Free. A subscription can have only one Free SignalR Service: set false if yours already has one, and the app polls instead.')
 param liveUpdates bool = true
+
+@description('API requests and errors in Application Insights. False: no monitoring resources.')
+param monitoring bool = true
 
 var suffix = uniqueString(resourceGroup().id)
 
@@ -101,6 +105,32 @@ resource live 'Microsoft.SignalRService/signalR@2024-03-01' = if (liveUpdates) {
   }
 }
 
+// The first 5 GB a month is free for each billing account. The cap stops collection for the day at
+// 0.1 GB (about 3 GB a month); it isn't exact, but the API sends far less.
+resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = if (monitoring) {
+  name: '${name}-logs-${suffix}'
+  location: location
+  properties: {
+    sku: {
+      name: 'PerGB2018'
+    }
+    retentionInDays: 30
+    workspaceCapping: {
+      dailyQuotaGb: json('0.1')
+    }
+  }
+}
+
+resource insights 'Microsoft.Insights/components@2020-02-02' = if (monitoring) {
+  name: '${name}-insights-${suffix}'
+  location: location
+  kind: 'web'
+  properties: {
+    Application_Type: 'web'
+    WorkspaceResourceId: logs.id
+  }
+}
+
 resource web 'Microsoft.Web/staticSites@2024-04-01' = {
   name: '${name}-web-${suffix}'
   location: webLocation
@@ -124,7 +154,9 @@ resource web 'Microsoft.Web/staticSites@2024-04-01' = {
       },
       reduce(range(0, length(adminEmails)), {}, (all, i) => union(all, { 'League__AdminEmails__${i}': adminEmails[i] })),
       reduce(range(0, length(agentTokenHashes)), {}, (all, i) => union(all, { 'League__AgentTokenHashes__${i}': agentTokenHashes[i] })),
-      liveUpdates ? { ConnectionStrings__SignalR: live!.listKeys().primaryConnectionString } : {}
+      liveUpdates ? { ConnectionStrings__SignalR: live!.listKeys().primaryConnectionString } : {},
+      // The Functions host sends requests, errors and warnings to Application Insights when this is set.
+      monitoring ? { APPLICATIONINSIGHTS_CONNECTION_STRING: insights!.properties.ConnectionString } : {}
     )
   }
 }

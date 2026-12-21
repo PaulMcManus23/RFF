@@ -35,7 +35,10 @@ export function CoachesTable({ rows, inSetup, removeLabel }: Props) {
             <TableCell>
               <div className='flex items-center gap-2'>
                 <CoachAvatar name={r.coach.name} draftPosition={r.coach.draftPosition} size='sm' />
-                <span className='font-medium'>{r.coach.name}</span>
+                <div className='min-w-0'>
+                  <div className='font-medium'>{r.coach.name}</div>
+                  {r.seen && <div className='text-xs text-muted-foreground max-md:whitespace-normal'>{r.seen}</div>}
+                </div>
               </div>
             </TableCell>
             <TableCell className='max-md:hidden'>

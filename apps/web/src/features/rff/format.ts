@@ -10,3 +10,16 @@ export const ordinal = (i: number) => ordinals[i] ?? `${i + 1}th`
 
 /** A share as a percentage: 0.6 → 60%. */
 export const percent = (share: number) => `${Math.round(share * 100)}%`
+
+const time = new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit' })
+const day = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short' })
+const dayAndYear = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
+
+/** When something happened, in the reader's time zone: "today, 2:10 pm", "yesterday, 9:00 am", "12 Mar". */
+export function whenLabel(iso: string, now: Date): string {
+  const at = new Date(iso)
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+  if (at.toDateString() === now.toDateString()) return `today, ${time.format(at)}`
+  if (at.toDateString() === yesterday.toDateString()) return `yesterday, ${time.format(at)}`
+  return (at.getFullYear() === now.getFullYear() ? day : dayAndYear).format(at)
+}

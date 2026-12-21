@@ -6,7 +6,7 @@ import { submitLineup } from '@/lib/rff/lineup-rules'
 import { applyListChange } from '@/lib/rff/list-rules'
 import * as commands from '@/lib/rff/season-commands'
 import type { Season } from '@/lib/rff/types'
-import type { LeagueGateway, LiveListener } from './gateway'
+import type { LeagueGateway, LiveListener, SeasonVisits } from './gateway'
 
 type Options = {
   /** Where a season comes from the first time it's asked for. */
@@ -16,6 +16,8 @@ type Options = {
   /** Display name of whoever is acting (the API takes this from the sign-in token). */
   currentUser: () => string
   now?: () => Date
+  /** Who has opened the app (nobody, unless a story or test says). */
+  visits?: SeasonVisits
 }
 
 /**
@@ -27,6 +29,7 @@ export function createPreviewGateway({
   years,
   currentUser,
   now = () => new Date(),
+  visits = { coaches: [], unlinked: [] },
 }: Options): LeagueGateway {
   const seasons = new Map<number, Season>()
   const listeners = new Set<LiveListener>()
@@ -57,6 +60,7 @@ export function createPreviewGateway({
       return Promise.all(all.map(async (year) => ({ year, status: (await get(year)).status })))
     },
     getSeason: get,
+    getVisits: async () => visits,
     changeList: (y, change) => run(y, (s) => applyListChange(s, change)),
     submitLineup: (y, lineup) => run(y, (s, at) => submitLineup(s, lineup, at)),
     saveScores: (y, round, edits) =>

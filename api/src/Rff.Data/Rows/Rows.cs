@@ -13,6 +13,16 @@ public sealed class PersonRow
     public string? Email { get; set; }
 }
 
+/// <summary>Someone who has opened the app, linked to a coach or not.</summary>
+public sealed class VisitorRow
+{
+    public required string Email { get; set; }
+
+    public DateTimeOffset LastSeen { get; set; }
+
+    public int Visits { get; set; }
+}
+
 public sealed class SeasonRow
 {
     public int Year { get; set; }
