@@ -84,6 +84,16 @@ public static partial class AflImport
         ["BULLDOGS"] = "WBD",
         ["WB"] = "WBD",
         ["FOOTSCRAY"] = "WBD",
+
+        // Short names (the 2024 workbook).
+        ["ADEL"] = "ADE",
+        ["BRIS"] = "BRI",
+        ["CARL"] = "CAR",
+        ["COLL"] = "COL",
+        ["FREO"] = "FRE",
+        ["GEEL"] = "GEE",
+        ["MELB"] = "MEL",
+        ["RICH"] = "RIC",
     };
 
     public static string? ClubCode(string raw)

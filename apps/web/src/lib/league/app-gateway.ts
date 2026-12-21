@@ -1,6 +1,7 @@
 // Composition root: the one place that decides which gateway the app runs on.
 import { useAuthStore } from '@/stores/auth-store'
 import { authProvider } from '@/lib/auth'
+import { fromJson } from '@/lib/rff/season-json'
 import type { Season } from '@/lib/rff/types'
 import type { LeagueGateway } from './gateway'
 import { createHttpGateway } from './http-gateway'
@@ -10,7 +11,7 @@ import { createPreviewGateway } from './preview-gateway'
 async function loadSeasonJson(year: number): Promise<Season> {
   const res = await fetch(`${import.meta.env.BASE_URL}data/season-${year}.json`)
   if (!res.ok) throw new Error(`No data for ${year}. Run the importer first.`)
-  return res.json()
+  return fromJson(await res.json())
 }
 
 /** Preview data: the years the importer exported (seasons.json beside the season files). */

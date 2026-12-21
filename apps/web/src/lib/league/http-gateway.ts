@@ -1,5 +1,6 @@
-import type { Season } from '@/lib/rff/types'
+import { fromJson } from '@/lib/rff/season-json'
 import type { SeasonSummary } from '@/lib/rff/seasons'
+import type { Season } from '@/lib/rff/types'
 import type { LeagueGateway } from './gateway'
 import { watchSeasons } from './live-connection'
 
@@ -66,29 +67,39 @@ export function createHttpGateway({
     return (await res.json()) as T
   }
   const season = (year: number, path = '') => `/seasons/${year}${path}`
+  // Every call but listSeasons returns a season, sent with its nulls left out.
+  const seasonCall = async (method: string, path: string, body?: unknown) =>
+    fromJson(await call<Season>(method, path, body))
 
   return {
     listSeasons: () => call<SeasonSummary[]>('GET', '/seasons'),
-    getSeason: (y) => call<Season>('GET', season(y)),
-    changeList: (y, change) => call('POST', season(y, '/list-changes'), change),
-    submitLineup: (y, lineup) => call('PUT', season(y, '/lineups'), lineup),
+    getSeason: (y) => seasonCall('GET', season(y)),
+    changeList: (y, change) =>
+      seasonCall('POST', season(y, '/list-changes'), change),
+    submitLineup: (y, lineup) =>
+      seasonCall('PUT', season(y, '/lineups'), lineup),
     saveScores: (y, round, edits) =>
-      call('PUT', season(y, `/rounds/${round}/scores`), edits),
+      seasonCall('PUT', season(y, `/rounds/${round}/scores`), edits),
     saveSettings: (y, settings, status) =>
-      call('PUT', season(y, '/settings'), { settings, status }),
+      seasonCall('PUT', season(y, '/settings'), { settings, status }),
     setRoundLock: (y, round, locked) =>
-      call('PUT', season(y, `/rounds/${round}/lock`), { locked }),
+      seasonCall('PUT', season(y, `/rounds/${round}/lock`), { locked }),
     updateCoach: (y, id, patch) =>
-      call('PATCH', season(y, `/coaches/${encodeURIComponent(id)}`), patch),
-    addCoach: (y, name) => call('POST', season(y, '/coaches'), { name }),
+      seasonCall(
+        'PATCH',
+        season(y, `/coaches/${encodeURIComponent(id)}`),
+        patch
+      ),
+    addCoach: (y, name) => seasonCall('POST', season(y, '/coaches'), { name }),
     setDraftOrder: (y, order) =>
-      call('PUT', season(y, '/draft-order'), { order }),
-    openDraft: (y) => call('POST', season(y, '/draft/open')),
-    makePick: (y, pick) => call('POST', season(y, '/draft/picks'), pick),
-    undoPick: (y) => call('DELETE', season(y, '/draft/picks/last')),
+      seasonCall('PUT', season(y, '/draft-order'), { order }),
+    openDraft: (y) => seasonCall('POST', season(y, '/draft/open')),
+    makePick: (y, pick) => seasonCall('POST', season(y, '/draft/picks'), pick),
+    undoPick: (y) => seasonCall('DELETE', season(y, '/draft/picks/last')),
     watch: (listener) => watchSeasons(listener, { baseUrl }),
-    importPlayers: (y, rows) => call('PUT', season(y, '/players'), { rows }),
+    importPlayers: (y, rows) =>
+      seasonCall('PUT', season(y, '/players'), { rows }),
     createSeason: (fromYear, input) =>
-      call('POST', season(fromYear, '/next'), input),
+      seasonCall('POST', season(fromYear, '/next'), input),
   }
 }

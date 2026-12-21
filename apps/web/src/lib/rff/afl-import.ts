@@ -21,6 +21,8 @@ const ALIASES: Record<string, string> = {
   'PORT ADELAIDE': 'PTA', PORT: 'PTA', PA: 'PTA', RICHMOND: 'RIC', 'ST KILDA': 'STK', STKILDA: 'STK',
   SYDNEY: 'SYD', SWANS: 'SYD', 'WEST COAST': 'WCE', EAGLES: 'WCE', 'WESTERN BULLDOGS': 'WBD',
   BULLDOGS: 'WBD', WB: 'WBD', FOOTSCRAY: 'WBD',
+  // Short names (the 2024 workbook).
+  ADEL: 'ADE', BRIS: 'BRI', CARL: 'CAR', COLL: 'COL', FREO: 'FRE', GEEL: 'GEE', MELB: 'MEL', RICH: 'RIC',
 }
 
 export function clubCode(raw: string): string | null {
