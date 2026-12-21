@@ -44,6 +44,22 @@ public class SqlSeasonStoreTests(SqlDatabase database) : IClassFixture<SqlDataba
     }
 
     [Fact]
+    public async Task A_bye_reads_back_with_no_away_side()
+    {
+        SqlDatabase.SkipWithoutServer();
+        var season = Fresh();
+        var bye = new Match("alex", null, [new Slot(SlotCode.F, "Sam Solo", "MEL", 12), new Slot(SlotCode.EA, "Any One", "COL", null)], []);
+        season = season with { Rounds = [.. season.Rounds, new Round(9, Stage.Regular, "Round 9", [bye])] };
+
+        await store.AddAsync(season, Token);
+        var read = await store.GetAsync(season.Year, Token);
+
+        Assert.NotNull(read);
+        SameSeason.Equal(season, read.Season);
+        Assert.True(read.Season.Rounds[^1].Matches[0].IsBye);
+    }
+
+    [Fact]
     public async Task A_missing_year_reads_as_null()
     {
         SqlDatabase.SkipWithoutServer();

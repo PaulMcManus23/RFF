@@ -23,7 +23,8 @@ export function MatchCard({ season, match, sow = [], defaultOpen = false, label 
   const coach = (id: string) => season.coaches.find((c) => c.id === id)!
   const side = (id: string, total: number, align: 'start' | 'end') => {
     const c = coach(id)
-    const won = r.winner === id
+    // Nobody loses a bye, so its team isn't greyed out.
+    const won = r.winner === id || match.away === null
     return (
       <div className={cn('flex min-w-0 flex-1 items-center gap-2 sm:gap-3', align === 'end' && 'flex-row-reverse text-end')}>
         <CoachAvatar name={c.name} draftPosition={c.draftPosition} className='max-sm:hidden' />
@@ -55,8 +56,8 @@ export function MatchCard({ season, match, sow = [], defaultOpen = false, label 
         {label && <div className='border-b px-4 py-2 text-xs font-medium text-muted-foreground'>{label}</div>}
         <div className='flex items-center gap-2 p-3 sm:gap-3 sm:p-4'>
           {side(match.home, r.homeTotal, 'start')}
-          <span className='shrink-0 text-xs font-medium text-muted-foreground'>{r.draw ? 'DRAW' : 'v'}</span>
-          {side(match.away, r.awayTotal, 'end')}
+          <span className='shrink-0 text-xs font-medium text-muted-foreground'>{match.away === null ? 'BYE' : r.draw ? 'DRAW' : 'v'}</span>
+          {match.away !== null && side(match.away, r.awayTotal, 'end')}
         </div>
         <Button
           variant='ghost'
@@ -70,7 +71,7 @@ export function MatchCard({ season, match, sow = [], defaultOpen = false, label 
         {open && (
           <div className='grid gap-4 border-t p-4 sm:grid-cols-2 sm:gap-6'>
             <Lineup slots={match.homeLineup} scoring={season.settings.teamScoring} />
-            <Lineup slots={match.awayLineup} scoring={season.settings.teamScoring} align='end' className='max-sm:[&_li]:flex-row max-sm:[&_li]:text-start' />
+            {match.away !== null && <Lineup slots={match.awayLineup} scoring={season.settings.teamScoring} align='end' className='max-sm:[&_li]:flex-row max-sm:[&_li]:text-start' />}
           </div>
         )}
       </CardContent>

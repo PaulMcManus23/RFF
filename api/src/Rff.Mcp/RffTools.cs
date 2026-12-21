@@ -54,9 +54,16 @@ public sealed class RffTools(RffApi api)
         foreach (var match in games.Matches)
         {
             var result = Results.Of(match, season.Settings.TeamScoring);
-            text.AppendLine(CultureInfo.InvariantCulture, $"{season.CoachName(match.Home)} {result.HomeTotal} v {season.CoachName(match.Away)} {result.AwayTotal}");
+            if (match.Away is not { } away)
+            {
+                text.AppendLine(CultureInfo.InvariantCulture, $"{season.CoachName(match.Home)} {result.HomeTotal} (bye)");
+                Team(text, season.CoachName(match.Home), match.HomeLineup);
+                continue;
+            }
+
+            text.AppendLine(CultureInfo.InvariantCulture, $"{season.CoachName(match.Home)} {result.HomeTotal} v {season.CoachName(away)} {result.AwayTotal}");
             Team(text, season.CoachName(match.Home), match.HomeLineup);
-            Team(text, season.CoachName(match.Away), match.AwayLineup);
+            Team(text, season.CoachName(away), match.AwayLineup);
         }
 
         return text.ToString();

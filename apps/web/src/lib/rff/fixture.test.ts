@@ -30,7 +30,7 @@ describe('round robin', () => {
   it('has everyone play everyone once every cycle', () => {
     const rounds = roundRobin(ids, 21)
     for (let cycle = 0; cycle < 3; cycle++) {
-      const games = rounds.slice(cycle * 7, cycle * 7 + 7).flatMap((r) => r.matches.map((m) => pair(m.home, m.away)))
+      const games = rounds.slice(cycle * 7, cycle * 7 + 7).flatMap((r) => r.matches.map((m) => pair(m.home, m.away!)))
       expect(new Set(games).size).toBe(28)
     }
   })
@@ -187,7 +187,7 @@ describe('placings', () => {
       rounds: demoSeason.rounds.map((r) => (r === grand ? { ...r, matches: [{ ...m, awayLineup: m.homeLineup }] } : r)),
     }
     const table = ladder(drawn).map((r) => r.coach.id)
-    const higher = table.indexOf(m.home) < table.indexOf(m.away) ? m.home : m.away
+    const higher = table.indexOf(m.home) < table.indexOf(m.away!) ? m.home : m.away!
     expect(placings(drawn).first).toBe(higher)
   })
 })

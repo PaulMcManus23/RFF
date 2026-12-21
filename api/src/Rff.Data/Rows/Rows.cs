@@ -116,7 +116,8 @@ public sealed class MatchRow
 
     public required string Home { get; set; }
 
-    public required string Away { get; set; }
+    /// <summary>Null for a bye.</summary>
+    public string? Away { get; set; }
 }
 
 public sealed class SlotRow

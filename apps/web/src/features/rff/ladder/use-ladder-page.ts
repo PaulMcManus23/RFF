@@ -33,7 +33,7 @@ export function useLadderPage() {
       const x = matchResult(m, season.settings.teamScoring)
       return [
         { coach: m.home, score: x.homeTotal, round: r.round },
-        { coach: m.away, score: x.awayTotal, round: r.round },
+        ...(m.away === null ? [] : [{ coach: m.away, score: x.awayTotal, round: r.round }]),
       ]
     })
   )
@@ -52,7 +52,7 @@ export function useLadderPage() {
     state: 'ready' as const,
     season,
     description: `Season ${season.season} · after round ${lastRegular.round} · top ${finalists} make the finals`,
-    standingsNote: `Win ${season.settings.pointsWin}, draw ${season.settings.pointsDraw}. Level on points goes to points for.`,
+    standingsNote: `Win ${season.settings.pointsWin}, draw ${season.settings.pointsDraw}${rows.some((r) => r.byes) ? `, bye ${season.settings.pointsBye}` : ''}. Level on points goes to points for.`,
     stats: {
       premiers:
         grand && place.first
@@ -73,7 +73,7 @@ export function useLadderPage() {
     rows: rows.map((r, i) => ({
       ...r,
       position: i + 1,
-      record: `${r.won}–${r.lost}–${r.drawn}`,
+      record: `${r.won}–${r.lost}–${r.drawn}${r.byes ? ` +${r.byes} bye${r.byes === 1 ? '' : 's'}` : ''}`,
       pointsForLabel: fmt(r.pointsFor),
       averageLabel: r.average.toFixed(1),
       sowLabel: sowCount(r.sow),
@@ -81,6 +81,8 @@ export function useLadderPage() {
       cutLine: i === finalists - 1,
     })),
     chart: rows.map((r) => ({ name: r.coach.name, avg: Math.round(r.average * 10) / 10 })),
+    // Round down so the lowest average still shows a bar.
+    chartFrom: Math.min(150, ...rows.filter((r) => r.played).map((r) => Math.floor(r.average / 10) * 10 - 10)),
     latest: {
       heading: `Round ${lastRegular.round} results`,
       round: lastRegular.round,

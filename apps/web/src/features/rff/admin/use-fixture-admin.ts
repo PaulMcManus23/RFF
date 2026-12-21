@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
 import { CommandError } from '@/lib/rff/command'
-import { coachName } from '@/lib/rff/compute'
+import { matchLabel } from '@/lib/rff/compute'
 import { finalsFormat } from '@/lib/rff/finals'
 import { aflRoundOf, defaultFinalName, fixtureFixed, fixtureSummary, type Lockout, MAX_ROUNDS, nextFinalsStage, unfinishedRound } from '@/lib/rff/fixture'
 import { isUnderWay } from '@/lib/rff/seasons'
@@ -89,7 +89,7 @@ export function useFixtureAdmin() {
   const evenCoaches = coaches >= 2 && coaches % 2 === 0
   const next = nextFinal(season)
   const name = finalName ?? (next.stage ? defaultFinalName(next.stage) : '')
-  const games = (r: Round) => r.matches.map((m, i) => ({ key: i, label: `${coachName(season, m.home)} v ${coachName(season, m.away)}` }))
+  const games = (r: Round) => r.matches.map((m, i) => ({ key: i, label: matchLabel(season, m) }))
   const saved = (r: Round): RoundTimes => ({ aflRound: aflRoundOf(r), locksAt: toLocalInput(r.locksAt) })
   const timesOf = (r: Round) => times[r.round] ?? saved(r)
   const setTime = (r: Round, patch: Partial<RoundTimes>) => setTimes({ ...times, [r.round]: { ...timesOf(r), ...patch } })

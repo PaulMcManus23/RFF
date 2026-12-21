@@ -106,7 +106,7 @@ internal static class SeasonRows
     public static IEnumerable<SlotRow> Slots(int year, Round round) =>
         round.Matches.SelectMany((m, matchOrdinal) =>
             SideSlots(year, round.Number, matchOrdinal, Home, m.Home, m.HomeLineup)
-                .Concat(SideSlots(year, round.Number, matchOrdinal, Away, m.Away, m.AwayLineup)));
+                .Concat((m.Away is { } away ? SideSlots(year, round.Number, matchOrdinal, Away, away, m.AwayLineup) : [])));
 
     private static IEnumerable<SlotRow> SideSlots(int year, int round, int match, string side, string coachId, IReadOnlyList<Slot> lineup) =>
         lineup.Select((s, i) => new SlotRow

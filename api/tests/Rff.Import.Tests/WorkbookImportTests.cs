@@ -93,6 +93,36 @@ public sealed class WorkbookImportTests : IDisposable
     }
 
     [Fact]
+    public void Reads_the_2020_layout_of_byes_and_emergencies_for_any_position()
+    {
+        var path2020 = TestWorkbook.Save2020();
+        try
+        {
+            var result2020 = WorkbookImport.Read(path2020, 2020);
+            var season = result2020.Season;
+            Assert.Equal([Stage.Regular, Stage.Regular, Stage.Finals1, Stage.Finals2, Stage.Prelim, Stage.Grand], season.Rounds.Select(r => r.Stage));
+            Assert.Equal("Enchilada Bowl XX", season.Rounds[^1].Name);
+            Assert.Equal(11, season.Coaches.Count);
+            Assert.Equal([5, 5], season.Rounds.Take(2).Select(r => r.Matches.Count(m => !m.IsBye)));
+            Assert.Equal(["kit", "alex"], season.Rounds.Take(2).Select(r => r.Matches.Single(m => m.IsBye).Home));
+
+            var bye = Results.Of(season.Rounds[0].Matches[^1], season.Settings.TeamScoring);
+            Assert.Equal((TeamScoring.Emergencies, 75, true), (season.Settings.TeamScoring, bye.HomeTotal, bye.Complete));
+            Assert.Equal([SlotCode.EA, SlotCode.EA], season.Settings.Slots.Skip(8));
+
+            Assert.Equal([0m, 100m, 0m], season.Coaches.Take(3).Select(c => c.Owed));
+            Assert.Equal(-99, result2020.Expected.Ladder[1].Balance);
+            Assert.Equal([1m, 0m], result2020.Expected.Ladder.Take(2).Select(r => r.SowByResults));
+            Assert.Equal(("Alex Pick 1", true), (season.Lists["alex"][0].Player, season.Lists["alex"][0].Delisted));
+            Assert.Null(season.Lists["billie"][0].Delisted);
+        }
+        finally
+        {
+            File.Delete(path2020);
+        }
+    }
+
+    [Fact]
     public void Without_an_entry_fee_column_the_default_and_a_top_four_apply() =>
         Assert.Equal((FinalsFormat.Top4, CreateSeason.DefaultSettings.EntryFee), (Season.Settings.FinalsFormat, Season.Settings.EntryFee));
 

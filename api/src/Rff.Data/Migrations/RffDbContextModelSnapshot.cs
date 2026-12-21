@@ -179,7 +179,6 @@ namespace Rff.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Away")
-                        .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 

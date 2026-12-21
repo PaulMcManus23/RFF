@@ -103,7 +103,7 @@ const unscored = (coach: string, slots: Slot[]): Slot[] =>
 const rounds: Round[] = played.map((r) =>
   r.round !== 21
     ? r
-    : { ...r, matches: r.matches.map((m) => ({ ...m, homeLineup: unscored(m.home, m.homeLineup), awayLineup: unscored(m.away, m.awayLineup) })) }
+    : { ...r, matches: r.matches.map((m) => ({ ...m, homeLineup: unscored(m.home, m.homeLineup), awayLineup: unscored(m.away!, m.awayLineup) })) }
 )
 
 // The season's AFL pool: everyone drafted plus undrafted players.
@@ -241,4 +241,15 @@ export function demoStatsSeason(): Season {
           }
     ),
   }
+}
+
+/** The demo season with a match of rounds 20 (played) and 21 (open) split into two byes. */
+export function demoByeSeason(): Season {
+  const season = structuredClone(demoSeason)
+  const split = ([first, ...others]: Match[]): Match[] => [
+    ...others,
+    { ...first, away: null, awayLineup: [] },
+    { home: first.away!, away: null, homeLineup: first.awayLineup, awayLineup: [] },
+  ]
+  return { ...season, rounds: season.rounds.map((r) => (r.round < 20 ? r : { ...r, matches: split(r.matches) })) }
 }

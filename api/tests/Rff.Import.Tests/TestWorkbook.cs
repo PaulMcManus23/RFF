@@ -14,6 +14,7 @@ internal static class TestWorkbook
     public static readonly string[] TenCoaches = [.. Coaches, "Ivy", "Jo"];
 
     private static readonly string[] Positions = ["F", "F", "F", "M", "M", "M", "T", "R", "EF", "EM", "ET", "ER"];
+    private static readonly string[] Positions2020 = [.. Positions[..8], "E1", "E2"];
     private static readonly (int Row, string Name, string Score)[] Sides =
         [(2, "B", "C"), (2, "E", "F"), (2, "I", "J"), (2, "L", "M"), (2, "P", "Q"), (2, "S", "T"), (17, "B", "C"), (17, "E", "F"), (17, "I", "J"), (17, "L", "M")];
 
@@ -22,6 +23,76 @@ internal static class TestWorkbook
 
     /// <summary>The 2024 layout: 10 coaches, 18 rounds, a top 5 (with "Final wk2") and a $100 entry fee.</summary>
     public static string Save2024() => Save(TenCoaches, 18, topFive: true, entryFee: 100);
+
+    /// <summary>
+    /// The 2020 layout: 11 coaches, so one has a bye; two emergencies for any position; a list column
+    /// pair for each coach; and sheets for rounds that weren't played. Billie paid the fee in advance.
+    /// </summary>
+    public static string Save2020()
+    {
+        string[] coaches = [.. TenCoaches, "Kit"];
+        using var workbook = new XLWorkbook();
+        Round2020(workbook.AddWorksheet("R1"), [.. coaches, "Bye"], played: true);
+        Round2020(workbook.AddWorksheet("R2"), ["#N/A", .. coaches], played: true);
+        Round2020(workbook.AddWorksheet("R3"), [.. coaches, "Bye"], played: false);
+        Round2020(workbook.AddWorksheet("Final wk1"), coaches[1..5], played: true);
+        Round2020(workbook.AddWorksheet("Final wk2"), coaches[..4], played: true);
+        Round2020(workbook.AddWorksheet("Final wk3"), coaches[1..3], played: true);
+        Round2020(workbook.AddWorksheet("Enchilada Bowl"), coaches[..2], played: true);
+
+        var lists = workbook.AddWorksheet("Lists");
+        var ladder = workbook.AddWorksheet("Ladder");
+        (ladder.Cell(2, 15).Value, ladder.Cell(2, 18).Value) = ("This season", "Balance");
+        for (var i = 0; i < coaches.Length; i++)
+        {
+            lists.Cell(2, 2 + (i * 2)).Value = coaches[i];
+            lists.Cell(3, 3 + (i * 2)).Value = "Delisted";
+            lists.Cell(4, 2 + (i * 2)).Value = $"{coaches[i]} Pick 1 (Sydney)";
+            ladder.Cell(i + 3, 2).Value = coaches[i];
+            ladder.Cell(i + 3, 15).Value = i == 1 ? 0 : 100;
+            ladder.Cell(i + 3, 18).Value = -100 + i;
+        }
+
+        lists.Cell(4, 1).Value = 1;
+        lists.Cell(4, 3).Value = "Y";
+        ladder.Cell(coaches.Length + 3, 2).Value = "??";
+
+        var results = workbook.AddWorksheet("Results");
+        results.Cell(1, 1).Value = "Round";
+        (results.Cell(2, 1).Value, results.Cell(2, 3).Value, results.Cell(2, 4).Value) = (1, 90, 80);
+        (results.Cell(2, 11).Value, results.Cell(2, 12).Value) = ("Alex", "Billie");
+        Players(workbook.AddWorksheet("Players"));
+        Honours(workbook.AddWorksheet("HONOUR ROLL"));
+        Records(workbook.AddWorksheet("Highest Scores"));
+
+        var path = Path.Combine(Path.GetTempPath(), $"rff-test-{Guid.NewGuid():N}.xlsx");
+        workbook.SaveAs(path);
+        return path;
+    }
+
+    /// <summary>Every starter scores 10, except the first forward: E1 comes in for them with 5.</summary>
+    private static void Round2020(IXLWorksheet sheet, string[] sides, bool played)
+    {
+        string[] names = ["B", "E", "I", "L", "P", "S"];
+        for (var s = 0; s < sides.Length; s++)
+        {
+            var row = s < names.Length ? 2 : 15;
+            var column = XLHelper.GetColumnNumberFromLetter(names[s % names.Length]);
+            var real = sides[s] is not ("Bye" or "#N/A");
+            sheet.Cell(row, column).Value = sides[s];
+            for (var i = 0; i < Positions2020.Length; i++)
+            {
+                sheet.Cell(row + 1 + i, column - 1).Value = Positions2020[i];
+                if (real && played)
+                {
+                    sheet.Cell(row + 1 + i, column).Value = $"{sides[s]} Player {i} (Geelong)";
+                    sheet.Cell(row + 1 + i, column + 1).Value = i switch { 0 => "dnp", 8 => 5, 9 => "", _ => 10 };
+                }
+            }
+
+            sheet.Cell(row + 11, column + 1).Value = real && played ? 75 : 0;
+        }
+    }
 
     private static string Save(string[] coaches, int rounds, bool topFive, decimal? entryFee)
     {

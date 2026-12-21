@@ -1,5 +1,5 @@
 import { demoDraftSeason, demoSetupSeason } from '@/test-fixtures/demo-draft'
-import { demoSeason, demoStatsSeason } from '@/test-fixtures/demo-season'
+import { demoByeSeason, demoSeason, demoStatsSeason } from '@/test-fixtures/demo-season'
 import { makeFixture, setLockouts } from '@/lib/rff/fixture'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { screen } from 'storybook/test'
@@ -62,6 +62,21 @@ export const LadderBeforeTheSeason: Story = {
 export const Rounds: Story = {
   parameters: { path: '/rounds' },
   render: () => <RoundsPage />,
+}
+export const RoundWithByes: Story = {
+  name: 'Round with byes',
+  parameters: { path: '/rounds', season: demoByeSeason() },
+  render: () => <RoundsPage />,
+}
+export const ScoresWithByes: Story = {
+  name: 'Scores with byes',
+  parameters: { path: '/scores', season: demoByeSeason() },
+  render: () => <ScoresPage />,
+}
+export const LadderWithByes: Story = {
+  name: 'Ladder with byes',
+  parameters: { path: '/', season: demoByeSeason() },
+  render: () => <LadderPage />,
 }
 export const Finals: Story = {
   parameters: { path: '/finals' },

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { scoreLineup } from './compute'
+import { demoSeason } from '@/test-fixtures/demo-season'
+import { ladder, matchResult, scoreLineup } from './compute'
 import type { Slot, SlotCode } from './types'
 
 const team = (pts: (number | null)[]): Slot[] =>
@@ -32,5 +33,34 @@ describe('team scoring', () => {
     const ruled = team([10, 20, 5, 10, 10, 10, 10, 10, 30, 0, 0, 0])
     ruled[0].dnp = true
     expect(scoreLineup(ruled, 'best-of').total).toBe(55 + 30 + 20)
+  })
+})
+
+describe('byes and emergencies for any position', () => {
+  const slot = (pos: Slot['pos'], points: number | null): Slot => ({ pos, player: 'P', club: 'COL', points })
+
+  it('brings an EA in for the first starter who did not play, whatever the position', () => {
+    const lineup = [slot('F', 10), slot('M', null), slot('R', null), slot('EA', 7), slot('EA', 5)]
+    const scored = scoreLineup(lineup, 'emergencies')
+    expect(scored.total).toBe(22)
+    expect(scored.slots.slice(3).map((s) => s.replaces)).toEqual([1, 2])
+    expect(scoreLineup([slot('F', 10), slot('EA', 7)], 'emergencies').total).toBe(10)
+  })
+
+  it('counts a bye as a game with its own points, and its score for the ladder and score of the week', () => {
+    const base = { ...demoSeason, rounds: demoSeason.rounds.slice(0, 1) }
+    const id = base.coaches[0].id
+    const bye = { home: id, away: null, homeLineup: [slot('F', 999)], awayLineup: [] }
+    const round = { ...base.rounds[0], round: 2, matches: [bye] }
+    const before = ladder(base).find((r) => r.coach.id === id)!
+    const after = ladder({ ...base, rounds: [...base.rounds, round] }).find((r) => r.coach.id === id)!
+
+    expect(after).toMatchObject({ played: before.played + 1, won: before.won, lost: before.lost, byes: 1 })
+    expect(after.ladderPoints).toBe(before.ladderPoints + base.settings.pointsBye)
+    expect(after.pointsFor).toBe(before.pointsFor + 999)
+    expect(after.sow).toBe(before.sow + 1)
+    expect(after.form.slice(-1)).toEqual(['B'])
+    expect(matchResult(bye)).toMatchObject({ complete: true, draw: false, winner: null, loser: null })
+    expect(matchResult({ ...bye, homeLineup: [slot('F', null)] }).complete).toBe(false)
   })
 })

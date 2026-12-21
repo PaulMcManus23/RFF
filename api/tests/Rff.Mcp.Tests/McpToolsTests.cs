@@ -18,7 +18,7 @@ public class McpToolsTests
         IReadOnlyList<Slot> Team(string coach) => [.. TestSeason.Slots.Select((pos, i) => new Slot(pos, $"{coach} {i}", i % 2 == 0 ? "GEE" : "SYD", null))];
         var round3 = season.Rounds[2] with
         {
-            Matches = [.. season.Rounds[2].Matches.Select(m => m with { HomeLineup = Team(m.Home), AwayLineup = Team(m.Away) })],
+            Matches = [.. season.Rounds[2].Matches.Select(m => m with { HomeLineup = Team(m.Home), AwayLineup = Team(m.Away!) })],
         };
 
         // Billie has a namesake at another club: "alex 1" (SYD) and a second "alex 1" at GEE in billie's team.

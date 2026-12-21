@@ -26,13 +26,13 @@ export function winnerOf(season: Season, match: Match): string | undefined {
   const home = table.findIndex((x) => x.coach.id === match.home)
   const away = table.findIndex((x) => x.coach.id === match.away)
   if (season.settings.drawnFinal === 'points-for' && table[home].pointsFor !== table[away].pointsFor)
-    return table[home].pointsFor > table[away].pointsFor ? match.home : match.away
-  return home < away ? match.home : match.away
+    return table[home].pointsFor > table[away].pointsFor ? match.home : (match.away ?? undefined)
+  return home < away ? match.home : (match.away ?? undefined)
 }
 
 export function loserOf(season: Season, match: Match): string | undefined {
   const w = winnerOf(season, match)
-  return w === undefined ? undefined : w === match.home ? match.away : match.home
+  return w === undefined ? undefined : w === match.home ? (match.away ?? undefined) : match.home
 }
 
 const stageNames: Record<Stage, string> = {

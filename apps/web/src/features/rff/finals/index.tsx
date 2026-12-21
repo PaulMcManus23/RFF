@@ -45,7 +45,7 @@ function BracketGame({
     <div>
       <Card className='gap-0 divide-y py-0'>
         {row(match.home, r.homeTotal)}
-        {row(match.away, r.awayTotal)}
+        {match.away !== null && row(match.away, r.awayTotal)}
       </Card>
       <p className='mt-1.5 text-xs text-muted-foreground'>{note}</p>
     </div>
