@@ -81,7 +81,8 @@ season), not from a spreadsheet.
 
 ## Sign-in
 
-Static Web Apps Free signs people in with Microsoft or GitHub. The API gets the sign-in from SWA
+Static Web Apps Free signs people in with Microsoft. GitHub sign-in is blocked in
+`staticwebapp.config.json`, so it's one identity per person. The API gets the sign-in from SWA
 and maps it to a coach: an admin links each coach's sign-in on the Coaches admin page. Until then
 the person sees "not linked to a coach yet".
 

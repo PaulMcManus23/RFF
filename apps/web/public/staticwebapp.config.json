@@ -5,6 +5,10 @@
   },
   "routes": [
     {
+      "route": "/.auth/login/github",
+      "statusCode": 404
+    },
+    {
       "route": "/data/*",
       "statusCode": 404
     },
