@@ -63,6 +63,9 @@ public static class Fixture
         _ => stage.ToString(),
     };
 
+    /// <summary>The AFL round a round is played in: its own number unless an admin says otherwise.</summary>
+    public static int AflRoundOf(Round round) => round.AflRound ?? round.Number;
+
     /// <summary>The first regular-season round that still has a game without a result, if any.</summary>
     public static Round? UnfinishedRound(Season season) =>
         season.Rounds.FirstOrDefault(r => r.Stage == Stage.Regular && r.Matches.Any(m => !Results.Of(m, season.Settings.TeamScoring).Complete));
@@ -128,5 +131,56 @@ public sealed record ScheduleFinals(string? Name = null) : ISeasonCommand
             string.IsNullOrWhiteSpace(Name) ? Fixture.DefaultName(stage) : Name.Trim(),
             [.. pairings.Select(p => Fixture.Game(p.Home, p.Away))]);
         return new(season with { Status = SeasonStatus.Finals, Rounds = [.. season.Rounds, round] }, AuditAction.Fixture, $"{round.Name} scheduled");
+    }
+}
+
+/// <summary>The AFL round an RFF round is played in, and when its teams lock. A null <see cref="LocksAt"/> clears the lockout.</summary>
+public sealed record Lockout(int Round, int AflRound, DateTimeOffset? LocksAt);
+
+/// <summary>
+/// Sets when teams lock for some rounds: the first bounce of the AFL round each is played in.
+/// Rounds left out keep what they had (and stay the same objects, so the store leaves them be).
+/// </summary>
+public sealed record SetLockouts(IReadOnlyList<Lockout> Lockouts) : ISeasonCommand
+{
+    /// <summary>The earliest and latest AFL round (the AFL's Opening Round is round 0).</summary>
+    public const int FirstAflRound = 0;
+
+    public const int LastAflRound = 30;
+
+    public CommandResult Apply(Season season)
+    {
+        if (Lockouts.Count == 0)
+        {
+            throw new CommandException("No rounds to set.");
+        }
+
+        var byRound = new Dictionary<int, Lockout>();
+        foreach (var l in Lockouts)
+        {
+            if (!season.Rounds.Any(r => r.Number == l.Round))
+            {
+                throw new CommandException(Fixture.Invariant($"{season.Year} has no round {l.Round}."));
+            }
+
+            if (l.AflRound is < FirstAflRound or > LastAflRound)
+            {
+                throw new CommandException(Fixture.Invariant($"An AFL round is between {FirstAflRound} and {LastAflRound}."));
+            }
+
+            if (!byRound.TryAdd(l.Round, l))
+            {
+                throw new CommandException(Fixture.Invariant($"Round {l.Round} is listed twice."));
+            }
+        }
+
+        IReadOnlyList<Round> rounds = [.. season.Rounds.Select(r => byRound.TryGetValue(r.Number, out var l)
+            ? r with { AflRound = l.AflRound == r.Number ? null : l.AflRound, LocksAt = l.LocksAt?.ToUniversalTime() }
+            : r)];
+        var only = Lockouts[0];
+        var detail = Lockouts.Count > 1
+            ? Fixture.Invariant($"Lockouts set for {Lockouts.Count} rounds")
+            : Fixture.Invariant($"{season.Rounds.First(r => r.Number == only.Round).Name}: {(only.LocksAt is null ? "lockout cleared" : "lockout set")} (AFL round {only.AflRound})");
+        return new(season with { Rounds = rounds }, AuditAction.Fixture, detail);
     }
 }

@@ -98,7 +98,7 @@ internal static class SeasonRows
         });
 
     public static RoundRow Round(int year, int ordinal, Round round) =>
-        new() { Year = year, Number = round.Number, Ordinal = ordinal, Stage = Name(round.Stage), Name = round.Name };
+        new() { Year = year, Number = round.Number, Ordinal = ordinal, Stage = Name(round.Stage), Name = round.Name, AflRound = round.AflRound, LocksAt = round.LocksAt };
 
     public static IEnumerable<MatchRow> Matches(int year, Round round) =>
         round.Matches.Select((m, i) => new MatchRow { Year = year, Round = round.Number, Ordinal = i, Home = m.Home, Away = m.Away });

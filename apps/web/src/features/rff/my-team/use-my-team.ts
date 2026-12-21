@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
 import { useSeasonRole } from '@/lib/league/season-scope'
+import { useNow } from '@/lib/league/use-now'
 import { positionLabel } from '@/lib/rff/compute'
 import { scoringRuleText } from '@/lib/rff/stat-scoring'
 import {
@@ -20,13 +21,17 @@ const keyOf = (p: { player: string; club: string | null }) => (p.player ? `${p.p
 const roundName = (r: Round) => (r.stage === 'regular' ? `Round ${r.round}` : r.name)
 
 /** The next round this coach plays that's still open for teams. */
-export function upcomingRound(season: Season, coachId: string): Round | null {
+export function upcomingRound(season: Season, coachId: string, now: Date): Round | null {
   return (
     [...season.rounds]
       .sort((a, b) => a.round - b.round)
-      .find((r) => isOpenForTeams(season, r.round) && seatOf(r, coachId) !== null) ?? null
+      .find((r) => isOpenForTeams(season, r.round, now) && seatOf(r, coachId) !== null) ?? null
   )
 }
+
+/** A lockout time as coaches read it, in their own time zone: "Thu, 12 Mar, 7:40 pm". */
+export const lockoutLabel = (iso: string) =>
+  new Intl.DateTimeFormat('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
 
 const groups: { title: string; codes: SlotCode[]; wide: boolean; description: string }[] = [
   { title: 'Starting eight', codes: ['F', 'M', 'T', 'R'], wide: true, description: 'Three forwards, three mids, a tackler and a ruck.' },
@@ -42,12 +47,13 @@ const groups: { title: string; codes: SlotCode[]; wide: boolean; description: st
 export function useMyTeam() {
   const query = useSeason()
   const coachId = useSeasonRole().coachId ?? ''
+  const now = useNow()
   const [picks, setPicks] = useState<string[] | null>(null)
   const submit = useLeagueCommand((g, a: { year: number; lineup: SubmitLineup }) => g.submitLineup(a.year, a.lineup))
   const season = query.data
   if (!season) return { ready: false as const, isLoading: query.isLoading, error: query.error }
 
-  const round = upcomingRound(season, coachId)
+  const round = upcomingRound(season, coachId, now)
   if (!round) return { ready: true as const, open: false as const, message: 'No round is open for teams right now.' }
 
   const named = lineupOf(round, coachId)
@@ -60,8 +66,9 @@ export function useMyTeam() {
   const startersPicked = slots.every((pos, i) => pos.length === 2 || current[i])
   const set = (i: number, value: string) => setPicks(current.map((v, j) => (j === i ? value : v)))
 
+  const until = round.locksAt ? `until ${lockoutLabel(round.locksAt)}, the first bounce` : 'until the round starts'
   const status = isNamed(named)
-    ? `Your team for ${roundName(round)} is in. You can change it until the round starts.`
+    ? `Your team for ${roundName(round)} is in. You can change it ${until}.`
     : fallback.from
       ? `You haven't named a team for ${roundName(round)}. If you don't, your Round ${fallback.from} team plays.`
       : `Name your first team for ${roundName(round)}.`
@@ -70,7 +77,7 @@ export function useMyTeam() {
     ready: true as const,
     open: true as const,
     title: 'My team',
-    description: `${roundName(round)}, ${season.season} · pick from your list`,
+    description: `${roundName(round)}, ${season.season} · pick from your list${round.locksAt ? ` · teams lock ${lockoutLabel(round.locksAt)}` : ''}`,
     status,
     named: isNamed(named),
     groups: groups.map((g) => ({

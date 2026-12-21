@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Rff.Domain.Commands;
+using Rff.Domain.Fixtures;
 using Rff.Domain.Players;
 using Rff.Domain.Serialization;
 
@@ -34,6 +35,9 @@ public sealed class RffApi(HttpClient http)
 
     public Task<Season> SaveScoresAsync(int year, int round, IReadOnlyList<ScoreEdit> edits, CancellationToken cancellationToken) =>
         SendAsync<Season>(HttpMethod.Put, $"seasons/{year}/rounds/{round}/scores", JsonContent.Create(edits, options: SeasonJson.Options), cancellationToken);
+
+    public Task<Season> SetLockoutsAsync(int year, IReadOnlyList<Lockout> lockouts, CancellationToken cancellationToken) =>
+        SendAsync<Season>(HttpMethod.Put, $"seasons/{year}/lockouts", JsonContent.Create(new SetLockouts(lockouts), options: SeasonJson.Options), cancellationToken);
 
     public Task<PlayerPreview> PreviewPlayersAsync(int year, string text, CancellationToken cancellationToken) =>
         SendAsync<PlayerPreview>(HttpMethod.Post, $"seasons/{year}/players/preview", new StringContent(text), cancellationToken);

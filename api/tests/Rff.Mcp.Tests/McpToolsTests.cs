@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Rff.Domain.Commands;
+using Rff.Domain.Fixtures;
 using Rff.Domain.Serialization;
 using Rff.Domain.Tests;
 
@@ -129,7 +130,23 @@ public class McpToolsTests
         var reply = await new RffTools(new FakeApi(TestSeason.Build()).Client()).SeasonOverviewAsync(2030, Ct);
 
         Assert.StartsWith("2030: in-season, team scoring best-of.", reply, StringComparison.Ordinal);
-        Assert.Contains("- Round 1 (Round 1): 32/48 players scored, locked", reply, StringComparison.Ordinal);
+        Assert.Contains("- Round 1 (Round 1), AFL round 1, no lockout time: 32/48 players scored, locked", reply, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Claude_sets_lockouts_from_the_AFL_first_bounce_keeping_each_rounds_AFL_round()
+    {
+        var season = TestSeason.Build();
+        season = season with { Rounds = [season.Rounds[0], season.Rounds[1] with { AflRound = 4 }, season.Rounds[2]] };
+        var api = new FakeApi(season);
+        var firstBounce = new DateTimeOffset(2030, 3, 21, 19, 40, 0, TimeSpan.FromHours(11));
+
+        await new RffTools(api.Client()).SetLockoutsAsync(2030, [new RoundLockout(1, firstBounce), new RoundLockout(2, null), new RoundLockout(3, firstBounce, AflRound: 5)], Ct);
+
+        var (method, path, body, _) = api.Calls[^1];
+        Assert.Equal((HttpMethod.Put, "/api/agent/seasons/2030/lockouts"), (method, path));
+        var sent = JsonSerializer.Deserialize<SetLockouts>(body, SeasonJson.Options)!.Lockouts;
+        Assert.Equal([new Lockout(1, 1, firstBounce), new Lockout(2, 4, null), new Lockout(3, 5, firstBounce)], sent);
     }
 
     [Theory]

@@ -1,5 +1,5 @@
 import { PageShell } from '../components/page-shell'
-import { DrawList, FinalsCard, RegularSeasonCard } from './components/fixture-cards'
+import { DrawList, FinalsCard, LockoutBar, RegularSeasonCard } from './components/fixture-cards'
 import { useFixtureAdmin } from './use-fixture-admin'
 
 export function AdminFixturePage() {
@@ -11,6 +11,7 @@ export function AdminFixturePage() {
         <RegularSeasonCard regular={vm.regular} />
         <FinalsCard finals={vm.finals} />
       </div>
+      {vm.draw.length > 0 && <LockoutBar lockouts={vm.lockouts} />}
       {vm.finals.weeks.length > 0 && <DrawList title='Finals' weeks={vm.finals.weeks} />}
       {vm.draw.length > 0 && <DrawList title='Draw' weeks={vm.draw} />}
     </PageShell>

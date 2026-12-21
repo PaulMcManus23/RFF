@@ -1,4 +1,4 @@
-import { CalendarPlus, Trophy } from 'lucide-react'
+import { CalendarClock, CalendarPlus, Save, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -63,26 +63,67 @@ export function FinalsCard({ finals }: { finals: FixtureAdminVm['finals'] }) {
 
 type Week = FixtureAdminVm['draw'][number]
 
+function WeekCard({ week }: { week: Week }) {
+  return (
+    <Card className='gap-3 py-4'>
+      <CardHeader className='px-4'>
+        <CardTitle className='text-sm'>{week.title}</CardTitle>
+      </CardHeader>
+      <CardContent className='grid gap-3 px-4'>
+        <ul className='grid gap-1 text-sm text-muted-foreground'>
+          {week.games.map((g) => (
+            <li key={g.key}>{g.label}</li>
+          ))}
+        </ul>
+        <div className='grid grid-cols-[5rem_minmax(0,1fr)] gap-2'>
+          <div className='grid gap-1'>
+            <Label htmlFor={week.aflRound.id} className='text-xs'>
+              {week.aflRound.label}
+            </Label>
+            <Input
+              id={week.aflRound.id}
+              type='number'
+              min={0}
+              inputMode='numeric'
+              value={week.aflRound.value}
+              onChange={(e) => week.aflRound.set(e.target.valueAsNumber)}
+            />
+          </div>
+          <div className='grid gap-1'>
+            <Label htmlFor={week.locksAt.id} className='text-xs'>
+              {week.locksAt.label}
+            </Label>
+            <Input id={week.locksAt.id} type='datetime-local' value={week.locksAt.value} onChange={(e) => week.locksAt.set(e.target.value)} />
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 export function DrawList({ title, weeks }: { title: string; weeks: Week[] }) {
   return (
     <section className='mt-6'>
       <h2 className='mb-3 font-semibold'>{title}</h2>
       <div className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
         {weeks.map((w) => (
-          <Card key={w.key} className='gap-2 py-4'>
-            <CardHeader className='px-4'>
-              <CardTitle className='text-sm'>{w.title}</CardTitle>
-            </CardHeader>
-            <CardContent className='px-4'>
-              <ul className='grid gap-1 text-sm text-muted-foreground'>
-                {w.games.map((g) => (
-                  <li key={g.key}>{g.label}</li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
+          <WeekCard key={w.key} week={w} />
         ))}
       </div>
     </section>
+  )
+}
+
+export function LockoutBar({ lockouts }: { lockouts: FixtureAdminVm['lockouts'] }) {
+  return (
+    <div className='mt-6 flex flex-wrap items-center gap-3'>
+      <p className='me-auto max-w-prose text-sm text-muted-foreground'>{lockouts.help}</p>
+      <Button variant='outline' onClick={lockouts.fill} disabled={!lockouts.canFill}>
+        <CalendarClock /> Fill weekly
+      </Button>
+      <Button onClick={lockouts.save} disabled={!lockouts.canSave}>
+        <Save /> {lockouts.saveLabel}
+      </Button>
+    </div>
   )
 }

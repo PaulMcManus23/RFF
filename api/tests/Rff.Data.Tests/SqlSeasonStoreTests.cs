@@ -155,7 +155,7 @@ public class SqlSeasonStoreTests(SqlDatabase database) : IClassFixture<SqlDataba
     }
 
     [Fact]
-    public async Task A_fixture_is_stored_and_can_be_remade()
+    public async Task A_fixture_and_its_lockouts_are_stored_and_can_be_remade()
     {
         SqlDatabase.SkipWithoutServer();
         var setup = TestSeason.Setup(2) with { Year = Interlocked.Increment(ref nextYear) };
@@ -164,10 +164,13 @@ public class SqlSeasonStoreTests(SqlDatabase database) : IClassFixture<SqlDataba
 
         stored = await store.SaveAsync(stored, SeasonCommandRunner.Run(stored.Season, new MakeFixture(6), "Alex", At), Token);
         stored = await store.SaveAsync(stored, SeasonCommandRunner.Run(stored.Season, new MakeFixture(3), "Alex", At), Token);
+        stored = await store.SaveAsync(stored, SeasonCommandRunner.Run(stored.Season, new SetLockouts([new Lockout(2, 3, At)]), "Alex", At), Token);
 
         var read = (await store.GetAsync(stored.Season.Year, Token))!.Season;
         SameSeason.Equal(stored.Season, read);
         Assert.Equal(3, read.Rounds.Count);
+        Assert.Equal((3, At), (read.Rounds[1].AflRound, read.Rounds[1].LocksAt));
+        Assert.Null(read.Rounds[0].LocksAt);
         Assert.Equal(AuditAction.Fixture, read.Audit[0].Action);
     }
 

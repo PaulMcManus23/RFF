@@ -11,6 +11,7 @@ import type {
   NewSeasonInput,
   ScoreEdit,
 } from '@/lib/rff/season-commands'
+import type { Lockout } from '@/lib/rff/fixture'
 import type { SeasonSummary } from '@/lib/rff/seasons'
 import type { Season, SeasonSettings, SeasonStatus } from '@/lib/rff/types'
 
@@ -48,6 +49,8 @@ export interface LeagueGateway {
   makeFixture(year: number, rounds: number): Promise<Season>
   /** Schedules the next finals week; `name` defaults to the week's usual name. */
   scheduleFinals(year: number, name?: string): Promise<Season>
+  /** Sets rounds' AFL round and lockout time (the AFL round's first bounce). */
+  setLockouts(year: number, lockouts: Lockout[]): Promise<Season>
   updateCoach(year: number, coachId: string, patch: CoachPatch): Promise<Season>
   addCoach(year: number, name: string): Promise<Season>
   setDraftOrder(year: number, order: string[]): Promise<Season>

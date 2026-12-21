@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { demoSeason } from '@/test-fixtures/demo-season'
 import { CommandError } from './command'
-import { fixtureSummary, makeFixture, nextFinalsStage, roundRobin, scheduleFinals } from './fixture'
+import { aflRoundOf, fixtureSummary, makeFixture, nextFinalsStage, roundRobin, scheduleFinals, setLockouts } from './fixture'
 import { finalsFormat, placings } from './finals'
 import { ladder } from './compute'
 import { saveSettings } from './season-commands'
@@ -151,5 +151,42 @@ describe('placings', () => {
     const table = ladder(drawn).map((r) => r.coach.id)
     const higher = table.indexOf(m.home) < table.indexOf(m.away) ? m.home : m.away
     expect(placings(drawn).first).toBe(higher)
+  })
+})
+
+describe('lockout times', () => {
+  const made = makeFixture(setup, 21).season
+
+  it('sets each round\u2019s AFL round and lockout, and leaves the rest as they were', () => {
+    const { season, action, detail } = setLockouts(made, [
+      { round: 1, aflRound: 1, locksAt: '2027-03-12T08:40:00Z' },
+      { round: 2, aflRound: 3, locksAt: null },
+    ])
+    expect(season.rounds[0]).toMatchObject({ locksAt: '2027-03-12T08:40:00.000Z' })
+    expect(season.rounds[0].aflRound).toBeUndefined()
+    expect(aflRoundOf(season.rounds[1])).toBe(3)
+    expect(season.rounds[1].locksAt).toBeUndefined()
+    expect(season.rounds[2]).toBe(made.rounds[2])
+    expect({ action, detail }).toEqual({ action: 'fixture', detail: 'Lockouts set for 2 rounds' })
+  })
+
+  it('says what changed for one round, and clears a lockout', () => {
+    const set = setLockouts(made, [{ round: 4, aflRound: 4, locksAt: '2027-04-02T08:40:00Z' }])
+    expect(set.detail).toBe('Round 4: lockout set (AFL round 4)')
+    const cleared = setLockouts(set.season, [{ round: 4, aflRound: 4, locksAt: null }])
+    expect(cleared.season.rounds[3].locksAt).toBeUndefined()
+    expect(cleared.detail).toBe('Round 4: lockout cleared (AFL round 4)')
+  })
+
+  it('refuses rounds that don\u2019t exist, doubles, bad AFL rounds and bad times', () => {
+    expect(() => setLockouts(made, [])).toThrow(/No rounds/)
+    expect(() => setLockouts(made, [{ round: 30, aflRound: 30, locksAt: null }])).toThrow(/no round 30/)
+    expect(() => setLockouts(made, [{ round: 1, aflRound: 1, locksAt: null }, { round: 1, aflRound: 1, locksAt: null }])).toThrow(/twice/)
+    expect(() => setLockouts(made, [{ round: 1, aflRound: 31, locksAt: null }])).toThrow(/between 0 and 30/)
+    expect(() => setLockouts(made, [{ round: 1, aflRound: 1, locksAt: 'Thursday' }])).toThrow(/isn't a time/)
+  })
+
+  it('an AFL round is the round\u2019s own number until it\u2019s set', () => {
+    expect(aflRoundOf(made.rounds[6])).toBe(7)
   })
 })

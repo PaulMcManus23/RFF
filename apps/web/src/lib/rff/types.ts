@@ -51,6 +51,10 @@ export type Round = {
   stage: Stage
   name: string
   matches: Match[]
+  /** The AFL round it's played in. Left out, it's the same number as the round. */
+  aflRound?: number
+  /** When teams lock (ISO time): the first bounce of the AFL round. Left out, teams stay open until scores go in. */
+  locksAt?: string
 }
 
 /**

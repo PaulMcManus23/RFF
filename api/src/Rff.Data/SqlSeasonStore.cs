@@ -243,7 +243,11 @@ public sealed class SqlSeasonStore(IDbContextFactory<RffDbContext> contexts) : I
                 r.Number,
                 SeasonRows.Parse<Stage>(r.Stage),
                 r.Name,
-                [.. matchesByRound[r.Number].Select(m => new Match(m.Home, m.Away, Lineup(m, SeasonRows.Home), Lineup(m, SeasonRows.Away)))]))],
+                [.. matchesByRound[r.Number].Select(m => new Match(m.Home, m.Away, Lineup(m, SeasonRows.Home), Lineup(m, SeasonRows.Away)))])
+            {
+                AflRound = r.AflRound,
+                LocksAt = r.LocksAt,
+            })],
             ListsOf(lists, coaches.Select(c => c.Coach.Id)),
             [.. players.Select(p => new PoolPlayer(p.Name, p.Club))],
             [.. honours.Select(h => new HonourRollEntry(h.Year, h.Winner, h.RunnerUp))],

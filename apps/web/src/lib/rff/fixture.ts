@@ -104,3 +104,49 @@ export function scheduleFinals(season: Season, name?: string): CommandResult {
     detail: `${round.name} scheduled`,
   }
 }
+
+/** The AFL round a round is played in: its own number unless an admin says otherwise. */
+export const aflRoundOf = (round: Round) => round.aflRound ?? round.round
+
+/** The AFL round an RFF round is played in, and when its teams lock. A null `locksAt` clears the lockout. */
+export type Lockout = { round: number; aflRound: number; locksAt: string | null }
+
+/** The earliest and latest AFL round (the AFL's Opening Round is round 0). */
+const AFL_ROUNDS = { first: 0, last: 30 }
+
+/**
+ * Sets when teams lock for some rounds: the first bounce of the AFL round each is played in.
+ * Rounds left out keep what they had.
+ */
+export function setLockouts(season: Season, lockouts: Lockout[]): CommandResult {
+  if (!lockouts.length) throw new CommandError('No rounds to set.')
+  const byRound = new Map<number, Lockout>()
+  for (const l of lockouts) {
+    if (!season.rounds.some((r) => r.round === l.round)) throw new CommandError(`${season.season} has no round ${l.round}.`)
+    if (byRound.has(l.round)) throw new CommandError(`Round ${l.round} is listed twice.`)
+    if (!Number.isInteger(l.aflRound) || l.aflRound < AFL_ROUNDS.first || l.aflRound > AFL_ROUNDS.last)
+      throw new CommandError(`An AFL round is between ${AFL_ROUNDS.first} and ${AFL_ROUNDS.last}.`)
+    if (l.locksAt !== null && Number.isNaN(Date.parse(l.locksAt))) throw new CommandError(`Round ${l.round}'s lockout isn't a time.`)
+    byRound.set(l.round, l)
+  }
+  const rounds = season.rounds.map((r) => {
+    const l = byRound.get(r.round)
+    if (!l) return r
+    const { aflRound: _a, locksAt: _l, ...rest } = r
+    return {
+      ...rest,
+      ...(l.aflRound === r.round ? {} : { aflRound: l.aflRound }),
+      ...(l.locksAt === null ? {} : { locksAt: new Date(l.locksAt).toISOString() }),
+    }
+  })
+  const [only] = lockouts
+  const name = (n: number) => season.rounds.find((r) => r.round === n)!.name
+  return {
+    season: { ...season, rounds },
+    action: 'fixture',
+    detail:
+      lockouts.length > 1
+        ? `Lockouts set for ${lockouts.length} rounds`
+        : `${name(only.round)}: ${only.locksAt === null ? 'lockout cleared' : 'lockout set'} (AFL round ${only.aflRound})`,
+  }
+}

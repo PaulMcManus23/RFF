@@ -12,12 +12,18 @@ public interface ISeasonCommand
     CommandResult Apply(Season season);
 }
 
+/// <summary>A command whose rules depend on when it runs (a team against the round's lockout). Still pure: it's handed the time.</summary>
+public interface IClockedSeasonCommand : ISeasonCommand
+{
+    CommandResult Apply(Season season, DateTimeOffset now);
+}
+
 public static class SeasonCommandRunner
 {
-    /// <summary>Applies a command and puts its audit entry first in the season's log.</summary>
+    /// <summary>Applies a command at <paramref name="at"/> and puts its audit entry first in the season's log.</summary>
     public static Season Run(Season season, ISeasonCommand command, string by, DateTimeOffset at)
     {
-        var result = command.Apply(season);
+        var result = command is IClockedSeasonCommand clocked ? clocked.Apply(season, at) : command.Apply(season);
         return result.Season with { Audit = [new AuditEntry(at, by, result.Action, result.Detail), .. result.Season.Audit] };
     }
 }

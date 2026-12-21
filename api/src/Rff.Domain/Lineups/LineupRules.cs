@@ -44,12 +44,16 @@ public static class LineupRules
     public static IReadOnlyList<ListEntry> EligiblePlayers(Season season, string coachId, int round) =>
         [.. ListRules.ListOf(season, coachId).Where(p => p.Delisted != true && (p.FromRound ?? 0) <= round)];
 
-    /// <summary>Teams can be named until the round is locked or its first score is in.</summary>
-    public static bool IsOpenForTeams(Season season, int round)
+    /// <summary>Teams lock at the round's lockout time (the AFL round's first bounce), if it has one.</summary>
+    public static bool IsPastLockout(Round round, DateTimeOffset now) => round.LocksAt is { } locksAt && now >= locksAt;
+
+    /// <summary>Teams can be named until the round's lockout time, until it's locked, or until its first score is in.</summary>
+    public static bool IsOpenForTeams(Season season, int round, DateTimeOffset now)
     {
         var r = season.Rounds.FirstOrDefault(x => x.Number == round);
         return r is not null
             && !season.LockedRounds.Contains(round)
+            && !IsPastLockout(r, now)
             && !r.Matches.Any(m => m.HomeLineup.Concat(m.AwayLineup).Any(s => s.Points is not null));
     }
 
@@ -114,9 +118,13 @@ public static class LineupRules
 /// left blank (null).
 /// </summary>
 /// <param name="Override">Admins may name a team after the round has started (rulings).</param>
-public sealed record SubmitLineup(int Round, string CoachId, IReadOnlyList<PoolPlayer?> Picks, bool Override = false) : ISeasonCommand
+public sealed record SubmitLineup(int Round, string CoachId, IReadOnlyList<PoolPlayer?> Picks, bool Override = false) : IClockedSeasonCommand
 {
-    public CommandResult Apply(Season season)
+    CommandResult ISeasonCommand.Apply(Season season) =>
+        throw new InvalidOperationException("A team is checked against the round's lockout: run it with the time it was sent.");
+
+    /// <summary>Names the team as sent at <paramref name="now"/>: after the round's lockout only an admin's override gets in.</summary>
+    public CommandResult Apply(Season season, DateTimeOffset now)
     {
         var round = season.Rounds.FirstOrDefault(r => r.Number == Round) ?? throw new CommandException("No such round.");
         var name = round.Stage == Stage.Regular ? $"round {Round}" : round.Name;
@@ -125,7 +133,7 @@ public sealed record SubmitLineup(int Round, string CoachId, IReadOnlyList<PoolP
             throw new CommandException($"{season.CoachName(CoachId)} has no game in {name}.");
         }
 
-        if (!Override && !LineupRules.IsOpenForTeams(season, Round))
+        if (!Override && !LineupRules.IsOpenForTeams(season, Round, now))
         {
             throw new CommandException($"Teams for {name} are locked.");
         }

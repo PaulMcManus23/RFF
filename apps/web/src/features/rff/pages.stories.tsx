@@ -1,6 +1,6 @@
 import { demoDraftSeason, demoSetupSeason } from '@/test-fixtures/demo-draft'
 import { demoSeason, demoStatsSeason } from '@/test-fixtures/demo-season'
-import { makeFixture } from '@/lib/rff/fixture'
+import { makeFixture, setLockouts } from '@/lib/rff/fixture'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { screen } from 'storybook/test'
 import { useAuthStore } from '@/stores/auth-store'
@@ -166,7 +166,14 @@ export const AdminFixture: Story = {
 }
 export const AdminFixtureMade: Story = {
   name: 'Admin fixture made',
-  parameters: { path: '/admin/fixture', season: makeFixture(demoSetupSeason(), 21).season },
+  // Lockouts set for the first three rounds (7:40 pm Thursdays, Melbourne), the rest still to fill.
+  parameters: {
+    path: '/admin/fixture',
+    season: setLockouts(
+      makeFixture(demoSetupSeason(), 21).season,
+      ['2027-03-11T08:40:00Z', '2027-03-18T08:40:00Z', '2027-03-25T08:40:00Z'].map((locksAt, i) => ({ round: i + 1, aflRound: i + 1, locksAt }))
+    ).season,
+  },
   render: () => <AdminFixturePage />,
 }
 export const AdminFixtureFinals: Story = {

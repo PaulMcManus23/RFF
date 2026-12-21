@@ -13,6 +13,22 @@ const open = (vm: ReturnType<typeof useMyTeam>) => {
 describe('useMyTeam', () => {
   beforeEach(() => useAuthStore.getState().signIn({ coachId: 'alex', name: 'Alex', isAdmin: false, token: 'preview' }))
 
+  const withLockout = (locksAt: string) => ({
+    rounds: demoSeason.rounds.map((r) => (r.round === 21 ? { ...r, locksAt } : r)),
+  })
+
+  it('says when teams lock', async () => {
+    const { result } = await renderWithLeague(() => useMyTeam(), { season: withLockout('2100-03-12T08:40:00.000Z') })
+    await expect.poll(() => result.current.ready).toBe(true)
+    expect(open(result.current).description).toMatch(/· teams lock \w{3}, 12 Mar, /)
+  })
+
+  it('closes the round once its lockout has passed', async () => {
+    const { result } = await renderWithLeague(() => useMyTeam(), { season: withLockout('2000-03-12T08:40:00.000Z') })
+    await expect.poll(() => result.current.ready).toBe(true)
+    expect(result.current).toMatchObject({ open: false, message: 'No round is open for teams right now.' })
+  })
+
   it('starts from last round’s team and says it carries over', async () => {
     const { result } = await renderWithLeague(() => useMyTeam())
     await expect.poll(() => result.current.ready).toBe(true)

@@ -33,10 +33,13 @@ export function eligiblePlayers(season: Season, coachId: string, round: number):
   return (season.lists[coachId] ?? []).filter((p) => !p.delisted && (p.fromRound ?? 0) <= round)
 }
 
-/** Teams can be named until the round is locked or its first score is in. */
-export function isOpenForTeams(season: Season, round: number) {
+/** Teams lock at the round's lockout time (the AFL round's first bounce), if it has one. */
+export const isPastLockout = (round: Round, now: Date) => !!round.locksAt && now.getTime() >= Date.parse(round.locksAt)
+
+/** Teams can be named until the round's lockout time, until it's locked, or until its first score is in. */
+export function isOpenForTeams(season: Season, round: number, now: Date) {
   const r = season.rounds.find((x) => x.round === round)
-  if (!r || season.lockedRounds.includes(round)) return false
+  if (!r || season.lockedRounds.includes(round) || isPastLockout(r, now)) return false
   return !r.matches.some((m) => [...m.homeLineup, ...m.awayLineup].some((s) => s.points !== null))
 }
 
@@ -101,11 +104,12 @@ export type SubmitLineup = {
   override?: boolean
 }
 
-export function submitLineup(season: Season, input: SubmitLineup): CommandResult {
+/** `now` is when the team is sent: after the round's lockout only an admin's override gets in. */
+export function submitLineup(season: Season, input: SubmitLineup, now: Date): CommandResult {
   const r = season.rounds.find((x) => x.round === input.round)
   if (!r) throw new CommandError('No such round.')
   if (!seatOf(r, input.coachId)) throw new CommandError(`${coachLabel(season, input.coachId)} has no game in ${roundName(r)}.`)
-  if (!input.override && !isOpenForTeams(season, input.round)) throw new CommandError(`Teams for ${roundName(r)} are locked.`)
+  if (!input.override && !isOpenForTeams(season, input.round, now)) throw new CommandError(`Teams for ${roundName(r)} are locked.`)
   const slots = season.settings.slots
   if (input.picks.length !== slots.length) throw new CommandError(`A team has ${slots.length} slots.`)
   const eligible = new Set(eligiblePlayers(season, input.coachId, input.round).map(key))

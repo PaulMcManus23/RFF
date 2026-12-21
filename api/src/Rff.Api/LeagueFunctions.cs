@@ -68,6 +68,11 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/finals")] HttpRequest request, int year, CancellationToken cancellationToken) =>
         Run<FinalsWeek>(request, year, week => new ScheduleFinals(week.Name), cancellationToken);
 
+    [Function("SetLockouts")]
+    public Task<IActionResult> SetLockoutsAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/lockouts")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Run<SetLockouts>(request, year, lockouts => lockouts, cancellationToken);
+
     [Function("SaveSettings")]
     public Task<IActionResult> SaveSettingsAsync(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/settings")] HttpRequest request, int year, CancellationToken cancellationToken) =>

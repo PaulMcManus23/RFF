@@ -35,12 +35,14 @@ export function createPreviewGateway({
     if (!seasons.has(year)) seasons.set(year, await load(year))
     return seasons.get(year)!
   }
-  const run = async (year: number, command: (s: Season) => CommandResult) => {
-    const { season, action, detail } = command(await get(year))
+  // Like the API: the command runs at one moment, which is also when the log says it happened.
+  const run = async (year: number, command: (s: Season, at: Date) => CommandResult) => {
+    const at = now()
+    const { season, action, detail } = command(await get(year), at)
     const saved: Season = {
       ...season,
       audit: [
-        { at: now().toISOString(), by: currentUser(), action, detail },
+        { at: at.toISOString(), by: currentUser(), action, detail },
         ...season.audit,
       ],
     }
@@ -56,7 +58,7 @@ export function createPreviewGateway({
     },
     getSeason: get,
     changeList: (y, change) => run(y, (s) => applyListChange(s, change)),
-    submitLineup: (y, lineup) => run(y, (s) => submitLineup(s, lineup)),
+    submitLineup: (y, lineup) => run(y, (s, at) => submitLineup(s, lineup, at)),
     saveScores: (y, round, edits) =>
       run(y, (s) => commands.saveScores(s, round, edits)),
     saveSettings: (y, settings, status) =>
@@ -65,6 +67,7 @@ export function createPreviewGateway({
       run(y, (s) => commands.setRoundLock(s, round, locked)),
     makeFixture: (y, rounds) => run(y, (s) => fixture.makeFixture(s, rounds)),
     scheduleFinals: (y, name) => run(y, (s) => fixture.scheduleFinals(s, name)),
+    setLockouts: (y, lockouts) => run(y, (s) => fixture.setLockouts(s, lockouts)),
     updateCoach: (y, id, patch) =>
       run(y, (s) => commands.updateCoach(s, id, patch)),
     addCoach: (y, name) => run(y, (s) => commands.addCoach(s, name)),

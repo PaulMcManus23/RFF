@@ -44,6 +44,20 @@ public class SeasonJsonTests
     }
 
     [Fact]
+    public void A_rounds_lockout_reads_as_the_web_app_writes_it()
+    {
+        // The web app writes toISOString(): UTC with a Z, and leaves aflRound out when it's the round's number.
+        var season = SeasonJson.Read(SeasonJson.Write(TestSeason.Build())
+            .Replace("\"round\":2,\"stage\":\"regular\",\"name\":\"Round 2\",", "\"round\":2,\"stage\":\"regular\",\"name\":\"Round 2\",\"aflRound\":3,\"locksAt\":\"2030-03-21T08:40:00.000Z\",", StringComparison.Ordinal));
+        Assert.Equal(new DateTimeOffset(2030, 3, 21, 8, 40, 0, TimeSpan.Zero), season.Rounds[1].LocksAt);
+        Assert.Equal(3, season.Rounds[1].AflRound);
+        var json = SeasonJson.Write(season);
+        Assert.Contains("\"locksAt\":\"2030-03-21T08:40:00+00:00\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"aflRound\":3", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"aflRound\":null", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Score_edits_tell_a_cleared_score_from_a_missing_one()
     {
         var edits = System.Text.Json.JsonSerializer.Deserialize<ScoreEdit[]>(

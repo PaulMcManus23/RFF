@@ -127,4 +127,50 @@ public class FixtureTests
     [Fact]
     public void Finals_are_only_scheduled_during_the_season() =>
         Assert.Throws<CommandException>(() => new ScheduleFinals().Apply(Build() with { Status = SeasonStatus.Drafting }));
+
+    private static readonly DateTimeOffset FirstBounce = new(2031, 3, 13, 19, 40, 0, TimeSpan.FromHours(11));
+
+    [Fact]
+    public void Lockouts_set_each_rounds_AFL_round_and_first_bounce_and_leave_the_rest()
+    {
+        var made = new MakeFixture(6).Apply(Setup()).Season;
+        var result = new SetLockouts([new Lockout(1, 1, FirstBounce), new Lockout(2, 3, null)]).Apply(made);
+
+        Assert.Equal(FirstBounce, result.Season.Rounds[0].LocksAt);
+        Assert.Equal(TimeSpan.Zero, result.Season.Rounds[0].LocksAt!.Value.Offset);
+        Assert.Null(result.Season.Rounds[0].AflRound);
+        Assert.Equal(3, Fixture.AflRoundOf(result.Season.Rounds[1]));
+        Assert.Null(result.Season.Rounds[1].LocksAt);
+        Assert.Same(made.Rounds[2], result.Season.Rounds[2]);
+        Assert.Equal((AuditAction.Fixture, "Lockouts set for 2 rounds"), (result.Action, result.Detail));
+    }
+
+    [Fact]
+    public void A_lockout_for_one_round_says_what_changed()
+    {
+        var made = new MakeFixture(6).Apply(Setup()).Season;
+        var set = new SetLockouts([new Lockout(4, 4, FirstBounce)]).Apply(made);
+        Assert.Equal("Round 4: lockout set (AFL round 4)", set.Detail);
+        var cleared = new SetLockouts([new Lockout(4, 4, null)]).Apply(set.Season);
+        Assert.Null(cleared.Season.Rounds[3].LocksAt);
+        Assert.Equal("Round 4: lockout cleared (AFL round 4)", cleared.Detail);
+    }
+
+    [Theory]
+    [InlineData(30, 30, "no round 30")]
+    [InlineData(1, 31, "between 0 and 30")]
+    [InlineData(1, -1, "between 0 and 30")]
+    public void Lockouts_refuse_missing_rounds_and_bad_AFL_rounds(int round, int aflRound, string message)
+    {
+        var made = new MakeFixture(6).Apply(Setup()).Season;
+        Assert.Contains(message, Assert.Throws<CommandException>(() => new SetLockouts([new Lockout(round, aflRound, null)]).Apply(made)).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Lockouts_refuse_nothing_and_doubles()
+    {
+        var made = new MakeFixture(6).Apply(Setup()).Season;
+        Assert.Throws<CommandException>(() => new SetLockouts([]).Apply(made));
+        Assert.Contains("twice", Assert.Throws<CommandException>(() => new SetLockouts([new Lockout(1, 1, null), new Lockout(1, 1, null)]).Apply(made)).Message, StringComparison.Ordinal);
+    }
 }

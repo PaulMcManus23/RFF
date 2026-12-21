@@ -90,7 +90,14 @@ public sealed record Slot(SlotCode Pos, string Player, string? Club, int? Points
 
 public sealed record Match(string Home, string Away, IReadOnlyList<Slot> HomeLineup, IReadOnlyList<Slot> AwayLineup);
 
-public sealed record Round([property: JsonPropertyName("round")] int Number, Stage Stage, string Name, IReadOnlyList<Match> Matches);
+public sealed record Round([property: JsonPropertyName("round")] int Number, Stage Stage, string Name, IReadOnlyList<Match> Matches)
+{
+    /// <summary>The AFL round it's played in. Null means the same number as the round.</summary>
+    public int? AflRound { get; init; }
+
+    /// <summary>When teams lock: the first bounce of the AFL round. Null means teams stay open until scores go in.</summary>
+    public DateTimeOffset? LocksAt { get; init; }
+}
 
 /// <summary>
 /// A coach's place in one season. Each season has its own coaches; <see cref="PersonId"/> is the

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Text;
 using ModelContextProtocol.Server;
+using Rff.Domain.Fixtures;
 using Rff.Domain.Scoring;
 
 namespace Rff.Mcp;
@@ -18,7 +19,7 @@ public sealed class RffTools(RffApi api)
         $"Seasons: {string.Join(", ", await api.SeasonsAsync(cancellationToken))}";
 
     [McpServerTool(Name = "season_overview", ReadOnly = true)]
-    [Description("A season at a glance: its status and scoring rule, the coaches, and each round with how many scores are in and whether it's locked.")]
+    [Description("A season at a glance: its status and scoring rule, the coaches, and each round with its AFL round, when teams lock, how many scores are in and whether it's locked.")]
     public async Task<string> SeasonOverviewAsync([Description("Season year, e.g. 2026")] int year, CancellationToken cancellationToken)
     {
         var season = await api.SeasonAsync(year, cancellationToken);
@@ -35,7 +36,8 @@ public sealed class RffTools(RffApi api)
             var slots = round.Matches.SelectMany(m => m.HomeLineup.Concat(m.AwayLineup)).Where(s => s.Player.Length > 0).ToList();
             var scored = slots.Count(s => s.Points is not null || s.Dnp == true);
             var locked = season.LockedRounds.Contains(round.Number) ? ", locked" : "";
-            text.AppendLine(CultureInfo.InvariantCulture, $"- Round {round.Number} ({round.Name}): {scored}/{slots.Count} players scored{locked}");
+            var lockout = round.LocksAt is { } at ? $"teams lock {at.UtcDateTime:yyyy-MM-dd HH:mm} UTC" : "no lockout time";
+            text.AppendLine(CultureInfo.InvariantCulture, $"- Round {round.Number} ({round.Name}), AFL round {Fixture.AflRoundOf(round)}, {lockout}: {scored}/{slots.Count} players scored{locked}");
         }
 
         return text.ToString();
@@ -104,6 +106,39 @@ public sealed class RffTools(RffApi api)
             {
                 text.AppendLine(CultureInfo.InvariantCulture, $"- {line}");
             }
+        }
+
+        return text.ToString();
+    }
+
+    [McpServerTool(Name = "set_lockouts", Destructive = false, Idempotent = true)]
+    [Description("""
+        Sets when teams lock for rounds: the first bounce of the AFL round each one is played in.
+        season_overview lists each round's AFL round (its own number unless changed, so finals weeks
+        are usually AFL rounds 22 to 24). Look up the AFL fixture for those rounds, then pass each
+        round's first bounce with its UTC offset, e.g. 2027-03-12T19:40:00+11:00 for 7:40 pm in
+        Melbourne during daylight saving. Give aflRound only to change which AFL round a round matches
+        (when the Opening Round or byes push them out of line). Rounds left out keep what they have.
+        """)]
+    public async Task<string> SetLockoutsAsync(
+        [Description("Season year")] int year,
+        [Description("One entry per round: round, firstBounce (ISO time with offset, or null to clear), and optionally aflRound")] IReadOnlyList<RoundLockout> lockouts,
+        CancellationToken cancellationToken = default)
+    {
+        var season = await api.SeasonAsync(year, cancellationToken);
+        var resolved = lockouts.Select(l =>
+        {
+            var round = season.Rounds.FirstOrDefault(r => r.Number == l.Round)
+                ?? throw new RffApiException(404, $"There's no round {l.Round} in {year}.");
+            return new Lockout(l.Round, l.AflRound ?? Fixture.AflRoundOf(round), l.FirstBounce);
+        }).ToList();
+        var saved = await api.SetLockoutsAsync(year, resolved, cancellationToken);
+        var text = new StringBuilder();
+        text.AppendLine(CultureInfo.InvariantCulture, $"Saved: {saved.Audit[0].Detail}.");
+        foreach (var round in saved.Rounds.Where(r => resolved.Any(l => l.Round == r.Number)))
+        {
+            var at = round.LocksAt is { } t ? $"teams lock {t.UtcDateTime:yyyy-MM-dd HH:mm} UTC" : "no lockout";
+            text.AppendLine(CultureInfo.InvariantCulture, $"- {round.Name} (AFL round {Fixture.AflRoundOf(round)}): {at}");
         }
 
         return text.ToString();
@@ -181,3 +216,9 @@ public sealed class RffTools(RffApi api)
     private static string Spell<T>(T value) where T : struct, Enum =>
         System.Text.Json.JsonSerializer.Serialize(value, Domain.Serialization.SeasonJson.Options).Trim('"');
 }
+
+/// <summary>A round's lockout as Claude gives it.</summary>
+/// <param name="Round">The RFF round number.</param>
+/// <param name="FirstBounce">The first bounce of its AFL round, with its UTC offset; null clears the lockout.</param>
+/// <param name="AflRound">Only to change which AFL round the round matches; left out, it keeps the one it has.</param>
+public sealed record RoundLockout(int Round, DateTimeOffset? FirstBounce, int? AflRound = null);

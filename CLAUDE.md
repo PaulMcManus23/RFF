@@ -40,6 +40,8 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - `makeFixture` builds a round robin (circle method, same draw on both sides) and only works before the season starts. A season can't start without one.
   - `scheduleFinals` adds the next finals week from the finals format (`finals.ts`, C# `Finals/Finals.cs`) once every regular game, or the week before, has a result. The first one moves the season to finals.
   - Byes aren't supported yet: a fixture needs an even number of coaches.
+  - Each round has an AFL round (`aflRound`, its own number when left out) and a lockout (`locksAt`, the AFL round's first bounce), set by `setLockouts` on the Fixture page or Claude's `set_lockouts`.
+  - Teams lock at `locksAt` (`isOpenForTeams(season, round, now)`); an admin's `override` still gets in. Rules that need the time are handed it, never read the clock: on the web the gateway passes `now`, in C# `SeasonCommandRunner` gives an `IClockedSeasonCommand` the time it stamps in the log. Views use `useNow()`.
 - Rule variants are strategy maps, for example `scorers: Record<TeamScoring, LineupScorer>`, not `if` chains.
 - Rules are per-season settings (`season.settings`). Never hard-code them.
 

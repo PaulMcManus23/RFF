@@ -4,9 +4,9 @@ import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
 import { CommandError } from '@/lib/rff/command'
 import { coachName } from '@/lib/rff/compute'
 import { finalsFormat } from '@/lib/rff/finals'
-import { defaultFinalName, fixtureSummary, MAX_ROUNDS, nextFinalsStage, unfinishedRound } from '@/lib/rff/fixture'
+import { aflRoundOf, defaultFinalName, fixtureSummary, type Lockout, MAX_ROUNDS, nextFinalsStage, unfinishedRound } from '@/lib/rff/fixture'
 import { isUnderWay } from '@/lib/rff/seasons'
-import type { Season, Stage } from '@/lib/rff/types'
+import type { Round, Season, Stage } from '@/lib/rff/types'
 
 /** What a brand-new fixture defaults to: the 21 rounds the league has always played. */
 export const DEFAULT_ROUNDS = 21
@@ -35,13 +35,48 @@ function nextFinal(season: Season): { stage: Stage | null; blocked: string | nul
   return { stage, blocked: null }
 }
 
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** An ISO time as a datetime-local input shows it: the admin's own time zone, to the minute. */
+export function toLocalInput(iso: string | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** A datetime-local value (the admin's own time zone) as an ISO time; empty clears it. */
+export const fromLocalInput = (value: string): string | null => (value ? new Date(value).toISOString() : null)
+
+const WEEK = 7 * 24 * 60 * 60 * 1000
+
+type RoundTimes = { aflRound: number; locksAt: string }
+
+/**
+ * Fills each empty lockout with the one before it plus a week, starting from the first round that
+ * has one. AFL rounds don't all start on the same night, so the admin checks and adjusts.
+ */
+export function fillWeekly(times: RoundTimes[]): RoundTimes[] {
+  let last: number | null = null
+  return times.map((t) => {
+    if (t.locksAt) {
+      last = new Date(t.locksAt).getTime()
+      return t
+    }
+    if (last === null) return t
+    last += WEEK
+    return { ...t, locksAt: toLocalInput(new Date(last).toISOString()) }
+  })
+}
+
 /** Fixture admin: make the regular-season draw before the season starts, then schedule each finals week. */
 export function useFixtureAdmin() {
   const query = useSeason()
   const [rounds, setRounds] = useState<number | null>(null)
   const [finalName, setFinalName] = useState<string | null>(null)
+  const [times, setTimes] = useState<Record<number, RoundTimes>>({})
   const make = useLeagueCommand((g, a: { year: number; rounds: number }) => g.makeFixture(a.year, a.rounds))
   const schedule = useLeagueCommand((g, a: { year: number; name: string }) => g.scheduleFinals(a.year, a.name))
+  const lockouts = useLeagueCommand((g, a: { year: number; lockouts: Lockout[] }) => g.setLockouts(a.year, a.lockouts))
   const season = query.data
   if (!season) return { ready: false as const, isLoading: query.isLoading, error: query.error }
 
@@ -54,8 +89,21 @@ export function useFixtureAdmin() {
   const evenCoaches = coaches >= 2 && coaches % 2 === 0
   const next = nextFinal(season)
   const name = finalName ?? (next.stage ? defaultFinalName(next.stage) : '')
-  const games = (r: Season['rounds'][number]) =>
-    r.matches.map((m, i) => ({ key: i, label: `${coachName(season, m.home)} v ${coachName(season, m.away)}` }))
+  const games = (r: Round) => r.matches.map((m, i) => ({ key: i, label: `${coachName(season, m.home)} v ${coachName(season, m.away)}` }))
+  const saved = (r: Round): RoundTimes => ({ aflRound: aflRoundOf(r), locksAt: toLocalInput(r.locksAt) })
+  const timesOf = (r: Round) => times[r.round] ?? saved(r)
+  const setTime = (r: Round, patch: Partial<RoundTimes>) => setTimes({ ...times, [r.round]: { ...timesOf(r), ...patch } })
+  const changed = season.rounds.filter((r) => {
+    const t = times[r.round]
+    return t && (t.aflRound !== aflRoundOf(r) || t.locksAt !== toLocalInput(r.locksAt))
+  })
+  const week = (r: Round) => ({
+    key: r.round,
+    title: r.name,
+    games: games(r),
+    aflRound: { id: `afl-round-${r.round}`, label: 'AFL round', value: timesOf(r).aflRound, set: (n: number) => setTime(r, { aflRound: n }) },
+    locksAt: { id: `locks-at-${r.round}`, label: 'Teams lock', value: timesOf(r).locksAt, set: (v: string) => setTime(r, { locksAt: v }) },
+  })
 
   return {
     ready: true as const,
@@ -103,9 +151,31 @@ export function useFixtureAdmin() {
           report(e)
         }
       },
-      weeks: finals.map((r) => ({ key: r.round, title: r.name, games: games(r) })),
+      weeks: finals.map(week),
     },
-    draw: regular.map((r) => ({ key: r.round, title: r.name, games: games(r) })),
+    draw: regular.map(week),
+    lockouts: {
+      help: 'Teams lock at the first bounce of each round\u2019s AFL round, in your time zone. Fill weekly copies the first time a week at a time; check the nights that differ.',
+      canFill: season.rounds.some((r) => timesOf(r).locksAt) && season.rounds.some((r) => !timesOf(r).locksAt),
+      fill: () => {
+        const filled = fillWeekly(season.rounds.map(timesOf))
+        setTimes(Object.fromEntries(season.rounds.map((r, i) => [r.round, filled[i]])))
+      },
+      canSave: changed.length > 0 && !lockouts.isPending,
+      saveLabel: changed.length ? `Save ${changed.length} lockout${changed.length === 1 ? '' : 's'}` : 'Save lockouts',
+      save: async () => {
+        try {
+          await lockouts.mutateAsync({
+            year,
+            lockouts: changed.map((r) => ({ round: r.round, aflRound: timesOf(r).aflRound, locksAt: fromLocalInput(timesOf(r).locksAt) })),
+          })
+          setTimes({})
+          toast.success('Lockout times saved.')
+        } catch (e) {
+          report(e)
+        }
+      },
+    },
   }
 }
 

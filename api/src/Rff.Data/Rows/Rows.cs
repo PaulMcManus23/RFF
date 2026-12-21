@@ -99,6 +99,11 @@ public sealed class RoundRow
     public required string Stage { get; set; }
 
     public required string Name { get; set; }
+
+    /// <summary>Null when it's the round's own number.</summary>
+    public int? AflRound { get; set; }
+
+    public DateTimeOffset? LocksAt { get; set; }
 }
 
 public sealed class MatchRow

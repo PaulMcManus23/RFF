@@ -13,13 +13,26 @@ import {
 import { applyListChange, availablePlayers } from './list-rules'
 import { saveScores } from './season-commands'
 
+/** When teams are sent in these tests. The demo rounds have no lockout times. */
+const now = new Date('2026-08-20T10:00:00Z')
 const r21 = () => demoSeason.rounds.find((r) => r.round === 21)!
 const r20 = () => demoSeason.rounds.find((r) => r.round === 20)!
 
 describe('naming a team (rule 2.6)', () => {
   it('is open until the round locks or scores come in', () => {
-    expect(isOpenForTeams(demoSeason, 21)).toBe(true)
-    expect(isOpenForTeams(demoSeason, 20)).toBe(false)
+    expect(isOpenForTeams(demoSeason, 21, now)).toBe(true)
+    expect(isOpenForTeams(demoSeason, 20, now)).toBe(false)
+  })
+
+  it('locks at the round’s lockout time, the AFL round’s first bounce', () => {
+    const locksAt = '2026-08-21T09:20:00.000Z'
+    const season = { ...demoSeason, rounds: demoSeason.rounds.map((r) => (r.round === 21 ? { ...r, locksAt } : r)) }
+    expect(isOpenForTeams(season, 21, new Date('2026-08-21T09:19:59Z'))).toBe(true)
+    expect(isOpenForTeams(season, 21, new Date(locksAt))).toBe(false)
+    const own = eligiblePlayers(season, 'alex', 21).slice(0, 12).map(({ player, club }) => ({ player, club }))
+    const late = new Date('2026-08-21T10:00:00Z')
+    expect(() => submitLineup(season, { round: 21, coachId: 'alex', picks: own }, late)).toThrow(/locked/)
+    expect(submitLineup(season, { round: 21, coachId: 'alex', picks: own, override: true }, late).detail).toContain('admin override')
   })
 
   it('starts from last round’s team with scores cleared', () => {
@@ -54,7 +67,7 @@ describe('naming a team (rule 2.6)', () => {
 
   it('names a team from the coach’s own eligible list', () => {
     const picks = eligiblePlayers(demoSeason, 'alex', 21).slice(0, 12).map(({ player, club }) => ({ player, club }))
-    const { season, action, detail } = submitLineup(demoSeason, { round: 21, coachId: 'alex', picks })
+    const { season, action, detail } = submitLineup(demoSeason, { round: 21, coachId: 'alex', picks }, now)
     expect(lineupOf(season.rounds.find((r) => r.round === 21)!, 'alex')!.map((s) => s.player)).toEqual(picks.map((p) => p.player))
     expect(action).toBe('lineup')
     expect(detail).toBe('Alex: team named for round 21')
@@ -63,11 +76,11 @@ describe('naming a team (rule 2.6)', () => {
   it('refuses players off the list, doubles, gaps and locked rounds', () => {
     const own = eligiblePlayers(demoSeason, 'alex', 21).slice(0, 12).map(({ player, club }) => ({ player, club }))
     const someoneElse = demoSeason.lists.billie[0]
-    expect(() => submitLineup(demoSeason, { round: 21, coachId: 'alex', picks: [someoneElse, ...own.slice(1)] })).toThrow(/isn't on your list/)
-    expect(() => submitLineup(demoSeason, { round: 21, coachId: 'alex', picks: [own[0], own[0], ...own.slice(2)] })).toThrow(/twice/)
-    expect(() => submitLineup(demoSeason, { round: 21, coachId: 'alex', picks: [null, ...own.slice(1)] })).toThrow(/every starting position/)
-    expect(() => submitLineup(demoSeason, { round: 20, coachId: 'alex', picks: own })).toThrow(/locked/)
+    expect(() => submitLineup(demoSeason, { round: 21, coachId: 'alex', picks: [someoneElse, ...own.slice(1)] }, now)).toThrow(/isn't on your list/)
+    expect(() => submitLineup(demoSeason, { round: 21, coachId: 'alex', picks: [own[0], own[0], ...own.slice(2)] }, now)).toThrow(/twice/)
+    expect(() => submitLineup(demoSeason, { round: 21, coachId: 'alex', picks: [null, ...own.slice(1)] }, now)).toThrow(/every starting position/)
+    expect(() => submitLineup(demoSeason, { round: 20, coachId: 'alex', picks: own }, now)).toThrow(/locked/)
     // Emergencies may be left blank.
-    expect(() => submitLineup(demoSeason, { round: 21, coachId: 'alex', picks: [...own.slice(0, 8), null, null, null, null] })).not.toThrow()
+    expect(() => submitLineup(demoSeason, { round: 21, coachId: 'alex', picks: [...own.slice(0, 8), null, null, null, null] }, now)).not.toThrow()
   })
 })

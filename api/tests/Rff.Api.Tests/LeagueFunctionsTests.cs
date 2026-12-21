@@ -134,6 +134,18 @@ public class LeagueFunctionsTests
     }
 
     [Fact]
+    public async Task Lockouts_are_set_by_admins_and_close_the_round_to_teams()
+    {
+        const string body = """{"lockouts":[{"round":3,"aflRound":3,"locksAt":"2030-03-31T08:40:00.000Z"}]}""";
+        Assert.Equal(403, Read(await functions.SetLockoutsAsync(Request(AlexEmail, body), 2030, Ct)).Status);
+
+        var (status, json) = Read(await functions.SetLockoutsAsync(Request(OwnerEmail, body), 2030, Ct));
+
+        Assert.Equal(200, status);
+        Assert.Equal(new DateTimeOffset(2030, 3, 31, 8, 40, 0, TimeSpan.Zero), SeasonJson.Read(json.GetRawText()).Rounds[2].LocksAt);
+    }
+
+    [Fact]
     public async Task The_fixture_cannot_be_remade_once_the_season_starts()
     {
         Assert.Equal(403, Read(await functions.MakeFixtureAsync(Request(AlexEmail, """{"rounds":6}"""), 2030, Ct)).Status);

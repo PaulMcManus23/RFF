@@ -276,6 +276,12 @@ namespace Rff.Data.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("int");
 
+                    b.Property<int?>("AflRound")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("LocksAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)

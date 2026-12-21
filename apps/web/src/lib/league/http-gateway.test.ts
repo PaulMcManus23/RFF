@@ -72,6 +72,14 @@ describe('http gateway', () => {
       { name: 'Grand final' },
     ],
     [
+      'setLockouts',
+      (g: ReturnType<typeof createHttpGateway>) =>
+        g.setLockouts(2030, [{ round: 1, aflRound: 1, locksAt: '2030-03-14T08:40:00.000Z' }]),
+      'PUT',
+      '/api/seasons/2030/lockouts',
+      { lockouts: [{ round: 1, aflRound: 1, locksAt: '2030-03-14T08:40:00.000Z' }] },
+    ],
+    [
       'updateCoach',
       (g: ReturnType<typeof createHttpGateway>) =>
         g.updateCoach(2030, 'a b', { paid: true }),
