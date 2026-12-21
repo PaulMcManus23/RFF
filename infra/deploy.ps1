@@ -1,13 +1,14 @@
 <#
 .SYNOPSIS
-  Deploys RFF's Azure resources and brings the database up to date. The pipeline runs this inside
-  AzureCLI@2 (signed in already); you can also run it yourself after `az login`.
+  Deploys RFF's Azure resources and brings the database up to date. The GitHub workflow runs this
+  after azure/login; you can also run it yourself after `az login`.
 
 .DESCRIPTION
   1. Deploys infra/main.bicep to the resource group (Static Web App, SQL server, free database).
   2. Runs `rff migrate` as the SQL admin, then `rff app-user` so the API signs in as a
      read/write user that can't change the schema.
-  3. Sets the pipeline variable SwaDeploymentToken for the AzureStaticWebApp task.
+  3. In GitHub Actions, sets the step outputs swa-token (masked) for the Static Web Apps deploy
+     action, and web-url.
 
   Needs RFF_SQL_ADMIN_PASSWORD and RFF_SQL_APP_PASSWORD in the environment, and optionally
   RFF_ADMIN_EMAILS and RFF_AGENT_TOKEN_HASHES (both comma-separated), and RFF_LIVE_UPDATES
@@ -58,5 +59,8 @@ dotnet $rff migrate
 dotnet $rff app-user --name $AppLogin
 Remove-Item Env:RFF_SQL
 
-$token = az staticwebapp secrets list --name $web --resource-group $ResourceGroup --query properties.apiKey --output tsv
-Write-Host "##vso[task.setvariable variable=SwaDeploymentToken;issecret=true]$token"
+if ($env:GITHUB_OUTPUT) {
+    $token = az staticwebapp secrets list --name $web --resource-group $ResourceGroup --query properties.apiKey --output tsv
+    Write-Host "::add-mask::$token"
+    Add-Content -Path $env:GITHUB_OUTPUT -Value "swa-token=$token", "web-url=$($deployment.webUrl.value)"
+}

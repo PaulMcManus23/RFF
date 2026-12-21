@@ -8,22 +8,32 @@ Everything runs on free tiers:
 | Database | Azure SQL Database **free offer** (serverless GP, 100k vCore-seconds and 32 GB a month) | Free; pauses for the rest of the month instead of billing if the allowance runs out |
 | Live updates (draft picks, scores) | Azure SignalR Service **Free** in Serverless mode (20 connections, 20,000 messages a day) | Free |
 
-The pipeline (`azure-pipelines.yml`) builds and tests every push and pull request, and deploys
-`main`. Deploying runs `infra/deploy.ps1`, which:
+The GitHub workflow (`.github/workflows/ci.yml`) builds and tests every push and pull request,
+and deploys `main`. Deploying runs `infra/deploy.ps1`, which:
 
 1. deploys `infra/main.bicep` (the Static Web App, the SQL server, the free database and the free
    SignalR Service),
 2. runs `rff migrate` as the SQL admin, then `rff app-user` so the API signs in as a user that can
    read and write data but not change the schema,
-3. hands the site and the prebuilt API to the Static Web Apps task.
+3. hands the site and the prebuilt API to the Static Web Apps deploy action.
 
 ## One-off setup
 
 1. **Resource group.** `az group create -n rff -l australiaeast`. The database goes in the group's
    region; the Static Web App goes in `eastasia` (the nearest region it offers).
-2. **Service connection.** In Azure DevOps, add an Azure Resource Manager service connection named
-   `rff-azure` with Contributor on the resource group (workload identity federation).
-3. **Variable group** `rff-production` (Pipelines, Library), all marked secret:
+2. **Azure sign-in for GitHub** (OIDC: no Azure secret is stored in GitHub).
+   - Create an Entra app registration, and give it **Contributor** on the resource group.
+   - Add a federated credential to it: GitHub Actions, this repo, entity **Environment**, name
+     `production` (subject `repo:<owner>/RFF:environment:production`).
+3. **GitHub environment** `production` (repo Settings, Environments). Add required reviewers if you
+   want to approve each deploy, and limit deployment branches to `main`.
+
+   Variables:
+   - `AZURE_CLIENT_ID`: the app registration's client ID.
+   - `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`.
+   - `RFF_RESOURCE_GROUP`: `rff`, or your group's name.
+
+   Secrets:
    - `RFF_SQL_ADMIN_PASSWORD`: the SQL admin's password (migrations only).
    - `RFF_SQL_APP_PASSWORD`: the API's database password, at least 12 characters.
    - `RFF_ADMIN_EMAILS`: comma-separated sign-ins that are admins in every season. You need one to
@@ -34,12 +44,8 @@ The pipeline (`azure-pipelines.yml`) builds and tests every push and pull reques
 
    Use letters, digits and symbols other than `;`, `'` and `"` in the passwords (they go into a
    connection string).
-4. **Environment** `production` (Pipelines, Environments). Add an approval check if you want to
-   approve each deploy.
-5. **Pipeline.** New pipeline, GitHub, this repo, existing YAML `azure-pipelines.yml`. Grant it the
-   variable group and the environment on the first run.
-
-Names differ? Change `azureServiceConnection` and `resourceGroup` at the top of the pipeline.
+4. **First deploy.** Push to `main`, or run the CI workflow by hand (Actions, CI, Run workflow, on
+   `main`).
 
 ## Load the history
 
@@ -78,7 +84,7 @@ the web app's auth is pluggable for when that's wanted.
 - **Preview environments are off**, because they'd share the one database. Deploy from `main`.
 - **Backups**: the free database keeps 7 days of point-in-time restore on local redundancy.
 - **One free SignalR per subscription.** Azure allows only one Free SignalR Service in a
-  subscription. If yours already has one, add `RFF_LIVE_UPDATES` = `false` to the variable group;
+  subscription. If yours already has one, add the secret `RFF_LIVE_UPDATES` = `false` to the `production` environment;
   the app then polls every few seconds on the draft page instead.
 - **How live updates work.** Managed Functions only take HTTP, so there are no SignalR bindings.
   The app asks `/api/live/negotiate` for a token and connects to SignalR directly; after each saved

@@ -8,8 +8,8 @@ an Azure SQL database, all on free tiers.
 | --- | --- |
 | `apps/web` | The web app: React, Vite, TanStack Router and Query, shadcn/ui, Tailwind |
 | `api` | The C# side: league rules (`Rff.Domain`), API, SQL storage, workbook importer, `rff` tool |
-| `infra` | Bicep for Azure, and the deploy script the pipeline runs |
-| `azure-pipelines.yml` | Build, test and deploy (Azure DevOps) |
+| `infra` | Bicep for Azure, and the deploy script the workflow runs |
+| `.github/workflows` | Build, test and deploy (GitHub Actions) |
 | `dev.ps1` | Run it all locally |
 
 The repo is public, so **league data never goes in git**: coach names, emails, scores, money,
