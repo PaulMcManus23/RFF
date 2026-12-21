@@ -1,7 +1,9 @@
 // Composition root: the one place that decides which gateway the app runs on.
-import type { Season } from '@/lib/rff/types'
 import { useAuthStore } from '@/stores/auth-store'
+import { authProvider } from '@/lib/auth'
+import type { Season } from '@/lib/rff/types'
 import type { LeagueGateway } from './gateway'
+import { createHttpGateway } from './http-gateway'
 import { createPreviewGateway } from './preview-gateway'
 
 /** Preview data: a season JSON from the importer in public/data (gitignored). */
@@ -11,8 +13,16 @@ async function loadSeasonJson(year: number): Promise<Season> {
   return res.json()
 }
 
+/** VITE_LEAGUE_GATEWAY=http talks to the API; anything else runs in memory on exported data. */
 export function createAppGateway(): LeagueGateway {
-  // TODO(api): when VITE_LEAGUE_GATEWAY === 'http', return createHttpGateway(authProvider)
+  if (import.meta.env.VITE_LEAGUE_GATEWAY === 'http') {
+    return createHttpGateway({
+      headers: () => {
+        const session = useAuthStore.getState().session
+        return session ? authProvider.authHeaders(session) : {}
+      },
+    })
+  }
   return createPreviewGateway({
     load: loadSeasonJson,
     currentUser: () => useAuthStore.getState().session?.name ?? 'Someone',

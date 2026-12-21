@@ -39,3 +39,6 @@ public/data/
 storybook-static/
 screenshots/
 __screenshots__/
+
+# Build settings for the Static Web Apps site (no secrets)
+!.env.swa

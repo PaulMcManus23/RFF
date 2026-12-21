@@ -9,7 +9,7 @@ export type AuthProviderKind = 'pin' | 'swa' | 'oidc'
 
 export type SignInRequest =
   | { kind: 'pin'; coachId: string; coachName: string; pin: string }
-  | { kind: 'redirect'; returnTo?: string }
+  | { kind: 'redirect'; provider?: string; returnTo?: string }
 
 export interface AuthProvider {
   kind: AuthProviderKind

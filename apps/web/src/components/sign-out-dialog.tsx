@@ -1,5 +1,6 @@
 import { useNavigate, useLocation } from '@tanstack/react-router'
 import { useAuthStore } from '@/stores/auth-store'
+import { authProvider } from '@/lib/auth'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 
 interface SignOutDialogProps {
@@ -14,6 +15,8 @@ export function SignOutDialog({ open, onOpenChange }: SignOutDialogProps) {
 
   const handleSignOut = () => {
     signOut()
+    // SSO providers also end the sign-in itself (SWA redirects to /.auth/logout).
+    void authProvider.signOut()
     // Preserve current location for redirect after sign-in
     const currentPath = location.href
     navigate({

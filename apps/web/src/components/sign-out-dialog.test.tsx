@@ -5,12 +5,17 @@ import { SignOutDialog } from './sign-out-dialog'
 
 const navigate = vi.fn()
 const reset = vi.fn()
+const providerSignOut = vi.fn().mockResolvedValue(undefined)
 
 const MOCK_HREF = 'https://app.test/dashboard?tab=1'
 
 vi.mock('@/stores/auth-store', () => ({
   useAuthStore: (select: (s: { signOut: () => void }) => unknown) =>
     select({ signOut: reset }),
+}))
+
+vi.mock('@/lib/auth', () => ({
+  authProvider: { signOut: () => providerSignOut() },
 }))
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -35,6 +40,7 @@ describe('SignOutDialog', () => {
     await userEvent.click(getByRole('button', { name: /^Sign out$/i }))
 
     expect(reset).toHaveBeenCalledOnce()
+    expect(providerSignOut).toHaveBeenCalledOnce()
     expect(navigate).toHaveBeenCalledWith({
       to: '/sign-in',
       search: { redirect: MOCK_HREF },

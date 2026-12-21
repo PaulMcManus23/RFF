@@ -1,9 +1,28 @@
+import { CURRENT_SEASON } from '@/lib/league/hooks'
 import type { AuthProvider } from './types'
+
+/** GET /api/me: who the API says is signed in, and their place in each season. */
+type Profile = {
+  email: string
+  name: string
+  isMember: boolean
+  seasons: { year: number; coachId?: string; isAdmin: boolean }[]
+}
+
+/** Sign-in worked but no admin has linked it to a coach yet. */
+export class NotLinkedError extends Error {
+  constructor(email: string) {
+    super(
+      `You're signed in as ${email}, but that isn't linked to a coach yet. Ask an admin to link it.`
+    )
+    this.name = 'NotLinkedError'
+  }
+}
 
 /**
  * Azure Static Web Apps built-in auth (Free tier: Microsoft Entra ID, GitHub).
  * Sign-in is a redirect to /.auth/login/{provider}; the platform sets a cookie and
- * forwards x-ms-client-principal to the API, which maps the email to a coach.
+ * forwards x-ms-client-principal to the API, which maps the sign-in to a coach.
  */
 export const swaProvider: AuthProvider = {
   kind: 'swa',
@@ -15,15 +34,30 @@ export const swaProvider: AuthProvider = {
   async signIn(req) {
     if (req.kind !== 'redirect') return null
     const back = encodeURIComponent(req.returnTo ?? '/')
-    window.location.href = `/.auth/login/aad?post_login_redirect_uri=${back}`
+    window.location.href = `/.auth/login/${encodeURIComponent(req.provider ?? 'aad')}?post_login_redirect_uri=${back}`
     return null
   },
   async signOut() {
     window.location.href = '/.auth/logout'
   },
   async restore() {
-    // TODO(api): GET /api/me (the API reads x-ms-client-principal) -> coach session
-    return null
+    const res = await fetch('/api/me', {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    })
+    if (res.status === 401) return null
+    if (!res.ok) throw new Error('Could not reach RFF. Try again shortly.')
+    const me = (await res.json()) as Profile
+    if (!me.isMember) throw new NotLinkedError(me.email)
+    const season =
+      me.seasons.find((s) => s.year === CURRENT_SEASON) ??
+      me.seasons[me.seasons.length - 1]
+    return {
+      coachId: season?.coachId ?? '',
+      name: me.name,
+      isAdmin: season?.isAdmin ?? false,
+      token: '',
+    }
   },
   authHeaders: () => ({}),
 }

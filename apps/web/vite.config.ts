@@ -1,13 +1,33 @@
 /// <reference types="vitest/config" />
 import path from 'path'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import { playwright } from '@vitest/browser-playwright'
+import { rm } from 'fs/promises'
+
+/**
+ * public/data holds exported league seasons on a dev machine (gitignored). A build that talks to
+ * the API must never ship them, so drop the folder from the output.
+ */
+function leaveOutLeagueData(enabled: boolean): Plugin {
+  let outDir = 'dist'
+  return {
+    name: 'rff-leave-out-league-data',
+    apply: 'build',
+    configResolved: (config) => {
+      outDir = path.resolve(config.root, config.build.outDir)
+    },
+    closeBundle: async () => {
+      if (enabled)
+        await rm(path.join(outDir, 'data'), { recursive: true, force: true })
+    },
+  }
+}
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   // './' lets a preview build run from any folder; Static Web Apps serves from '/'.
   base: process.env.VITE_BASE ?? '/',
   plugins: [
@@ -17,6 +37,9 @@ export default defineConfig({
     }),
     react(),
     tailwindcss(),
+    leaveOutLeagueData(
+      loadEnv(mode, process.cwd(), 'VITE_').VITE_LEAGUE_GATEWAY === 'http'
+    ),
   ],
   resolve: {
     alias: {
@@ -25,7 +48,14 @@ export default defineConfig({
   },
   // Pre-bundle what browser tests import so Vite doesn't reload mid-run on a cold cache (CI).
   optimizeDeps: {
-    include: ['@tanstack/react-query', 'sonner', 'zustand', 'cmdk', 'vitest-browser-react', 'react-dom/client'],
+    include: [
+      '@tanstack/react-query',
+      'sonner',
+      'zustand',
+      'cmdk',
+      'vitest-browser-react',
+      'react-dom/client',
+    ],
   },
   test: {
     silent: 'passed-only',
@@ -52,4 +82,4 @@ export default defineConfig({
       ],
     },
   },
-})
+}))

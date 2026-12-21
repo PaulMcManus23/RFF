@@ -23,7 +23,13 @@ export function SignIn() {
             <Button
               key={o.id}
               variant='outline'
-              onClick={() => authProvider.signIn({ kind: 'redirect', returnTo: redirect })}
+              onClick={() =>
+                authProvider.signIn({
+                  kind: 'redirect',
+                  provider: o.id,
+                  returnTo: redirect,
+                })
+              }
             >
               {o.label}
             </Button>
