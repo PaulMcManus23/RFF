@@ -1,33 +1,28 @@
 import { Trophy } from 'lucide-react'
-import { useSeason } from '@/lib/league/hooks'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PageShell } from '../components/page-shell'
+import { useHistoryPage } from './use-history-page'
 
 export function HistoryPage() {
-  const { data: season, isLoading, error } = useSeason()
-  if (!season) return <PageShell title='History' loading={isLoading} error={error} />
-  const tally = new Map<string, number>()
-  for (const h of season.honourRoll) tally.set(h.winner, (tally.get(h.winner) ?? 0) + 1)
-  const flags = [...tally.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-  const max = flags[0]?.[1] ?? 1
-  const roll = [...season.honourRoll].reverse()
+  const vm = useHistoryPage()
+  if (!vm.ready) return <PageShell title='History' loading={vm.isLoading} error={vm.error} />
 
   return (
-    <PageShell title='History' description={`The Enchilada Bowl since ${season.honourRoll[0]?.year}.`}>
+    <PageShell title='History' description={vm.description}>
       <div className='grid gap-4 lg:grid-cols-3'>
         <Card>
           <CardHeader>
             <CardTitle>Premierships</CardTitle>
           </CardHeader>
           <CardContent className='grid gap-2'>
-            {flags.map(([name, n]) => (
-              <div key={name} className='grid grid-cols-[5rem_1fr_1.5rem] items-center gap-2 text-sm'>
-                <span className='truncate font-medium'>{name}</span>
+            {vm.premierships.map((p) => (
+              <div key={p.name} className='grid grid-cols-[5rem_1fr_1.5rem] items-center gap-2 text-sm'>
+                <span className='truncate font-medium'>{p.name}</span>
                 <span className='h-3 rounded-sm bg-muted'>
-                  <span className='block h-full rounded-sm bg-primary' style={{ width: `${(n / max) * 100}%` }} />
+                  <span className='block h-full rounded-sm bg-primary' style={{ width: p.width }} />
                 </span>
-                <span className='text-end font-semibold tabular-nums'>{n}</span>
+                <span className='text-end font-semibold tabular-nums'>{p.count}</span>
               </div>
             ))}
           </CardContent>
@@ -46,15 +41,15 @@ export function HistoryPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {roll.map((h, i) => (
-                  <TableRow key={`${h.year}-${i}`}>
+                {vm.roll.map((h) => (
+                  <TableRow key={h.key}>
                     <TableCell className='tabular-nums'>{h.year}</TableCell>
                     <TableCell className='font-medium'>
                       <span className='inline-flex items-center gap-1.5'>
                         <Trophy className='size-3.5 text-amber-500' /> {h.winner}
                       </span>
                     </TableCell>
-                    <TableCell className='text-muted-foreground'>{h.runnerUp ?? '—'}</TableCell>
+                    <TableCell className='text-muted-foreground'>{h.runnerUp}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -78,9 +73,9 @@ export function HistoryPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {season.records.slice(0, 15).map((r, i) => (
-                <TableRow key={i}>
-                  <TableCell className='text-muted-foreground'>{i + 1}</TableCell>
+              {vm.records.map((r) => (
+                <TableRow key={r.key}>
+                  <TableCell className='text-muted-foreground'>{r.rank}</TableCell>
                   <TableCell className='text-end text-base font-bold tabular-nums'>{r.score}</TableCell>
                   <TableCell className='font-medium'>{r.coach}</TableCell>
                   <TableCell className='tabular-nums'>{r.year}</TableCell>

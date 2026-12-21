@@ -28,8 +28,8 @@ export function LadderPage() {
       description={vm.description}
     >
       <div className='grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4'>
-        <StatCard title='Premiers' {...stats.premiers} icon={Crown} />
-        <StatCard title='Minor premiers' {...stats.minor} icon={Medal} />
+        {stats.premiers && <StatCard title='Premiers' {...stats.premiers} icon={Crown} />}
+        {stats.minor && <StatCard title='Minor premiers' {...stats.minor} icon={Medal} />}
         <StatCard title='Highest score' {...stats.highest} icon={Flame} />
         <StatCard title='Most SOWs' {...stats.sow} icon={Target} />
       </div>
@@ -38,7 +38,7 @@ export function LadderPage() {
         <Card className='lg:col-span-4'>
           <CardHeader>
             <CardTitle>Standings</CardTitle>
-            <CardDescription>Win 4, draw 2. Level on points goes to points for.</CardDescription>
+            <CardDescription>{vm.standingsNote}</CardDescription>
           </CardHeader>
           <CardContent className='px-0 sm:px-6'>
             <Table>

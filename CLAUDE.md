@@ -70,7 +70,8 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - Agent routes sign in with `AgentTokenSignIn` (hashes in `League:AgentTokenHashes`); an agent is an admin that never sees emails.
   - A tool's errors must be `McpException`s (`RffApiException` is one), or Claude sees only "an error occurred".
 
-Some read-only pages (money, history, rules) still compute in the component. Move that code into hooks when you touch those pages.
+Shared score components (`components/match-card.tsx`, `components/lineup.tsx`, the finals `BracketGame`) still score in the component. Move that into hooks when you touch them.
+Money and labels are formatted in hooks with `features/rff/format.ts` (`aud`, `ordinal`, `percent`).
 
 ## Tests
 

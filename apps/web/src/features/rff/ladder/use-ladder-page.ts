@@ -2,10 +2,14 @@ import { ladder, matchResult, scoreOfTheWeek } from '@/lib/rff/compute'
 import { placings } from '@/lib/rff/finals'
 import { statusLabels } from '@/lib/rff/labels'
 import { useSeason } from '@/lib/league/hooks'
+import type { SeasonSettings } from '@/lib/rff/types'
 
 const fmt = (n: number) => n.toLocaleString('en-AU')
 /** SOW wins are shared on a tie, so a count can be a fraction (4⅓ shows as 4.33). */
 const sowCount = (n: number) => n.toLocaleString('en-AU', { maximumFractionDigits: 2 })
+
+/** How many coaches make the finals in each format. */
+const qualifiers: Record<SeasonSettings['finalsFormat'], number> = { top4: 4, top5: 5, top6: 6 }
 
 /** Ladder page: standings, headline stats and the latest round's results. */
 export function useLadderPage() {
@@ -35,19 +39,31 @@ export function useLadderPage() {
   )
   const best = allScores.reduce((a, b) => (b.score > a.score ? b : a))
   const sowLeader = [...rows].sort((a, b) => b.sow - a.sow)[0]
-  const last = season.rounds[season.rounds.length - 1]
   const top = rows[0]
+  const finalists = qualifiers[season.settings.finalsFormat] ?? 4
+  // Minor premiers once the home-and-away season is over (every game has a result, or the finals
+  // have started); premiers once the grand final has a result.
+  const regularDone =
+    season.rounds.some((r) => r.stage !== 'regular') ||
+    regular.every((r) => r.matches.every((m) => matchResult(m, season.settings.teamScoring).complete))
+  const grand = season.rounds.find((r) => r.stage === 'grand')
 
   return {
     state: 'ready' as const,
     season,
-    description: `Season ${season.season} · after round ${lastRegular.round} · top 4 make the finals`,
+    description: `Season ${season.season} · after round ${lastRegular.round} · top ${finalists} make the finals`,
+    standingsNote: `Win ${season.settings.pointsWin}, draw ${season.settings.pointsDraw}. Level on points goes to points for.`,
     stats: {
-      premiers: { value: name(place.first), detail: `Beat ${name(place.second)} in the ${last.name}` },
-      minor: {
-        value: top.coach.name,
-        detail: `${top.ladderPoints} pts · ${top.won}–${top.lost}${top.drawn ? `–${top.drawn}` : ''}`,
-      },
+      premiers:
+        grand && place.first
+          ? { value: name(place.first), detail: `Beat ${name(place.second)} in the ${grand.name}` }
+          : null,
+      minor: regularDone
+        ? {
+            value: top.coach.name,
+            detail: `${top.ladderPoints} pts · ${top.won}–${top.lost}${top.drawn ? `–${top.drawn}` : ''}`,
+          }
+        : null,
       highest: { value: best.score, detail: `${name(best.coach)}, round ${best.round}` },
       sow: {
         value: sowCount(sowLeader.sow),
@@ -62,7 +78,7 @@ export function useLadderPage() {
       averageLabel: r.average.toFixed(1),
       sowLabel: sowCount(r.sow),
       lastFive: r.form.slice(-5),
-      cutLine: i === 3,
+      cutLine: i === finalists - 1,
     })),
     chart: rows.map((r) => ({ name: r.coach.name, avg: Math.round(r.average * 10) / 10 })),
     latest: {
