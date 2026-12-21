@@ -28,7 +28,7 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
     [Function("Seasons")]
     public Task<IActionResult> SeasonsAsync(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "seasons")] HttpRequest request, CancellationToken cancellationToken) =>
-        endpoint.YearsAsync(request, cancellationToken);
+        endpoint.SeasonsAsync(request, cancellationToken);
 
     [Function("Season")]
     public Task<IActionResult> SeasonAsync(

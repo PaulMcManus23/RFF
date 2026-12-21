@@ -12,7 +12,7 @@ import {
   CommandList,
   CommandSeparator,
 } from '@/components/ui/command'
-import { useAuthStore } from '@/stores/auth-store'
+import { useSeasonRole } from '@/lib/league/season-scope'
 import { visibleNavGroups } from './layout/data/sidebar-data'
 import { ScrollArea } from './ui/scroll-area'
 
@@ -20,7 +20,7 @@ export function CommandMenu() {
   const navigate = useNavigate()
   const { setTheme } = useTheme()
   const { open, setOpen } = useSearch()
-  const isAdmin = useAuthStore((s) => s.session?.isAdmin ?? false)
+  const { isAdmin } = useSeasonRole()
 
   const runCommand = React.useCallback(
     (command: () => unknown) => {

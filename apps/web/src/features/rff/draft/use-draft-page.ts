@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { useAuthStore } from '@/stores/auth-store'
 import { useLiveStore } from '@/stores/live-store'
 import type { LiveStatus } from '@/lib/league/gateway'
 import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
+import { useSeasonRole } from '@/lib/league/season-scope'
 import {
   draftSlot,
   draftState,
@@ -75,7 +75,7 @@ function board(
 export function useDraftPage() {
   // The board must keep up with everyone else's picks: poll if changes can't arrive live.
   const query = useSeason(undefined, { pollWhenNotLive: true })
-  const session = useAuthStore((s) => s.session)
+  const role = useSeasonRole()
   const liveStatus = useLiveStore((s) => s.status)
   const [confirming, setConfirming] = useState<PoolPlayer | null>(null)
   const [undoOpen, setUndoOpen] = useState(false)
@@ -87,7 +87,7 @@ export function useDraftPage() {
   const undo = useLeagueCommand((g, _: void) => g.undoPick(year))
 
   const season = query.data
-  if (!season || !session)
+  if (!season)
     return {
       ready: false as const,
       isLoading: query.isLoading,
@@ -97,9 +97,9 @@ export function useDraftPage() {
   const state = draftState(season)
   const name = (id: string) =>
     season.coaches.find((c) => c.id === id)?.name ?? id
-  const isAdmin = session.isAdmin
-  const myId = season.coaches.some((c) => c.id === session.coachId)
-    ? session.coachId
+  const isAdmin = role.isAdmin
+  const myId = season.coaches.some((c) => c.id === role.coachId)
+    ? role.coachId
     : null
   const next = state.next
   const onClockName = next ? name(next.coachId) : null

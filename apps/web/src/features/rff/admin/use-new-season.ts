@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { refreshSession } from '@/lib/auth'
 import { useLeagueCommand } from '@/lib/league/hooks'
+import { useShowSeason } from '@/lib/league/season-scope'
 import type { NewSeasonInput } from '@/lib/rff/season-commands'
 import type { Season } from '@/lib/rff/types'
 
@@ -11,6 +13,7 @@ export type ListsSource = 'import' | 'claude' | 'copy'
 export function useNewSeason(season: Season, onDone: () => void) {
   const year = season.season + 1
   const create = useLeagueCommand((g, input: NewSeasonInput) => g.createSeason(season.season, input))
+  const showSeason = useShowSeason()
   const [step, setStep] = useState(0)
   const [returning, setReturning] = useState(() => new Set(season.coaches.map((c) => c.id)))
   const [newCoaches, setNewCoaches] = useState<string[]>([])
@@ -80,6 +83,9 @@ export function useNewSeason(season: Season, onDone: () => void) {
           copyRules,
           copyPlayers: lists === 'copy',
         })
+        // The sign-in's roles now include the new season; switch to it to set it up.
+        await refreshSession()
+        showSeason(year)
         toast.success(`${year} season created with ${total} coaches. Next: AFL lists, then the draft order.`)
         onDone()
       } catch (e) {

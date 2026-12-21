@@ -13,6 +13,13 @@ async function loadSeasonJson(year: number): Promise<Season> {
   return res.json()
 }
 
+/** Preview data: the years the importer exported (seasons.json beside the season files). */
+async function loadSeasonYears(): Promise<number[]> {
+  const res = await fetch(`${import.meta.env.BASE_URL}data/seasons.json`)
+  if (!res.ok) throw new Error('No seasons. Run the importer first.')
+  return res.json()
+}
+
 /** VITE_LEAGUE_GATEWAY=http talks to the API; anything else runs in memory on exported data. */
 export function createAppGateway(): LeagueGateway {
   if (import.meta.env.VITE_LEAGUE_GATEWAY === 'http') {
@@ -25,6 +32,7 @@ export function createAppGateway(): LeagueGateway {
   }
   return createPreviewGateway({
     load: loadSeasonJson,
+    years: loadSeasonYears,
     currentUser: () => useAuthStore.getState().session?.name ?? 'Someone',
   })
 }

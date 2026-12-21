@@ -1,4 +1,5 @@
 import type { Season } from '@/lib/rff/types'
+import type { SeasonSummary } from '@/lib/rff/seasons'
 import type { LeagueGateway } from './gateway'
 import { watchSeasons } from './live-connection'
 
@@ -67,6 +68,7 @@ export function createHttpGateway({
   const season = (year: number, path = '') => `/seasons/${year}${path}`
 
   return {
+    listSeasons: () => call<SeasonSummary[]>('GET', '/seasons'),
     getSeason: (y) => call<Season>('GET', season(y)),
     changeList: (y, change) => call('POST', season(y, '/list-changes'), change),
     submitLineup: (y, lineup) => call('PUT', season(y, '/lineups'), lineup),

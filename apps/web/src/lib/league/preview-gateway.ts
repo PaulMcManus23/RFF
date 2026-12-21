@@ -10,6 +10,8 @@ import type { LeagueGateway, LiveListener } from './gateway'
 type Options = {
   /** Where a season comes from the first time it's asked for. */
   load: (year: number) => Promise<Season>
+  /** The years there are seasons for, before any are created in memory. */
+  years: () => Promise<number[]>
   /** Display name of whoever is acting (the API takes this from the sign-in token). */
   currentUser: () => string
   now?: () => Date
@@ -21,6 +23,7 @@ type Options = {
  */
 export function createPreviewGateway({
   load,
+  years,
   currentUser,
   now = () => new Date(),
 }: Options): LeagueGateway {
@@ -46,6 +49,10 @@ export function createPreviewGateway({
   }
 
   return {
+    listSeasons: async () => {
+      const all = [...new Set([...(await years()), ...seasons.keys()])].sort((a, b) => a - b)
+      return Promise.all(all.map(async (year) => ({ year, status: (await get(year)).status })))
+    },
     getSeason: get,
     changeList: (y, change) => run(y, (s) => applyListChange(s, change)),
     submitLineup: (y, lineup) => run(y, (s) => submitLineup(s, lineup)),

@@ -11,6 +11,7 @@ import type {
   NewSeasonInput,
   ScoreEdit,
 } from '@/lib/rff/season-commands'
+import type { SeasonSummary } from '@/lib/rff/seasons'
 import type { Season, SeasonSettings, SeasonStatus } from '@/lib/rff/types'
 
 /** How the app hears about other people's changes: pushed live, or by polling. */
@@ -24,6 +25,8 @@ export type LiveListener = {
 
 /** Every write returns the season as it now stands, so callers can refresh in one step. */
 export interface LeagueGateway {
+  /** Every season, oldest first, with where it's up to. */
+  listSeasons(): Promise<SeasonSummary[]>
   getSeason(year: number): Promise<Season>
 
   changeList(year: number, change: ListChange): Promise<Season>

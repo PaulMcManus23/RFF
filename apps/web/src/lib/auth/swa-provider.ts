@@ -1,4 +1,4 @@
-import { CURRENT_SEASON } from '@/lib/league/hooks'
+import { currentSeason, type SeasonSummary } from '@/lib/rff/seasons'
 import type { AuthProvider } from './types'
 
 /** GET /api/me: who the API says is signed in, and their place in each season. */
@@ -6,7 +6,7 @@ type Profile = {
   email: string
   name: string
   isMember: boolean
-  seasons: { year: number; coachId?: string; isAdmin: boolean }[]
+  seasons: (SeasonSummary & { coachId?: string | null; isAdmin: boolean })[]
 }
 
 /** Sign-in worked but no admin has linked it to a coach yet. */
@@ -49,14 +49,17 @@ export const swaProvider: AuthProvider = {
     if (!res.ok) throw new Error('Could not reach RFF. Try again shortly.')
     const me = (await res.json()) as Profile
     if (!me.isMember) throw new NotLinkedError(me.email)
-    const season =
-      me.seasons.find((s) => s.year === CURRENT_SEASON) ??
-      me.seasons[me.seasons.length - 1]
+    const current = me.seasons.find((s) => s.year === currentSeason(me.seasons))
     return {
-      coachId: season?.coachId ?? '',
+      coachId: current?.coachId ?? '',
       name: me.name,
-      isAdmin: season?.isAdmin ?? false,
+      isAdmin: current?.isAdmin ?? false,
       token: '',
+      seasons: me.seasons.map((s) => ({
+        year: s.year,
+        coachId: s.coachId ?? null,
+        isAdmin: s.isAdmin,
+      })),
     }
   },
   authHeaders: () => ({}),

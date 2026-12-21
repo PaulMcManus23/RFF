@@ -7,7 +7,11 @@ namespace Rff.Application;
 /// <summary>What the signed-in person can see of the league.</summary>
 public sealed record Profile(string Email, string Name, bool IsMember, IReadOnlyList<MySeason> Seasons);
 
-public sealed record MySeason(int Year, string? CoachId, bool IsAdmin);
+/// <summary>One season as the signed-in person sees it: its status, their coach in it and whether they're an admin.</summary>
+public sealed record MySeason(int Year, SeasonStatus Status, string? CoachId, bool IsAdmin);
+
+/// <summary>A season in the list the app's season switcher shows.</summary>
+public sealed record SeasonSummary(int Year, SeasonStatus Status);
 
 public sealed record ImportPreview(ImportDiff Diff, IReadOnlyList<ImportError> Errors, IReadOnlyList<PoolPlayer> Rows);
 
@@ -37,8 +41,9 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
         {
             foreach (var year in await store.YearsAsync(cancellationToken))
             {
-                var access = LeagueAccess.For((await LoadAsync(year, cancellationToken)).Season, user, Options);
-                seasons.Add(new MySeason(year, access.Coach?.Id, access.IsAdmin));
+                var season = (await LoadAsync(year, cancellationToken)).Season;
+                var access = LeagueAccess.For(season, user, Options);
+                seasons.Add(new MySeason(year, season.Status, access.Coach?.Id, access.IsAdmin));
             }
         }
 
@@ -49,6 +54,16 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
     {
         await RequireMemberAsync(user, cancellationToken);
         return await store.YearsAsync(cancellationToken);
+    }
+
+    /// <summary>Every season, oldest first, with where it's up to.</summary>
+    public async Task<IReadOnlyList<SeasonSummary>> SeasonsAsync(LeagueUser user, CancellationToken cancellationToken)
+    {
+        await RequireMemberAsync(user, cancellationToken);
+        var seasons = new List<SeasonSummary>();
+        foreach (var year in await store.YearsAsync(cancellationToken))
+            seasons.Add(new SeasonSummary(year, (await LoadAsync(year, cancellationToken)).Season.Status));
+        return seasons;
     }
 
     public async Task<Season> GetSeasonAsync(int year, LeagueUser user, CancellationToken cancellationToken)

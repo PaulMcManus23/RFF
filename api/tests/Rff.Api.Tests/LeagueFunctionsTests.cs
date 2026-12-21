@@ -57,6 +57,7 @@ public class LeagueFunctionsTests
         var season = body.GetProperty("seasons")[0];
         Assert.Equal("alex", season.GetProperty("coachId").GetString());
         Assert.False(season.GetProperty("isAdmin").GetBoolean());
+        Assert.Equal("in-season", season.GetProperty("status").GetString());
     }
 
     [Fact]
@@ -68,7 +69,7 @@ public class LeagueFunctionsTests
         var season = SeasonJson.Read(body.GetRawText());
         Assert.Equal(2030, season.Year);
         Assert.All(season.Coaches, c => Assert.Null(c.Email));
-        Assert.Equal("[2030]", Read(await functions.SeasonsAsync(Request(AlexEmail), Ct)).Body.GetRawText());
+        Assert.Equal("""[{"year":2030,"status":"in-season"}]""", Read(await functions.SeasonsAsync(Request(AlexEmail), Ct)).Body.GetRawText());
     }
 
     [Fact]

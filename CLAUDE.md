@@ -29,6 +29,10 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - Bind to one view-model hook.
   - No calculations, formatting, branching rules or data fetching in the view.
   - Keep components small.
+- **Season in the address** (`src/lib/league/season-scope.ts`):
+  - `?season=2025` names a season; links keep it (`retainSearchParams`). No `?season` means the current season: the newest one in season, in finals or complete (`currentSeason` in `src/lib/rff/seasons.ts`).
+  - Read the season through `useSeason()` (no year) and roles through `useSeasonRole()`. Never read `session.coachId` or `session.isAdmin` directly: roles are per season (`/api/me`).
+  - A league, if one is added, goes beside the season in the address and in this one module, so existing links keep working.
 - Rule variants are strategy maps, for example `scorers: Record<TeamScoring, LineupScorer>`, not `if` chains.
 - Rules are per-season settings (`season.settings`). Never hard-code them.
 
@@ -56,7 +60,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - Agent routes sign in with `AgentTokenSignIn` (hashes in `League:AgentTokenHashes`); an agent is an admin that never sees emails.
   - A tool's errors must be `McpException`s (`RffApiException` is one), or Claude sees only "an error occurred".
 
-Some read-only pages (ladder, rounds, finals, draft, money, history, my-team, rules) still compute in the component. Move that code into hooks when you touch those pages.
+Some read-only pages (finals, money, history, rules) still compute in the component. Move that code into hooks when you touch those pages.
 
 ## Tests
 
@@ -74,7 +78,8 @@ Some read-only pages (ladder, rounds, finals, draft, money, history, my-team, ru
   - `Rff.Data.Tests` run against a real SQL Server named by `RFF_SQL_TESTS` (a connection string without a database). They skip when it isn't set. Each test class makes and drops its own database.
   - Importer tests build a made-up workbook in code (`TestWorkbook.cs`). Never commit a real workbook.
 - Each new page or dialog gets a story in `src/features/rff/pages.stories.tsx`.
-  - Give dialog stories an id ending in `-dialog` so the screenshot script waits for the dialog to open.
+  - Give dialog stories an id ending in `-dialog` so the screenshot script waits for the dialog to open. Menu stories end in `-menu`.
+  - `parameters.years` lists seasons in the switcher; `parameters.chosen` shows one as if picked.
 
 ## Platform
 

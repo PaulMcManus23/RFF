@@ -25,6 +25,9 @@ public sealed class Endpoint(LeagueService league, ISignIn signIn)
     public Task<IActionResult> YearsAsync(HttpRequest request, CancellationToken cancellationToken) =>
         HandleAsync(request, async user => ApiResults.Json(await league.YearsAsync(user, cancellationToken)));
 
+    public Task<IActionResult> SeasonsAsync(HttpRequest request, CancellationToken cancellationToken) =>
+        HandleAsync(request, async user => ApiResults.Json(await league.SeasonsAsync(user, cancellationToken)));
+
     public Task<IActionResult> PreviewPlayersAsync(HttpRequest request, int year, CancellationToken cancellationToken) =>
         HandleAsync(request, async user =>
         {

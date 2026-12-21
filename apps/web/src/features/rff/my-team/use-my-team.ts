@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
+import { useSeasonRole } from '@/lib/league/season-scope'
 import { positionLabel, scoringRule } from '@/lib/rff/compute'
 import {
   defaultLineup,
@@ -12,7 +13,6 @@ import {
   type SubmitLineup,
 } from '@/lib/rff/lineup-rules'
 import type { Round, Season, SlotCode } from '@/lib/rff/types'
-import { useAuthStore } from '@/stores/auth-store'
 
 const keyOf = (p: { player: string; club: string | null }) => (p.player ? `${p.player}|${p.club}` : '')
 
@@ -40,7 +40,7 @@ const groups: { title: string; codes: SlotCode[]; wide: boolean; description: st
 /** My team: name a team for the next round, starting from the team that would otherwise carry over. */
 export function useMyTeam() {
   const query = useSeason()
-  const coachId = useAuthStore((s) => s.session?.coachId ?? '')
+  const coachId = useSeasonRole().coachId ?? ''
   const [picks, setPicks] = useState<string[] | null>(null)
   const submit = useLeagueCommand((g, a: { year: number; lineup: SubmitLineup }) => g.submitLineup(a.year, a.lineup))
   const season = query.data

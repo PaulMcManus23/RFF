@@ -1,6 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { ChevronsUpDown, KeyRound, LogOut, Shirt } from 'lucide-react'
-import { useAuthStore } from '@/stores/auth-store'
+import { ChevronsUpDown, LogOut, Shirt } from 'lucide-react'
 import useDialogState from '@/hooks/use-dialog-state'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -19,15 +18,13 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { SignOutDialog } from '@/components/sign-out-dialog'
-
-const initials = (name: string) => name.slice(0, 2).toUpperCase()
+import { useNavUser } from './use-nav-user'
 
 export function NavUser() {
   const { isMobile } = useSidebar()
   const [open, setOpen] = useDialogState()
-  const session = useAuthStore((s) => s.session)
-  if (!session) return null
-  const role = session.isAdmin ? 'Coach · Admin' : 'Coach'
+  const user = useNavUser()
+  if (!user) return null
 
   return (
     <>
@@ -41,12 +38,12 @@ export function NavUser() {
               >
                 <Avatar className='h-8 w-8 rounded-lg'>
                   <AvatarFallback className='rounded-lg bg-primary/15 font-semibold text-primary'>
-                    {initials(session.name)}
+                    {user.initials}
                   </AvatarFallback>
                 </Avatar>
                 <div className='grid flex-1 text-start text-sm leading-tight'>
-                  <span className='truncate font-semibold'>{session.name}</span>
-                  <span className='truncate text-xs text-muted-foreground'>{role}</span>
+                  <span className='truncate font-semibold'>{user.name}</span>
+                  <span className='truncate text-xs text-muted-foreground'>{user.role}</span>
                 </div>
                 <ChevronsUpDown className='ms-auto size-4' />
               </SidebarMenuButton>
@@ -58,23 +55,23 @@ export function NavUser() {
               sideOffset={4}
             >
               <DropdownMenuLabel className='font-normal'>
-                <span className='font-semibold'>{session.name}</span>
-                <span className='block text-xs text-muted-foreground'>{role}</span>
+                <span className='font-semibold'>{user.name}</span>
+                <span className='block text-xs text-muted-foreground'>{user.role}</span>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuGroup>
-                <DropdownMenuItem asChild>
-                  <Link to='/my-team'>
-                    <Shirt />
-                    My team
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled>
-                  <KeyRound />
-                  Change PIN
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
+              {user.coaches && (
+                <>
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem asChild>
+                      <Link to='/my-team'>
+                        <Shirt />
+                        My team
+                      </Link>
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                </>
+              )}
               <DropdownMenuItem variant='destructive' onClick={() => setOpen(true)}>
                 <LogOut />
                 Sign out

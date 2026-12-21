@@ -1,22 +1,22 @@
 import { useState } from 'react'
 import { useSeason } from '@/lib/league/hooks'
+import { useSeasonRole } from '@/lib/league/season-scope'
 import { listSummary, type PoolPlayer } from '@/lib/rff/list-rules'
-import { useAuthStore } from '@/stores/auth-store'
 
 export type ListDialog = { out?: string; incoming?: PoolPlayer } | null
 
 /** Lists page: whose list is being managed and which change dialog is open. */
 export function useListsPage() {
   const query = useSeason()
-  const session = useAuthStore((s) => s.session)
+  const role = useSeasonRole()
   const [managed, setManaged] = useState<string | null>(null)
   const [dialog, setDialog] = useState<ListDialog>(null)
 
   const season = query.data
-  if (!season || !session) return { ready: false as const, isLoading: query.isLoading, error: query.error }
+  if (!season) return { ready: false as const, isLoading: query.isLoading, error: query.error }
 
-  const isAdmin = session.isAdmin
-  const ownId = season.coaches.some((c) => c.id === session.coachId) ? session.coachId : null
+  const isAdmin = role.isAdmin
+  const ownId = season.coaches.some((c) => c.id === role.coachId) ? role.coachId : null
   // Admins can manage anyone's list; a coach only their own.
   const coachId = (isAdmin && managed) || ownId || (isAdmin ? season.coaches[0]?.id ?? null : null)
   const summary = coachId ? listSummary(season, coachId) : null

@@ -1,8 +1,13 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { z } from 'zod'
+import {
+  createFileRoute,
+  redirect,
+  retainSearchParams,
+} from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
 import { authProvider } from '@/lib/auth'
-import { AuthenticatedLayout } from '@/components/layout/authenticated-layout'
+import { SignedInLayout } from '@/components/layout/signed-in-layout'
 
 /** The stored session, or one the sign-in provider can restore (e.g. after an SSO redirect). */
 async function currentSession() {
@@ -19,11 +24,17 @@ async function currentSession() {
 }
 
 export const Route = createFileRoute('/_authenticated')({
+  // ?season=2025 shows a past (or coming) season; links keep it until the switcher changes it.
+  // No season in the address means the current season.
+  validateSearch: z.object({ season: z.number().int().optional() }),
+  search: { middlewares: [retainSearchParams(['season'])] },
   // Everything needs a signed-in coach (decision 3).
   beforeLoad: async ({ location }) => {
     if (!(await currentSession())) {
       throw redirect({ to: '/sign-in', search: { redirect: location.href } })
     }
   },
-  component: AuthenticatedLayout,
+  component: function SignedIn() {
+    return <SignedInLayout season={Route.useSearch().season} />
+  },
 })

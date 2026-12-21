@@ -14,6 +14,7 @@ import { ListsPage } from './lists'
 import { MoneyPage } from './money'
 import { MyTeamPage } from './my-team'
 import { RulesPage } from './rules'
+import { RoundsPage } from './rounds'
 import { ScoresPage } from './scores'
 
 // Full pages rendered against the fictional demo season (see .storybook/preview.tsx).
@@ -32,6 +33,32 @@ type Story = StoryObj
 export const Ladder: Story = {
   parameters: { path: '/' },
   render: () => <LadderPage />,
+}
+export const PastSeason: Story = {
+  name: 'Past season',
+  parameters: { path: '/', years: [2024, 2025, 2026], chosen: 2025 },
+  render: () => <LadderPage />,
+}
+export const SeasonSwitcherMenu: Story = {
+  name: 'Season switcher menu',
+  parameters: { path: '/', years: [2024, 2025, 2026] },
+  render: () => <LadderPage />,
+  play: async ({ canvas, userEvent }) => {
+    // On a phone the sidebar is closed: open it first (it opens in a sheet outside the canvas).
+    await canvas.findByRole('heading', { name: 'Ladder' })
+    if (!canvas.queryByRole('button', { name: 'Switch season' }))
+      await userEvent.click(canvas.getByRole('button', { name: 'Toggle Sidebar' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Switch season' }))
+  },
+}
+export const LadderBeforeTheSeason: Story = {
+  name: 'Ladder before the season',
+  parameters: { path: '/', season: demoSetupSeason() },
+  render: () => <LadderPage />,
+}
+export const Rounds: Story = {
+  parameters: { path: '/rounds' },
+  render: () => <RoundsPage />,
 }
 export const Finals: Story = {
   parameters: { path: '/finals' },

@@ -6,6 +6,7 @@ import type { Match, Season } from '@/lib/rff/types'
 import { Card, CardContent } from '@/components/ui/card'
 import { CoachAvatar } from '../components/coach-avatar'
 import { MatchCard } from '../components/match-card'
+import { NotStarted } from '../components/not-started'
 import { PageShell } from '../components/page-shell'
 
 function BracketGame({ season, match, note }: { season: Season; match: Match; note: string }) {
@@ -35,6 +36,12 @@ function BracketGame({ season, match, note }: { season: Season; match: Match; no
 export function FinalsPage() {
   const { data: season, isLoading, error } = useSeason()
   if (!season) return <PageShell title='Finals' loading={isLoading} error={error} />
+  if (!season.rounds.some((r) => r.stage === 'regular'))
+    return (
+      <PageShell title='Finals' description='Top 4, page playoff. The format is a season setting.'>
+        <NotStarted message={`The ${season.season} finals follow the regular season.`} />
+      </PageShell>
+    )
   const wk1 = season.rounds.find((r) => r.stage === 'finals1')
   const pf = season.rounds.find((r) => r.stage === 'prelim')
   const gf = season.rounds.find((r) => r.stage === 'grand')

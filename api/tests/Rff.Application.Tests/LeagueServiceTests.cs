@@ -91,6 +91,7 @@ public class LeagueServiceTests
         Assert.Equal(Alex.Email, next.Coaches.Single(c => c.Id == "alex").Email);
         Assert.True(next.Coaches.Single(c => c.Id == "billie").IsAdmin);
         Assert.Equal([2030, 2031], await service.YearsAsync(Alex, Ct));
+        Assert.Equal([new SeasonSummary(2030, SeasonStatus.InSeason), new SeasonSummary(2031, SeasonStatus.Setup)], await service.SeasonsAsync(Alex, Ct));
         await Assert.ThrowsAsync<ConflictException>(() => service.CreateSeasonAsync(2030, Billie, new CreateSeason(2031, ["alex", "billie"], [], true, false), Ct));
     }
 
@@ -99,7 +100,7 @@ public class LeagueServiceTests
     {
         var profile = await service.ProfileAsync(Billie, Ct);
         Assert.True(profile.IsMember);
-        Assert.Equal([new MySeason(2030, "billie", true)], profile.Seasons);
+        Assert.Equal([new MySeason(2030, SeasonStatus.InSeason, "billie", true)], profile.Seasons);
         Assert.False((await service.ProfileAsync(Stranger, Ct)).IsMember);
     }
 

@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
+import { useSeasonRole } from '@/lib/league/season-scope'
 import { scoreLineup, scoringRule } from '@/lib/rff/compute'
 import { effectiveLineup, isNamed } from '@/lib/rff/lineup-rules'
 import type { ScoreEdit } from '@/lib/rff/season-commands'
 import type { Round, Season, Slot } from '@/lib/rff/types'
-import { useAuthStore } from '@/stores/auth-store'
 
 type Side = 'home' | 'away'
 type Edits = Record<string, Omit<ScoreEdit, 'match' | 'side' | 'slot'>>
@@ -21,13 +21,15 @@ export function defaultRound(season: Season) {
 /** Score entry: any coach edits points for an open round; admins also rule DNP and lock rounds. */
 export function useScoreEntry() {
   const query = useSeason()
-  const isAdmin = useAuthStore((s) => s.session?.isAdmin ?? false)
+  const { isAdmin } = useSeasonRole()
   const [roundNo, setRoundNo] = useState<number | null>(null)
   const [edits, setEdits] = useState<Edits>({})
   const save = useLeagueCommand((g, a: { year: number; round: number; edits: ScoreEdit[] }) => g.saveScores(a.year, a.round, a.edits))
   const lock = useLeagueCommand((g, a: { year: number; round: number; locked: boolean }) => g.setRoundLock(a.year, a.round, a.locked))
   const season = query.data
-  if (!season) return { ready: false as const, isLoading: query.isLoading, error: query.error }
+  if (!season) return { ready: false as const, isLoading: query.isLoading, error: query.error, notStarted: null }
+  if (!season.rounds.length)
+    return { ready: false as const, isLoading: false, error: null, notStarted: `${season.season} has no rounds to score yet.` }
 
   const current = roundNo ?? defaultRound(season)
   const round = season.rounds.find((r) => r.round === current)!

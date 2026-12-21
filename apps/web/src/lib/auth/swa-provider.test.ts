@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CURRENT_SEASON } from '@/lib/league/hooks'
 import { NotLinkedError, swaProvider } from './swa-provider'
 
 const reply = (status: number, body?: unknown) =>
@@ -12,14 +11,15 @@ const reply = (status: number, body?: unknown) =>
 describe('Static Web Apps sign-in', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('restores the coach the API links the sign-in to for this season', async () => {
+  it('restores the coach the API links the sign-in to in each season', async () => {
     reply(200, {
       email: 'alex@example.com',
       name: 'Alex S',
       isMember: true,
       seasons: [
-        { year: CURRENT_SEASON - 1, coachId: 'old', isAdmin: false },
-        { year: CURRENT_SEASON, coachId: 'alex', isAdmin: true },
+        { year: 2030, status: 'complete', coachId: 'old', isAdmin: false },
+        { year: 2031, status: 'in-season', coachId: 'alex', isAdmin: true },
+        { year: 2032, status: 'setup', isAdmin: true },
       ],
     })
 
@@ -28,6 +28,11 @@ describe('Static Web Apps sign-in', () => {
       name: 'Alex S',
       isAdmin: true,
       token: '',
+      seasons: [
+        { year: 2030, coachId: 'old', isAdmin: false },
+        { year: 2031, coachId: 'alex', isAdmin: true },
+        { year: 2032, coachId: null, isAdmin: true },
+      ],
     })
   })
 

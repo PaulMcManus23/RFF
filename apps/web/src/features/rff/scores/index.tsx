@@ -2,13 +2,19 @@ import { Lock, LockOpen, Save } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { NotStarted } from '../components/not-started'
 import { PageShell } from '../components/page-shell'
 import { MatchScoreCard } from './components/match-score-card'
 import { useScoreEntry } from './use-score-entry'
 
 export function ScoresPage() {
   const vm = useScoreEntry()
-  if (!vm.ready) return <PageShell title='Enter scores' loading={vm.isLoading} error={vm.error} />
+  if (!vm.ready)
+    return (
+      <PageShell title='Enter scores' loading={vm.isLoading} error={vm.error}>
+        {vm.notStarted && <NotStarted message={vm.notStarted} />}
+      </PageShell>
+    )
   return (
     <PageShell
       title='Enter scores'

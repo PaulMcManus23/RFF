@@ -19,6 +19,7 @@ internal static partial class Cli
     private const string Usage = """
         rff import-workbook <workbook.xlsx> --year <year> [--people <people.json>] [--out <folder>]
             Reads a season workbook into season-<year>.json and season-<year>.expected.json.
+            Also rewrites seasons.json, the list of years exported to that folder.
             people.json maps a coach name to a person id when a name is spelt differently between years.
         rff migrate [--connection <sql>]
             Brings the database schema up to date.
@@ -83,11 +84,24 @@ internal static partial class Cli
         Directory.CreateDirectory(output);
         File.WriteAllText(Path.Combine(output, $"season-{year}.json"), SeasonJson.Write(result.Season));
         File.WriteAllText(Path.Combine(output, $"season-{year}.expected.json"), JsonSerializer.Serialize(result.Expected, SeasonJson.Options));
+        WriteSeasonIndex(output);
         Console.WriteLine($"Wrote season-{year}.json and season-{year}.expected.json to {Path.GetFullPath(output)}.");
         foreach (var note in result.Notes)
         {
             Console.WriteLine($"  {note}");
         }
+    }
+
+    /// <summary>seasons.json: the years exported to a folder, which the preview build's season switcher lists.</summary>
+    private static void WriteSeasonIndex(string output)
+    {
+        var years = Directory.EnumerateFiles(output, "season-*.json")
+            .Select(Path.GetFileNameWithoutExtension)
+            .Select(name => int.TryParse(name!["season-".Length..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var y) ? y : 0)
+            .Where(y => y > 0)
+            .Order()
+            .ToArray();
+        File.WriteAllText(Path.Combine(output, "seasons.json"), JsonSerializer.Serialize(years));
     }
 
     private static async Task LoadAsync(IReadOnlyList<string> files, Dictionary<string, string> options)

@@ -18,6 +18,10 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   }
 })
 
+vi.mock('@/lib/league/season-scope', () => ({
+  useSeasonRole: () => ({ coachId: 'alex', isAdmin: false }),
+}))
+
 vi.mock('@/context/theme-provider', () => ({
   useTheme: () => ({ setTheme: mocks.setTheme }),
 }))

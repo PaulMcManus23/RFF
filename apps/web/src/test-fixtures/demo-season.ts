@@ -183,10 +183,21 @@ season.audit.sort((a, b) => b.at.localeCompare(a.at))
 
 export const demoSeason: Season = season
 
-/** A fresh in-memory gateway over a copy of the demo season, acting as Alex (an admin). */
-export function createDemoGateway(overrides: Partial<Season> = {}) {
+/**
+ * A fresh in-memory gateway over a copy of the demo season (with any overrides), acting as Alex (an
+ * admin). Other years in `years` are played-out copies of it, for the season switcher.
+ */
+export function createDemoGateway(
+  overrides: Partial<Season> = {},
+  { years }: { years?: number[] } = {}
+) {
+  const main = overrides.season ?? demoSeason.season
   return createPreviewGateway({
-    load: async () => ({ ...structuredClone(demoSeason), ...overrides }),
+    load: async (year) =>
+      year === main
+        ? { ...structuredClone(demoSeason), ...overrides }
+        : { ...structuredClone(demoSeason), season: year, status: 'complete' },
+    years: async () => years ?? [main],
     currentUser: () => 'Alex',
     now: () => new Date('2026-08-20T10:00:00Z'),
   })

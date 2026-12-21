@@ -14,7 +14,9 @@ import { LayoutProvider } from '@/context/layout-provider'
 import { AuthenticatedLayout } from '@/components/layout/authenticated-layout'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { createDemoGateway, demoSeason } from '@/test-fixtures/demo-season'
+import { ChosenSeasonProvider } from '@/lib/league/chosen-season'
 import { LeagueGatewayProvider } from '@/lib/league/gateway-context'
+import { SEASONS_KEY } from '@/lib/league/season-scope'
 import '../src/styles/index.css'
 
 /**
@@ -22,6 +24,8 @@ import '../src/styles/index.css'
  * render without an API), a memory router (so <Link> works), and the app's providers.
  * Set parameters.app = true to render a story inside the app's layout (sidebar and all), and
  * parameters.path to the page's URL so the sidebar marks it as the current page.
+ * parameters.years lists the seasons in the switcher (other years are played-out copies), and
+ * parameters.chosen shows one of them as if picked in the switcher.
  */
 const withApp: Decorator = (Story, ctx) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
@@ -29,13 +33,22 @@ const withApp: Decorator = (Story, ctx) => {
   // parameters.season swaps in another made-up season (the draft stories use one at draft time).
   const season = ctx.parameters.season ?? demoSeason
   qc.setQueryData(['season', season.season], season)
-  const gateway = createDemoGateway(season === demoSeason ? {} : season)
-  const content = ctx.parameters.app ? (
-    <AuthenticatedLayout>
-      <Story />
-    </AuthenticatedLayout>
-  ) : (
-    <Story />
+  const years: number[] = ctx.parameters.years ?? [season.season]
+  qc.setQueryData(
+    SEASONS_KEY,
+    years.map((year) => ({ year, status: year === season.season ? season.status : 'complete' }))
+  )
+  const gateway = createDemoGateway(season === demoSeason ? {} : season, { years })
+  const content = (
+    <ChosenSeasonProvider year={ctx.parameters.chosen}>
+      {ctx.parameters.app ? (
+        <AuthenticatedLayout>
+          <Story />
+        </AuthenticatedLayout>
+      ) : (
+        <Story />
+      )}
+    </ChosenSeasonProvider>
   )
   const root = createRootRoute({ component: () => content })
   const router = createRouter({
