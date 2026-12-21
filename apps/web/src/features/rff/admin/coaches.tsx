@@ -35,8 +35,8 @@ export function AdminCoachesPage() {
           <CardHeader>
             <CardTitle>Signing in</CardTitle>
             <CardDescription>
-              Coaches sign in with Microsoft, Google or an email code. Linking an email here ties that sign-in to the
-              coach. Emails stay in Azure, never in the code repo.
+              Coaches sign in with a Microsoft account. Linking its email here ties that sign-in to the coach in
+              every season. Emails stay in Azure, never in the code repo.
             </CardDescription>
           </CardHeader>
         </Card>
