@@ -13,7 +13,7 @@ namespace Rff.Domain.Tests;
 /// </summary>
 public class WorkbookReplayTests
 {
-    public static TheoryData<int> Years => [2024, 2025, 2026];
+    public static TheoryData<int> Years => [2021, 2022, 2023, 2024, 2025, 2026];
 
     [Theory]
     [MemberData(nameof(Years))]

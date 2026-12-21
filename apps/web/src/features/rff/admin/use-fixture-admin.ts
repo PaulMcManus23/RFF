@@ -47,7 +47,6 @@ export function toLocalInput(iso: string | undefined): string {
 /** A datetime-local value (the admin's own time zone) as an ISO time; empty clears it. */
 export const fromLocalInput = (value: string): string | null => (value ? new Date(value).toISOString() : null)
 
-const WEEK = 7 * 24 * 60 * 60 * 1000
 
 type RoundTimes = { aflRound: number; locksAt: string }
 
@@ -56,15 +55,16 @@ type RoundTimes = { aflRound: number; locksAt: string }
  * has one. AFL rounds don't all start on the same night, so the admin checks and adjusts.
  */
 export function fillWeekly(times: RoundTimes[]): RoundTimes[] {
-  let last: number | null = null
+  let last: Date | null = null
   return times.map((t) => {
     if (t.locksAt) {
-      last = new Date(t.locksAt).getTime()
+      last = new Date(t.locksAt)
       return t
     }
     if (last === null) return t
-    last += WEEK
-    return { ...t, locksAt: toLocalInput(new Date(last).toISOString()) }
+    // Calendar days, not hours: the lockout keeps its local time when daylight saving changes.
+    last.setDate(last.getDate() + 7)
+    return { ...t, locksAt: toLocalInput(last.toISOString()) }
   })
 }
 
