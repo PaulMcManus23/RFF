@@ -46,7 +46,7 @@ function ImportForm({ season, onClose }: { season: Season; onClose: () => void }
             value={vm.text}
             onChange={(e) => vm.setText(e.target.value)}
             rows={7}
-            className='font-mono text-xs'
+            className='max-h-64 font-mono text-xs'
             placeholder={PLACEHOLDER}
             aria-label='Club lists'
           />
