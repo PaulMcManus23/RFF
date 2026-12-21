@@ -86,7 +86,6 @@ export function useFixtureAdmin() {
   const count = rounds ?? (regular.length || DEFAULT_ROUNDS)
   const coaches = season.coaches.length
   const fixed = fixtureFixed(season)
-  const evenCoaches = coaches >= 2 && coaches % 2 === 0
   const next = nextFinal(season)
   const name = finalName ?? (next.stage ? defaultFinalName(next.stage) : '')
   const games = (r: Round) => r.matches.map((m, i) => ({ key: i, label: matchLabel(season, m) }))
@@ -121,7 +120,7 @@ export function useFixtureAdmin() {
         : regular.length
           ? 'Remaking the fixture replaces the draw, and any teams already named for it.'
           : 'Everyone plays everyone in turn. You can remake it until the season starts.',
-      canMake: !fixed && evenCoaches && !make.isPending,
+      canMake: !fixed && coaches >= 2 && !make.isPending,
       makeLabel: regular.length ? 'Remake fixture' : 'Make fixture',
       make: async () => {
         try {

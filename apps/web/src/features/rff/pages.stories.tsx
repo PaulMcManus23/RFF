@@ -199,6 +199,14 @@ export const AdminFixtureMade: Story = {
   },
   render: () => <AdminFixturePage />,
 }
+export const AdminFixtureWithByes: Story = {
+  name: 'Admin fixture with byes',
+  parameters: {
+    path: '/admin/fixture',
+    season: makeFixture({ ...demoSetupSeason(), coaches: demoSetupSeason().coaches.slice(0, 7) }, 21).season,
+  },
+  render: () => <AdminFixturePage />,
+}
 export const AdminFixtureFinals: Story = {
   name: 'Admin fixture finals',
   // Every regular round and two finals weeks played (round 21 scored like round 14, the same

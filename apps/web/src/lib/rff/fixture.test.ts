@@ -3,7 +3,7 @@ import { demoSeason } from '@/test-fixtures/demo-season'
 import { CommandError } from './command'
 import { aflRoundOf, fixtureSummary, makeFixture, nextFinalsStage, roundRobin, scheduleFinals, setLockouts } from './fixture'
 import { finalsFormat, placings } from './finals'
-import { ladder } from './compute'
+import { coachesIn, ladder } from './compute'
 import { saveSettings } from './season-commands'
 import type { Round, Season } from './types'
 
@@ -51,6 +51,31 @@ describe('round robin', () => {
     expect(r2.matches.map((m) => `${m.home}-${m.away}`)).toEqual(['g-a', 'h-f', 'b-e', 'c-d'])
   })
 
+  it('gives an odd number of coaches a bye each, every cycle', () => {
+    const seven = ids.slice(0, 7)
+    const rounds = roundRobin(seven, 14)
+    for (const r of rounds) {
+      expect(r.matches.flatMap(coachesIn).sort()).toEqual(seven)
+      expect(r.matches.map((m) => m.away === null)).toEqual([false, false, false, true])
+    }
+    for (const cycle of [rounds.slice(0, 7), rounds.slice(7)]) {
+      const games = cycle.flatMap((r) => r.matches)
+      expect(games.filter((m) => m.away === null).map((m) => m.home).sort()).toEqual(seven)
+      expect(new Set(games.filter((m) => m.away !== null).map((m) => pair(m.home, m.away!))).size).toBe(21)
+    }
+    for (const id of seven) expect(rounds.flatMap((r) => r.matches).filter((m) => m.home === id && m.away !== null)).toHaveLength(6)
+  })
+
+  it('makes the same draw with byes as the API', () => {
+    // Mirrored in api/tests/Rff.Domain.Tests/FixtureTests.cs.
+    const draw = roundRobin(ids.slice(0, 5), 3).map((r) => r.matches.map((m) => `${m.home}-${m.away ?? 'bye'}`))
+    expect(draw).toEqual([
+      ['b-e', 'c-d', 'a-bye'],
+      ['e-a', 'b-c', 'd-bye'],
+      ['a-d', 'e-c', 'b-bye'],
+    ])
+  })
+
   it('numbers and names regular rounds, with no teams named yet', () => {
     const [first] = roundRobin(ids, 1)
     expect(first).toMatchObject({ round: 1, stage: 'regular', name: 'Round 1' })
@@ -61,7 +86,10 @@ describe('round robin', () => {
     expect(fixtureSummary(8, 21)).toBe('Everyone plays everyone 3 times.')
     expect(fixtureSummary(8, 15)).toBe('Everyone plays everyone twice, then 1 more round.')
     expect(fixtureSummary(8, 5)).toBe('5 of the 7 rounds it takes for everyone to play everyone once.')
-    expect(fixtureSummary(7, 21)).toBe('A fixture needs an even number of coaches.')
+    expect(fixtureSummary(7, 21)).toBe('Everyone plays everyone 3 times, with 3 byes each.')
+    expect(fixtureSummary(11, 12)).toBe('Everyone plays everyone once, with 1 bye each, then 1 more round.')
+    expect(fixtureSummary(7, 5)).toBe('5 of the 7 rounds it takes for everyone to play everyone once, with one coach on a bye each round.')
+    expect(fixtureSummary(1, 21)).toBe('A fixture needs at least 2 coaches.')
   })
 })
 
@@ -85,8 +113,8 @@ describe('making the fixture', () => {
     expect(makeFixture({ ...setup, status: 'in-season' }, 21).season.rounds).toHaveLength(21)
   })
 
-  it('needs an even number of coaches and a sensible number of rounds', () => {
-    expect(() => makeFixture({ ...setup, coaches: setup.coaches.slice(0, 7) }, 21)).toThrow(/even number of coaches; 2026 has 7/)
+  it('needs two coaches and a sensible number of rounds', () => {
+    expect(() => makeFixture({ ...setup, coaches: setup.coaches.slice(0, 1) }, 21)).toThrow(/at least 2 coaches; 2026 has 1/)
     expect(() => makeFixture(setup, 0)).toThrow(CommandError)
     expect(() => makeFixture(setup, 41)).toThrow(/between 1 and 40/)
   })

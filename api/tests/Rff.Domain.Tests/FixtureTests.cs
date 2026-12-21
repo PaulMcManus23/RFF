@@ -41,6 +41,29 @@ public class FixtureTests
     }
 
     [Fact]
+    public void An_odd_number_of_coaches_have_a_bye_each_every_cycle()
+    {
+        var seven = Eight[..7];
+        var rounds = Fixture.RoundRobin(seven, 14);
+        Assert.All(rounds, r => Assert.Equal(seven, r.Matches.SelectMany(m => m.Coaches).Order(StringComparer.Ordinal)));
+        Assert.All(rounds, r => Assert.Equal([false, false, false, true], r.Matches.Select(m => m.IsBye)));
+        Assert.All(rounds.Chunk(7), cycle =>
+        {
+            var games = cycle.SelectMany(r => r.Matches).ToLookup(m => m.IsBye);
+            Assert.Equal(seven, games[true].Select(m => m.Home).Order(StringComparer.Ordinal));
+            Assert.Equal(21, games[false].Select(Pair).Distinct().Count());
+        });
+        Assert.All(seven, id => Assert.Equal(6, rounds.SelectMany(r => r.Matches).Count(m => m.Home == id && !m.IsBye)));
+    }
+
+    [Fact]
+    public void The_draw_with_byes_matches_the_web_apps()
+    {
+        var rounds = Fixture.RoundRobin(Eight[..5], 3).Select(r => string.Join(' ', r.Matches.Select(m => $"{m.Home}-{m.Away ?? "bye"}")));
+        Assert.Equal(["b-e c-d a-bye", "e-a b-c d-bye", "a-d e-c b-bye"], rounds);
+    }
+
+    [Fact]
     public void The_fixture_is_made_before_the_season_starts_and_can_be_remade()
     {
         var result = new MakeFixture(6).Apply(Setup());
@@ -62,10 +85,10 @@ public class FixtureTests
         Assert.Throws<CommandException>(() => new MakeFixture(rounds).Apply(Setup()));
 
     [Fact]
-    public void A_fixture_needs_an_even_number_of_coaches()
+    public void A_fixture_needs_two_coaches()
     {
-        var season = Setup() with { Coaches = [.. Setup().Coaches.Take(3)] };
-        Assert.Equal("A fixture needs an even number of coaches; 2031 has 3.", Assert.Throws<CommandException>(() => new MakeFixture(6).Apply(season)).Message);
+        var season = Setup() with { Coaches = [.. Setup().Coaches.Take(1)] };
+        Assert.Equal("A fixture needs at least 2 coaches; 2031 has 1.", Assert.Throws<CommandException>(() => new MakeFixture(6).Apply(season)).Message);
     }
 
     [Fact]

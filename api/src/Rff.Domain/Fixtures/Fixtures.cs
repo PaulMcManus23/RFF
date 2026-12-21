@@ -23,29 +23,41 @@ public static class Fixture
     /// A round robin (circle method): the first coach stays put and the rest rotate, so everyone
     /// plays everyone once every <c>coaches - 1</c> rounds. The first coach swaps home and away
     /// every other round, and each repeat of the cycle swaps every game, so home games even out.
+    /// An odd number of coaches adds an empty place to the circle. Whoever meets it has a bye, listed
+    /// last in the round, so everyone has one bye every cycle of <c>coaches</c> rounds.
     /// </summary>
     public static IReadOnlyList<Round> RoundRobin(IReadOnlyList<string> coachIds, int rounds)
     {
-        var n = coachIds.Count;
-        var fixedCoach = coachIds[0];
-        var rest = coachIds.Skip(1).ToList();
+        List<string?> places = [.. coachIds];
+        if (places.Count % 2 == 1)
+        {
+            places.Add(null);
+        }
+
+        var n = places.Count;
+        var fixedCoach = places[0];
+        var rest = places.Skip(1).ToList();
         return [.. Enumerable.Range(0, rounds).Select(r =>
         {
             var cycle = r / (n - 1);
             var turn = r % (n - 1);
-            List<string> order = [fixedCoach, .. rest.Skip(rest.Count - turn), .. rest.Take(rest.Count - turn)];
+            List<string?> order = [fixedCoach, .. rest.Skip(rest.Count - turn), .. rest.Take(rest.Count - turn)];
             var matches = Enumerable.Range(0, n / 2).Select(i =>
             {
                 var swap = (i == 0 && turn % 2 == 1) != (cycle % 2 == 1);
                 var (home, away) = (order[i], order[n - 1 - i]);
-                return swap ? Game(away, home) : Game(home, away);
+                return (home, away) switch
+                {
+                    ({ } h, { } a) => swap ? Game(a, h) : Game(h, a),
+                    _ => Game((home ?? away)!, null),
+                };
             });
-            return new Round(r + 1, Stage.Regular, Invariant($"Round {r + 1}"), [.. matches]);
+            return new Round(r + 1, Stage.Regular, Invariant($"Round {r + 1}"), [.. matches.OrderBy(m => m.IsBye)]);
         })];
     }
 
-    /// <summary>A game with no teams named yet.</summary>
-    public static Match Game(string home, string away) => new(home, away, [], []);
+    /// <summary>A game, or a bye, with no teams named yet.</summary>
+    public static Match Game(string home, string? away) => new(home, away, [], []);
 
     /// <summary>The finals week to schedule next, or null when they are all scheduled.</summary>
     /// <exception cref="CommandException">The season's finals format isn't available.</exception>
@@ -96,9 +108,9 @@ public sealed record MakeFixture(int Rounds) : ISeasonCommand
         }
 
         var n = season.Coaches.Count;
-        if (n < 2 || n % 2 != 0)
+        if (n < 2)
         {
-            throw new CommandException(Fixture.Invariant($"A fixture needs an even number of coaches; {season.Year} has {n}."));
+            throw new CommandException(Fixture.Invariant($"A fixture needs at least 2 coaches; {season.Year} has {n}."));
         }
 
         var rounds = Fixture.RoundRobin([.. season.Coaches.Select(c => c.Id)], Rounds);
