@@ -81,6 +81,27 @@ public class SqlSeasonStoreTests(SqlDatabase database) : IClassFixture<SqlDataba
     }
 
     [Fact]
+    public async Task Stats_are_stored_with_the_points_worked_out_from_them()
+    {
+        SqlDatabase.SkipWithoutServer();
+        var stored = await store.AddAsync(Fresh() with { Settings = CreateSeason.DefaultSettings, LockedRounds = [] }, Token);
+        var updated = SeasonCommandRunner.Run(
+            stored.Season,
+            new SaveScores(3, [
+                new ScoreEdit(0, MatchSide.Home, 0) { Stats = new Dictionary<Stat, int> { [Stat.Goals] = 4, [Stat.Behinds] = 0 } },
+                new ScoreEdit(0, MatchSide.Home, 7) { Stats = new Dictionary<Stat, int> { [Stat.Hitouts] = 25, [Stat.Marks] = 3 } },
+            ]),
+            "Billie",
+            At.AddDays(1));
+
+        await store.SaveAsync(stored, updated, Token);
+        var read = await store.GetAsync(updated.Year, Token);
+
+        SameSeason.Equal(updated, read!.Season);
+        Assert.Equal(31, read.Season.Rounds.First(r => r.Number == 3).Matches[0].HomeLineup[7].Points);
+    }
+
+    [Fact]
     public async Task Every_part_of_a_season_can_change_in_one_save()
     {
         SqlDatabase.SkipWithoutServer();

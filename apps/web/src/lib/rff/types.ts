@@ -1,6 +1,22 @@
 export type Position = 'F' | 'M' | 'T' | 'R'
 export type SlotCode = Position | 'EF' | 'EM' | 'ET' | 'ER'
 
+/** A stat a player records in a game. Each season sets what one is worth at each position. */
+export type Stat = 'goals' | 'behinds' | 'disposals' | 'tackles' | 'hitouts' | 'marks'
+
+/** Some of a player's stats (or what each stat is worth). A stat left out is nothing. */
+export type StatLine = Partial<Record<Stat, number>>
+
+/** What each stat is worth at each position. */
+export type StatPoints = Record<Position, StatLine>
+
+/**
+ * How scores are entered for a season.
+ * - points: each player's fantasy points (seasons kept in a workbook)
+ * - stats: each player's stats; points come from the season's statPoints
+ */
+export type ScoreEntry = 'points' | 'stats'
+
 export type Slot = {
   pos: SlotCode
   player: string
@@ -10,6 +26,8 @@ export type Slot = {
   /** Admin ruling: treat as not played even if a score is recorded. */
   dnp?: boolean
   note?: string
+  /** The player's stats, when the season enters stats (points are worked out from them). */
+  stats?: StatLine
 }
 
 export type Match = {
@@ -91,6 +109,8 @@ export type SeasonSettings = {
   teamScoring: TeamScoring
   changesAllowed: number
   slots: SlotCode[]
+  scoreEntry: ScoreEntry
+  statPoints: StatPoints
 }
 
 export type HonourRollEntry = {

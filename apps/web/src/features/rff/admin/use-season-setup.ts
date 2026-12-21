@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
 import { money, statusLabels } from '@/lib/rff/labels'
-import type { Position, SeasonSettings, SeasonStatus, SlotCode } from '@/lib/rff/types'
+import { scoringFixed, STATS, statLabels } from '@/lib/rff/stat-scoring'
+import type { Position, ScoreEntry, SeasonSettings, SeasonStatus, SlotCode, Stat, StatLine } from '@/lib/rff/types'
 
 const POSITIONS: { pos: Position; label: string }[] = [
   { pos: 'F', label: 'Forwards' },
@@ -15,6 +16,12 @@ const EMERGENCIES: SlotCode[] = ['EF', 'EM', 'ET', 'ER']
 export function slotsFrom(counts: Record<Position, number>, emergencies: boolean): SlotCode[] {
   const starters = POSITIONS.flatMap(({ pos }) => Array<SlotCode>(Math.max(0, counts[pos])).fill(pos))
   return emergencies ? [...starters, ...EMERGENCIES] : starters
+}
+
+/** A stat's worth as typed: nothing is left out rather than stored as 0. */
+const worth = (line: StatLine, stat: Stat, n: number): StatLine => {
+  const { [stat]: _, ...rest } = line
+  return n ? { ...rest, [stat]: n } : rest
 }
 
 type SaveArgs = { year: number; settings: SeasonSettings; status: SeasonStatus }
@@ -38,6 +45,7 @@ export function useSeasonSetup() {
   const pool = season.coaches.length * s.entryFee
   const prizePool = pool - regularRounds * s.sowAmount
   const splitTotal = Math.round(s.prizeSplit.reduce((a, b) => a + b, 0) * 100)
+  const fixed = scoringFixed(season.status)
 
   return {
     ready: true as const,
@@ -91,6 +99,29 @@ export function useSeasonSetup() {
           ? 'Competes with the starters at its position: the top scores count.'
           : 'Comes in for the first starter at that position who doesn\u2019t play.',
       setEmergencies: (on: boolean) => set('slots', slotsFrom(counts, on)),
+    },
+    scoring: {
+      fixed,
+      entry: s.scoreEntry,
+      setEntry: (v: string) => set('scoreEntry', v as ScoreEntry),
+      entryOptions: [
+        { value: 'stats', label: 'Stats: enter goals, tackles and so on; points are worked out' },
+        { value: 'points', label: 'Points: enter each player\u2019s points' },
+      ],
+      stats: STATS.map((stat) => ({ key: stat, label: statLabels[stat].many.replace(/^./, (c) => c.toUpperCase()) })),
+      positions: POSITIONS.map(({ pos, label }) => ({
+        pos,
+        label,
+        values: STATS.map((stat) => ({
+          key: stat,
+          label: `${label}: points per ${statLabels[stat].one}`,
+          value: s.statPoints[pos]?.[stat] ?? 0,
+          set: (n: number) => set('statPoints', { ...s.statPoints, [pos]: worth(s.statPoints[pos] ?? {}, stat, n) }),
+        })),
+      })),
+      help: fixed
+        ? `Fixed for ${season.season}: player scoring can only change before the season starts, so every round is scored the same way.`
+        : 'A stat left at 0 doesn\u2019t score at that position, and isn\u2019t asked for. Fixed once the season starts.',
     },
     completeWarning:
       season.status === 'complete'

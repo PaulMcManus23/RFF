@@ -2,6 +2,7 @@
 import { useAuthStore } from '@/stores/auth-store'
 import { authProvider } from '@/lib/auth'
 import { fromJson } from '@/lib/rff/season-json'
+import { STANDARD_STAT_POINTS } from '@/lib/rff/stat-scoring'
 import type { Season } from '@/lib/rff/types'
 import type { LeagueGateway } from './gateway'
 import { createHttpGateway } from './http-gateway'
@@ -11,7 +12,10 @@ import { createPreviewGateway } from './preview-gateway'
 async function loadSeasonJson(year: number): Promise<Season> {
   const res = await fetch(`${import.meta.env.BASE_URL}data/season-${year}.json`)
   if (!res.ok) throw new Error(`No data for ${year}. Run the importer first.`)
-  return fromJson(await res.json())
+  const season = fromJson(await res.json())
+  // Exports made before stats existed: those seasons took points, at the standard values.
+  const { scoreEntry = 'points', statPoints = STANDARD_STAT_POINTS } = season.settings as Partial<Season['settings']>
+  return { ...season, settings: { ...season.settings, scoreEntry, statPoints } }
 }
 
 /** Preview data: the years the importer exported (seasons.json beside the season files). */

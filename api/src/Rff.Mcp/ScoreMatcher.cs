@@ -1,12 +1,37 @@
 using Rff.Domain.Commands;
 using Rff.Domain.Lineups;
+using Rff.Domain.Scoring;
 
 namespace Rff.Mcp;
 
-/// <summary>A player's score for the round, as Claude found it (from AFL stats, say).</summary>
+/// <summary>A player's game, as Claude found it (from AFL stats, say).</summary>
 /// <param name="Club">Club code or name, to tell apart two players with the same name.</param>
-/// <param name="Points">Fantasy points; leave out with <paramref name="Dnp"/> for a player who didn't play.</param>
-public sealed record PlayerScore(string Player, string? Club = null, int? Points = null, bool? Dnp = null);
+/// <param name="Points">Fantasy points, for a season that takes points. Leave out with <paramref name="Dnp"/> for a player who didn't play.</param>
+/// <param name="Goals">For a season that takes stats: give the stats the player's position scores (season_overview lists them).</param>
+public sealed record PlayerScore(
+    string Player,
+    string? Club = null,
+    int? Points = null,
+    bool? Dnp = null,
+    int? Goals = null,
+    int? Behinds = null,
+    int? Disposals = null,
+    int? Tackles = null,
+    int? Hitouts = null,
+    int? Marks = null)
+{
+    /// <summary>The stats given, or null when none are.</summary>
+    public IReadOnlyDictionary<Stat, int>? Stats()
+    {
+        (Stat Stat, int? Value)[] given =
+        [
+            (Stat.Goals, Goals), (Stat.Behinds, Behinds), (Stat.Disposals, Disposals),
+            (Stat.Tackles, Tackles), (Stat.Hitouts, Hitouts), (Stat.Marks, Marks),
+        ];
+        var stats = given.Where(g => g.Value is not null).ToDictionary(g => g.Stat, g => g.Value!.Value);
+        return stats.Count == 0 ? null : stats;
+    }
+}
 
 public sealed record ScoreMatch(IReadOnlyList<ScoreEdit> Edits, IReadOnlyList<string> Matched, IReadOnlyList<string> Unmatched);
 
@@ -37,8 +62,25 @@ internal static class ScoreMatcher
             }
 
             var edit = new ScoreEdit(seat.Match, seat.Side, seat.Index) { Dnp = score.Dnp };
-            edits.Add(score.Points is not null || score.Dnp != true ? edit with { Points = score.Points } : edit);
-            matched.Add($"{seat.Slot.Player} ({seat.Coach}, {seat.Slot.Pos}): {(score.Dnp == true ? "did not play" : score.Points?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "cleared")}");
+            var stats = score.Stats();
+            int? points;
+            if (stats is not null)
+            {
+                edit = edit with { Stats = stats };
+                points = StatScoring.Points(season.Settings, seat.Slot.Pos, stats);
+            }
+            else
+            {
+                if (score.Points is not null || score.Dnp != true)
+                {
+                    edit = edit with { Points = score.Points };
+                }
+
+                points = score.Points;
+            }
+
+            edits.Add(edit);
+            matched.Add($"{seat.Slot.Player} ({seat.Coach}, {seat.Slot.Pos}): {(score.Dnp == true ? "did not play" : points?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "cleared")}");
         }
 
         return new ScoreMatch(edits, matched, unmatched);

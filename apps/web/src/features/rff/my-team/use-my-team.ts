@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
 import { useSeasonRole } from '@/lib/league/season-scope'
-import { positionLabel, scoringRule } from '@/lib/rff/compute'
+import { positionLabel } from '@/lib/rff/compute'
+import { scoringRuleText } from '@/lib/rff/stat-scoring'
 import {
   defaultLineup,
   eligiblePlayers,
@@ -12,7 +13,7 @@ import {
   seatOf,
   type SubmitLineup,
 } from '@/lib/rff/lineup-rules'
-import type { Round, Season, SlotCode } from '@/lib/rff/types'
+import type { Position, Round, Season, SlotCode } from '@/lib/rff/types'
 
 const keyOf = (p: { player: string; club: string | null }) => (p.player ? `${p.player}|${p.club}` : '')
 
@@ -82,7 +83,7 @@ export function useMyTeam() {
                 id: `slot-${i}`,
                 pos,
                 label: positionLabel[pos],
-                rule: pos.length === 1 ? scoringRule[pos] : null,
+                rule: pos.length === 1 ? scoringRuleText(season.settings.statPoints, pos as Position) : null,
                 value: current[i],
                 onChange: (v: string) => set(i, v),
                 options: players.map((p) => ({

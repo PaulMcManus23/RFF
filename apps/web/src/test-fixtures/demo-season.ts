@@ -1,9 +1,10 @@
 // A fictional league for Storybook, tests and screenshots. No real coaches, money or
 // lineups: the league's own data never goes into this public repo.
+import { STANDARD_STAT_POINTS, statPointsFor } from '@/lib/rff/stat-scoring'
 import { ladder, matchResult } from '@/lib/rff/compute'
 import { applyListChange, availablePlayers } from '@/lib/rff/list-rules'
 import { createPreviewGateway } from '@/lib/league/preview-gateway'
-import type { Coach, ListEntry, Match, Round, Season, Slot, SlotCode } from '@/lib/rff/types'
+import type { Coach, ListEntry, Match, Round, Season, Slot, SlotCode, StatLine } from '@/lib/rff/types'
 
 function rng(seed: number) {
   return () => {
@@ -130,6 +131,9 @@ const base: Season = {
     teamScoring: 'best-of',
     changesAllowed: 5,
     slots,
+    // Like the workbook seasons: points entered per player.
+    scoreEntry: 'points',
+    statPoints: STANDARD_STAT_POINTS,
   },
   coaches,
   rounds,
@@ -201,4 +205,40 @@ export function createDemoGateway(
     currentUser: () => 'Alex',
     now: () => new Date('2026-08-20T10:00:00Z'),
   })
+}
+
+/**
+ * The demo season entering stats, as seasons from 2027 do: in the open round (21) the first match
+ * without Alex (whose team carries over) has stats in, the rest have nothing yet.
+ */
+export function demoStatsSeason(): Season {
+  const season = structuredClone(demoSeason)
+  const settings = { ...season.settings, scoreEntry: 'stats' as const }
+  const sample: Record<string, StatLine> = {
+    F: { goals: 2, behinds: 1 },
+    M: { disposals: 22 },
+    T: { tackles: 6 },
+    R: { hitouts: 28, marks: 3 },
+  }
+  const open = (slots: Slot[], scored: boolean) =>
+    slots.map(({ stats: _, ...s }) => {
+      if (!scored || !s.player) return { ...s, points: null }
+      const stats = sample[s.pos.slice(-1)]
+      return { ...s, stats, points: statPointsFor(settings, s.pos, stats) }
+    })
+  return {
+    ...season,
+    settings,
+    rounds: season.rounds.map((r) =>
+      r.round !== 21
+        ? r
+        : {
+            ...r,
+            matches: r.matches.map((m, i, all) => {
+              const scored = i === all.findIndex((x) => x.home !== 'alex' && x.away !== 'alex')
+              return { ...m, homeLineup: open(m.homeLineup, scored), awayLineup: open(m.awayLineup, scored) }
+            }),
+          }
+    ),
+  }
 }

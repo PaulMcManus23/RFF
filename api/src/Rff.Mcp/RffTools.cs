@@ -25,6 +25,10 @@ public sealed class RffTools(RffApi api)
         var text = new StringBuilder();
         text.AppendLine(CultureInfo.InvariantCulture, $"{season.Year}: {Spell(season.Status)}, team scoring {Spell(season.Settings.TeamScoring)}.");
         text.AppendLine(CultureInfo.InvariantCulture, $"Coaches: {string.Join(", ", season.Coaches.Select(c => $"{c.Name} ({c.Id})"))}.");
+        text.AppendLine(season.Settings.ScoreEntry == ScoreEntry.Stats
+            ? "Scores are entered as stats. Points per stat: " + string.Join("; ", season.Settings.StatPoints.OrderBy(p => p.Key).Select(p =>
+                $"{p.Key} {string.Join(", ", p.Value.Where(v => v.Value != 0).Select(v => string.Create(CultureInfo.InvariantCulture, $"{Spell(v.Key)} {v.Value}")))}")) + "."
+            : "Scores are entered as each player's points.");
         text.AppendLine(CultureInfo.InvariantCulture, $"AFL players in the pool: {season.Players.Count}.");
         foreach (var round in season.Rounds)
         {
@@ -58,15 +62,18 @@ public sealed class RffTools(RffApi api)
 
     [McpServerTool(Name = "enter_scores", Destructive = false, Idempotent = true)]
     [Description("""
-        Enters fantasy scores for a round by player name. Each player is found in the team they were
-        named in that round; names that aren't in a team (or are in two) are reported back, not guessed.
+        Enters a round's scores by player name. A season takes either each player's fantasy points or
+        their stats (season_overview says which, and what each stat is worth at each position): for
+        stats, give the stats the player's position scores and the points are worked out. Each player
+        is found in the team they were named in that round; names that aren't in a team (or are in
+        two) are reported back, not guessed.
         A coach who didn't name a team plays last round's team, as the rules say. Set dryRun to see
         the matching without saving.
         """)]
     public async Task<string> EnterScoresAsync(
         [Description("Season year")] int year,
         [Description("Round number")] int round,
-        [Description("Scores by player. Give club when two players share a name. Set dnp for a player who didn't play.")] IReadOnlyList<PlayerScore> scores,
+        [Description("Scores by player: points, or stats (goals, behinds, disposals, tackles, hitouts, marks). Give club when two players share a name. Set dnp for a player who didn't play.")] IReadOnlyList<PlayerScore> scores,
         [Description("Only show what would be saved")] bool dryRun = false,
         CancellationToken cancellationToken = default)
     {

@@ -73,6 +73,23 @@ public class McpToolsTests
     }
 
     [Fact]
+    public async Task For_a_season_that_takes_stats_Claude_sends_stats_and_sees_the_points()
+    {
+        var api = new FakeApi(Named() with { Settings = CreateSeason.DefaultSettings });
+        var tools = new RffTools(api.Client());
+
+        var reply = await tools.EnterScoresAsync(2030, 3, [new PlayerScore("drew 4", Disposals: 25), new PlayerScore("drew 0", Goals: 2, Behinds: 1)], cancellationToken: Ct);
+
+        var put = Assert.Single(api.Calls, c => c.Method == HttpMethod.Put);
+        Assert.Equal("""[{"match":0,"side":"away","slot":4,"stats":{"disposals":25}},{"match":0,"side":"away","slot":0,"stats":{"goals":2,"behinds":1}}]""", put.Body);
+        Assert.Contains("drew 4 (drew, M): 25", reply, StringComparison.Ordinal);
+        Assert.Contains("drew 0 (drew, F): 13", reply, StringComparison.Ordinal);
+
+        var overview = await tools.SeasonOverviewAsync(2030, Ct);
+        Assert.Contains("Points per stat: F goals 6, behinds 1; M disposals 1; T tackles 4; R hitouts 1, marks 2.", overview, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_dry_run_saves_nothing()
     {
         var api = new FakeApi(Named());
