@@ -56,6 +56,8 @@ export interface LeagueGateway {
   setDraftOrder(year: number, order: string[]): Promise<Season>
   openDraft(year: number): Promise<Season>
   undoPick(year: number): Promise<Season>
+  /** Clears every pick and puts the season back to setup, until a round has scores. */
+  resetDraft(year: number): Promise<Season>
   importPlayers(year: number, rows: ImportRow[]): Promise<Season>
   createSeason(fromYear: number, input: NewSeasonInput): Promise<Season>
 }

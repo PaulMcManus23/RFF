@@ -90,6 +90,14 @@ export const DraftPickDialog: Story = {
     await userEvent.click(first)
   },
 }
+export const DraftResetDialog: Story = {
+  name: 'Draft reset dialog',
+  parameters: { path: '/draft', season: demoDraftSeason(13) },
+  render: () => <DraftPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Reset draft' }))
+  },
+}
 export const MyTeam: Story = {
   parameters: { path: '/my-team' },
   render: () => <MyTeamPage />,

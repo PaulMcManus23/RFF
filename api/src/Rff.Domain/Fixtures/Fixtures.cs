@@ -70,15 +70,21 @@ public static class Fixture
     public static Round? UnfinishedRound(Season season) =>
         season.Rounds.FirstOrDefault(r => r.Stage == Stage.Regular && r.Matches.Any(m => !Results.Of(m, season.Settings.TeamScoring).Complete));
 
+    /// <summary>Whether the fixture can no longer be remade: the season is under way and has rounds.</summary>
+    public static bool IsFixed(Season season) => season.Status.IsUnderWay() && season.Rounds.Count > 0;
+
     internal static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 }
 
-/// <summary>Makes (or remakes) the regular-season fixture. Only before the season starts: after that, teams and scores hang off it.</summary>
+/// <summary>
+/// Makes (or remakes) the regular-season fixture. Only before the season starts: after that, teams
+/// and scores hang off it. A season whose draft finished without a fixture can still get one.
+/// </summary>
 public sealed record MakeFixture(int Rounds) : ISeasonCommand
 {
     public CommandResult Apply(Season season)
     {
-        if (season.Status.IsUnderWay())
+        if (Fixture.IsFixed(season))
         {
             throw new CommandException(Fixture.Invariant($"The {season.Year} fixture is fixed: the season has started."));
         }

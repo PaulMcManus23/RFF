@@ -108,6 +108,12 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "seasons/{year:int}/draft/picks/last")] HttpRequest request, int year, CancellationToken cancellationToken) =>
         Handle(request, async user => ApiResults.Json(await league.RunAsync(year, user, new UndoPick(), cancellationToken)));
 
+    /// <summary>Admin: clears every draft pick and puts the season back to setting up.</summary>
+    [Function("ResetDraft")]
+    public Task<IActionResult> ResetDraftAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/draft/reset")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Handle(request, async user => ApiResults.Json(await league.RunAsync(year, user, new ResetDraft(), cancellationToken)));
+
     /// <summary>Checks a pasted AFL list (plain text) and says what importing it would change.</summary>
     [Function("PreviewPlayers")]
     public Task<IActionResult> PreviewPlayersAsync(

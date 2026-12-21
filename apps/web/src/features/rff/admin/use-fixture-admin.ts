@@ -4,7 +4,7 @@ import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
 import { CommandError } from '@/lib/rff/command'
 import { coachName } from '@/lib/rff/compute'
 import { finalsFormat } from '@/lib/rff/finals'
-import { aflRoundOf, defaultFinalName, fixtureSummary, type Lockout, MAX_ROUNDS, nextFinalsStage, unfinishedRound } from '@/lib/rff/fixture'
+import { aflRoundOf, defaultFinalName, fixtureFixed, fixtureSummary, type Lockout, MAX_ROUNDS, nextFinalsStage, unfinishedRound } from '@/lib/rff/fixture'
 import { isUnderWay } from '@/lib/rff/seasons'
 import type { Round, Season, Stage } from '@/lib/rff/types'
 
@@ -85,7 +85,7 @@ export function useFixtureAdmin() {
   const finals = season.rounds.filter((r) => r.stage !== 'regular')
   const count = rounds ?? (regular.length || DEFAULT_ROUNDS)
   const coaches = season.coaches.length
-  const fixed = isUnderWay(season.status)
+  const fixed = fixtureFixed(season)
   const evenCoaches = coaches >= 2 && coaches % 2 === 0
   const next = nextFinal(season)
   const name = finalName ?? (next.stage ? defaultFinalName(next.stage) : '')

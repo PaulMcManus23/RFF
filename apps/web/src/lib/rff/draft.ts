@@ -183,3 +183,61 @@ export function undoPick(season: Season): CommandResult {
     detail: `Pick ${last.overall} undone: ${last.player} is back in the pool`,
   }
 }
+
+/** What resetting the draft would clear, or why it can't be reset. */
+export type DraftReset =
+  | { ok: true; picks: number; changes: number; teams: number }
+  | { ok: false; reason: string }
+
+const named = (slots: { player: string }[]) => slots.some((s) => s.player)
+
+/**
+ * Whether the draft can start again. Not once any round has a score: by then the season is being
+ * played (round 1 is scored first). Nor with no picks to clear.
+ */
+export function draftReset(season: Season): DraftReset {
+  const scored = [...season.rounds]
+    .sort((a, b) => a.round - b.round)
+    .find((r) => r.matches.some((m) => [...m.homeLineup, ...m.awayLineup].some((s) => s.points !== null)))
+  if (scored)
+    return { ok: false, reason: `${scored.stage === 'regular' ? `Round ${scored.round}` : scored.name} has scores: the draft can't be reset once the season is being played.` }
+  const entries = Object.values(season.lists).flat()
+  const picks = entries.filter(isDraftPick).length
+  if (!picks) return { ok: false, reason: 'There are no draft picks to clear.' }
+  const teams = season.rounds.reduce(
+    (n, r) => n + r.matches.reduce((k, m) => k + (named(m.homeLineup) ? 1 : 0) + (named(m.awayLineup) ? 1 : 0), 0),
+    0
+  )
+  return { ok: true, picks, changes: entries.length - picks, teams }
+}
+
+/**
+ * Admin: starts the draft again. Clears every list (draft picks and any in-season changes) and
+ * every named team, since they were picked from those lists, and puts the season back to setup.
+ * The coaches, draft order, AFL lists and fixture stay.
+ */
+export function resetDraft(season: Season): CommandResult {
+  const reset = draftReset(season)
+  if (!reset.ok) throw new CommandError(reset.reason)
+  const cleared = (slots: Season['rounds'][number]['matches'][number]['homeLineup']) => (named(slots) ? [] : slots)
+  const extras = [
+    reset.changes ? `${reset.changes} list change${reset.changes === 1 ? '' : 's'}` : '',
+    reset.teams ? `${reset.teams} named team${reset.teams === 1 ? '' : 's'}` : '',
+  ].filter(Boolean)
+  return {
+    season: {
+      ...season,
+      status: 'setup',
+      lists: Object.fromEntries(Object.keys(season.lists).map((id) => [id, []])),
+      rounds: reset.teams
+        ? season.rounds.map((r) =>
+            r.matches.some((m) => named(m.homeLineup) || named(m.awayLineup))
+              ? { ...r, matches: r.matches.map((m) => ({ ...m, homeLineup: cleared(m.homeLineup), awayLineup: cleared(m.awayLineup) })) }
+              : r
+          )
+        : season.rounds,
+    },
+    action: 'draft',
+    detail: `Draft reset: ${reset.picks} pick${reset.picks === 1 ? '' : 's'}${extras.length ? `, ${extras.join(' and ')}` : ''} cleared, back to setting up`,
+  }
+}

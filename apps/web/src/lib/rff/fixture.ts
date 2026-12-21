@@ -44,9 +44,15 @@ export function fixtureSummary(coaches: number, rounds: number): string {
   return `Everyone plays everyone ${times}${left ? `, then ${left} more round${left === 1 ? '' : 's'}` : ''}.`
 }
 
-/** Makes (or remakes) the regular-season fixture. Only before the season starts: after that, teams and scores hang off it. */
+/**
+ * Whether the fixture is fixed: once the season starts, teams and scores hang off its rounds. A
+ * season with no rounds yet (a draft finished before the fixture was made) can still get one.
+ */
+export const fixtureFixed = (season: Season) => isUnderWay(season.status) && season.rounds.length > 0
+
+/** Makes (or remakes) the regular-season fixture, before the season starts or while it has none. */
 export function makeFixture(season: Season, rounds: number): CommandResult {
-  if (isUnderWay(season.status)) throw new CommandError(`The ${season.season} fixture is fixed: the season has started.`)
+  if (fixtureFixed(season)) throw new CommandError(`The ${season.season} fixture is fixed: the season has started.`)
   if (!Number.isInteger(rounds) || rounds < 1 || rounds > MAX_ROUNDS)
     throw new CommandError(`A fixture has between 1 and ${MAX_ROUNDS} rounds.`)
   const n = season.coaches.length

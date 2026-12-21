@@ -76,6 +76,7 @@ export function createPreviewGateway({
     openDraft: (y) => run(y, draft.openDraft),
     makePick: (y, pick) => run(y, (s) => draft.makePick(s, pick)),
     undoPick: (y) => run(y, draft.undoPick),
+    resetDraft: (y) => run(y, draft.resetDraft),
     // Everything happens in this tab, so changes are always "live".
     watch: (listener) => {
       listeners.add(listener)

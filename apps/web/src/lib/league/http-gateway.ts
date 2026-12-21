@@ -89,6 +89,7 @@ export function createHttpGateway({
     openDraft: (y) => call('POST', season(y, '/draft/open')),
     makePick: (y, pick) => call('POST', season(y, '/draft/picks'), pick),
     undoPick: (y) => call('DELETE', season(y, '/draft/picks/last')),
+    resetDraft: (y) => call('POST', season(y, '/draft/reset')),
     watch: (listener) => watchSeasons(listener, { baseUrl }),
     importPlayers: (y, rows) => call('PUT', season(y, '/players'), { rows }),
     createSeason: (fromYear, input) =>

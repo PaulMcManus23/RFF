@@ -158,3 +158,50 @@ public sealed record UndoPick : ISeasonCommand
             $"Pick {last.Overall} undone: {last.Player} is back in the pool");
     }
 }
+
+/// <summary>
+/// Admin: starts the draft again. Clears every list (draft picks and any in-season changes) and
+/// every named team, since they were picked from those lists, and puts the season back to setup.
+/// The coaches, draft order, AFL lists and fixture stay. Refused once a round has a score.
+/// </summary>
+public sealed record ResetDraft : ISeasonCommand
+{
+    public CommandResult Apply(Season season)
+    {
+        var scored = season.Rounds.OrderBy(r => r.Number).FirstOrDefault(r => r.Matches.Any(m => m.HomeLineup.Concat(m.AwayLineup).Any(s => s.Points is not null)));
+        if (scored is not null)
+        {
+            var name = scored.Stage == Stage.Regular ? $"Round {scored.Number.ToString(CultureInfo.InvariantCulture)}" : scored.Name;
+            throw new CommandException($"{name} has scores: the draft can't be reset once the season is being played.");
+        }
+
+        var entries = season.Lists.Values.SelectMany(l => l).ToList();
+        var picks = entries.Count(DraftRules.IsDraftPick);
+        if (picks == 0)
+        {
+            throw new CommandException("There are no draft picks to clear.");
+        }
+
+        var changes = entries.Count - picks;
+        var teams = season.Rounds.Sum(r => r.Matches.Sum(m => (Named(m.HomeLineup) ? 1 : 0) + (Named(m.AwayLineup) ? 1 : 0)));
+        var rounds = teams == 0 ? season.Rounds : [.. season.Rounds.Select(r =>
+            r.Matches.Any(m => Named(m.HomeLineup) || Named(m.AwayLineup))
+                ? r with { Matches = [.. r.Matches.Select(m => m with { HomeLineup = Cleared(m.HomeLineup), AwayLineup = Cleared(m.AwayLineup) })] }
+                : r)];
+        var lists = season.Lists.ToDictionary(l => l.Key, IReadOnlyList<ListEntry> (_) => []);
+
+        string[] extras = [.. new[] { Count(changes, "list change"), Count(teams, "named team") }.Where(s => s.Length > 0)];
+        var also = extras.Length > 0 ? ", " + string.Join(" and ", extras) : "";
+        return new(
+            season with { Status = SeasonStatus.Setup, Lists = lists, Rounds = rounds },
+            AuditAction.Draft,
+            $"Draft reset: {Count(picks, "pick")}{also} cleared, back to setting up");
+    }
+
+    private static bool Named(IReadOnlyList<Slot> slots) => slots.Any(s => s.Player.Length > 0);
+
+    private static IReadOnlyList<Slot> Cleared(IReadOnlyList<Slot> slots) => Named(slots) ? [] : slots;
+
+    private static string Count(int n, string noun) =>
+        n == 0 ? "" : $"{n.ToString(CultureInfo.InvariantCulture)} {noun}{(n == 1 ? "" : "s")}";
+}

@@ -1,4 +1,4 @@
-import { Play, Undo2 } from 'lucide-react'
+import { Play, RotateCcw, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { PageShell } from '../components/page-shell'
@@ -23,6 +23,11 @@ export function DraftPage() {
           {vm.undo && (
             <Button variant='outline' onClick={() => vm.undo?.setOpen(true)}>
               <Undo2 /> {vm.undo.label}
+            </Button>
+          )}
+          {vm.reset && (
+            <Button variant='outline' onClick={() => vm.reset?.setOpen(true)}>
+              <RotateCcw /> {vm.reset.label}
             </Button>
           )}
           {vm.canOpen && (
@@ -74,6 +79,18 @@ export function DraftPage() {
           destructive
           isLoading={vm.undo.busy}
           handleConfirm={vm.undo.confirm}
+        />
+      )}
+      {vm.reset && (
+        <ConfirmDialog
+          open={vm.reset.open}
+          onOpenChange={vm.reset.setOpen}
+          title={`${vm.reset.label}?`}
+          desc={vm.reset.description}
+          confirmText='Reset draft'
+          destructive
+          isLoading={vm.reset.busy}
+          handleConfirm={vm.reset.confirm}
         />
       )}
     </PageShell>

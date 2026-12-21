@@ -152,6 +152,12 @@ public class SqlSeasonStoreTests(SqlDatabase database) : IClassFixture<SqlDataba
         Assert.Equal(SeasonStatus.Drafting, read.Status);
         Assert.Equal(7, DraftRules.State(read).Picks.Count);
         Assert.Equal(AuditAction.Draft, read.Audit[0].Action);
+
+        stored = await RunAsync(new ResetDraft());
+        read = (await store.GetAsync(stored.Season.Year, Token))!.Season;
+        SameSeason.Equal(stored.Season, read);
+        Assert.Equal(SeasonStatus.Setup, read.Status);
+        Assert.Empty(DraftRules.State(read).Picks);
     }
 
     [Fact]

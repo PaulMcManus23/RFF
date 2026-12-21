@@ -16,6 +16,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 
 - **Domain** (`src/lib/rff/`): pure functions with no React and no I/O.
   - The draft (`draft.ts`, C# `Draft/DraftRules.cs`) is derived from the lists: a coach's pick "3" is their round 3 pick.
+    An admin can undo the last pick, or reset the draft (`resetDraft`): every list and named team cleared, back to setup, refused once a round has a score.
   - A command takes a season and input and returns a `CommandResult {season, action, detail}`.
   - It throws a `CommandError` when the input breaks a rule.
 - **Gateway** (`src/lib/league/gateway.ts`): `LeagueGateway` is the only way views read or change league data.
@@ -37,7 +38,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - With stats, a slot keeps its `stats` and the command works out `points` from `settings.statPoints` (what each stat is worth at each position). Everything else scores on `points`.
   - Player scoring (`scoreEntry`, `statPoints`) is fixed once a season is under way (`scoringFixed`), so every round scores the same way. Workbook seasons take points.
 - **Fixtures** (`fixture.ts`, C# `Fixtures/Fixtures.cs`): a season started in the app has no rounds until an admin makes the fixture (Admin, Fixture).
-  - `makeFixture` builds a round robin (circle method, same draw on both sides) and only works before the season starts. A season can't start without one.
+  - `makeFixture` builds a round robin (circle method, same draw on both sides) and only works before the season starts (`fixtureFixed`: under way with rounds). A season can't start without one.
   - `scheduleFinals` adds the next finals week from the finals format (`finals.ts`, C# `Finals/Finals.cs`) once every regular game, or the week before, has a result. The first one moves the season to finals.
   - Byes aren't supported yet: a fixture needs an even number of coaches.
   - Each round has an AFL round (`aflRound`, its own number when left out) and a lockout (`locksAt`, the AFL round's first bounce), set by `setLockouts` on the Fixture page or Claude's `set_lockouts`.

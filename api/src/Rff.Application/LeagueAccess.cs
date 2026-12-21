@@ -55,7 +55,7 @@ public sealed class LeagueAccess
             // The coach on the clock picks (the command checks whose turn it is); admins pick for anyone.
             MakePick pick => IsAdmin || Coach?.Id == pick.CoachId,
 
-            OpenDraft or UndoPick or SaveSettings or UpdateCoach or AddCoach or SetDraftOrder or SetRoundLock or ImportPlayers or CreateSeason or MakeFixture or ScheduleFinals or SetLockouts => IsAdmin,
+            OpenDraft or UndoPick or ResetDraft or SaveSettings or UpdateCoach or AddCoach or SetDraftOrder or SetRoundLock or ImportPlayers or CreateSeason or MakeFixture or ScheduleFinals or SetLockouts => IsAdmin,
             _ => false,
         };
         if (!allowed)

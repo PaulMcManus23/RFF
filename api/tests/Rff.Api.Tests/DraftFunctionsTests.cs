@@ -71,6 +71,21 @@ public class DraftFunctionsTests
     }
 
     [Fact]
+    public async Task An_admin_resets_the_draft()
+    {
+        await functions.OpenDraftAsync(Request(AlexEmail), 2031, Ct);
+        var season = await service.GetSeasonAsync(2031, new LeagueUser(AlexEmail, "Alex"), Ct);
+        var first = ListRules.AvailablePlayers(season)[0];
+        await functions.MakePickAsync(Request(AlexEmail, JsonSerializer.Serialize(new { coachId = "alex", player = new { player = first.Player, club = first.Club } })), 2031, Ct);
+
+        Assert.Equal(403, Read(await functions.ResetDraftAsync(Request(BillieEmail), 2031, Ct)).Status);
+        var (status, body) = Read(await functions.ResetDraftAsync(Request(AlexEmail), 2031, Ct));
+        Assert.Equal(200, status);
+        Assert.Equal("setup", body.GetProperty("status").GetString());
+        Assert.Equal(0, body.GetProperty("lists").GetProperty("alex").GetArrayLength());
+    }
+
+    [Fact]
     public async Task Negotiate_says_when_live_updates_are_not_set_up()
     {
         var live = new LiveFunctions(service, new StaticWebAppsSignIn());

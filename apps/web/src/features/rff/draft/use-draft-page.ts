@@ -8,6 +8,7 @@ import {
   draftSlot,
   draftState,
   undoablePick,
+  draftReset,
   type DraftPick,
   type MakePick,
 } from '@/lib/rff/draft'
@@ -85,6 +86,8 @@ export function useDraftPage() {
   const open = useLeagueCommand((g, _: void) => g.openDraft(year))
   const pick = useLeagueCommand((g, args: MakePick) => g.makePick(year, args))
   const undo = useLeagueCommand((g, _: void) => g.undoPick(year))
+  const reset = useLeagueCommand((g, _: void) => g.resetDraft(year))
+  const [resetOpen, setResetOpen] = useState(false)
 
   const season = query.data
   if (!season)
@@ -106,6 +109,7 @@ export function useDraftPage() {
   const mine = !!next && next.coachId === myId
   const canPick = !!next && (mine || isAdmin)
   const lastPick = undoablePick(season)
+  const resettable = draftReset(season)
   const upcoming =
     next && myId && !mine
       ? picksUntil(season, myId, next.overall, state.total)
@@ -206,6 +210,24 @@ export function useDraftPage() {
                 setUndoOpen(false)
             },
             busy: undo.isPending,
+          }
+        : null,
+
+    reset:
+      isAdmin && resettable.ok
+        ? {
+            label: 'Reset draft',
+            description:
+              `Every pick is cleared (${resettable.picks})` +
+              (resettable.changes ? `, with ${resettable.changes} list change${resettable.changes === 1 ? '' : 's'}` : '') +
+              (resettable.teams ? ` and ${resettable.teams} named team${resettable.teams === 1 ? '' : 's'}` : '') +
+              `, and ${season.season} goes back to setting up. The coaches, draft order, AFL lists and fixture stay. This can't be undone.`,
+            open: resetOpen,
+            setOpen: setResetOpen,
+            confirm: async () => {
+              if (await run(() => reset.mutateAsync(), 'The draft has been reset.', 'Could not reset the draft.')) setResetOpen(false)
+            },
+            busy: reset.isPending,
           }
         : null,
 

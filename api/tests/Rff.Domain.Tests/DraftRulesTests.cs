@@ -1,4 +1,5 @@
 using Rff.Domain.Draft;
+using Rff.Domain.Fixtures;
 using Rff.Domain.Lists;
 
 namespace Rff.Domain.Tests;
@@ -96,6 +97,67 @@ public class DraftRulesTests
         Assert.Throws<CommandException>(() => new UndoPick().Apply(TestSeason.Build()));
         Assert.Equal("No picks have been made yet.", Assert.Throws<CommandException>(() => new UndoPick().Apply(TestSeason.Drafting())).Message);
     }
+
+    [Fact]
+    public void Reset_clears_every_pick_and_goes_back_to_setting_up()
+    {
+        var season = TestSeason.Drafting(6, 3);
+
+        var result = new ResetDraft().Apply(season);
+
+        Assert.Equal(SeasonStatus.Setup, result.Season.Status);
+        Assert.Empty(DraftRules.State(result.Season).Picks);
+        Assert.Equal(season.Lists.Keys, result.Season.Lists.Keys);
+        Assert.Same(season.Coaches, result.Season.Coaches);
+        Assert.Same(season.Rounds, result.Season.Rounds);
+        Assert.Equal(AuditAction.Draft, result.Action);
+        Assert.Equal("Draft reset: 6 picks cleared, back to setting up", result.Detail);
+        Assert.Equal(SeasonStatus.Drafting, new OpenDraft().Apply(result.Season).Season.Status);
+    }
+
+    [Fact]
+    public void Reset_also_clears_named_teams_but_keeps_the_fixture()
+    {
+        var season = Unplayed(TestSeason.Build());
+
+        var result = new ResetDraft().Apply(season);
+
+        Assert.All(result.Season.Lists.Values, Assert.Empty);
+        Assert.Equal(season.Rounds.Select(r => r.Number), result.Season.Rounds.Select(r => r.Number));
+        Assert.All(result.Season.Rounds.SelectMany(r => r.Matches), m => Assert.Empty(m.HomeLineup.Concat(m.AwayLineup)));
+        Assert.Matches(@"^Draft reset: 80 picks(, \d+ list changes?)? and \d+ named teams cleared, back to setting up$", result.Detail);
+    }
+
+    [Fact]
+    public void Reset_is_refused_once_a_round_has_a_score()
+    {
+        Assert.Equal(
+            "Round 1 has scores: the draft can't be reset once the season is being played.",
+            Assert.Throws<CommandException>(() => new ResetDraft().Apply(TestSeason.Build())).Message);
+        Assert.Equal("There are no draft picks to clear.", Assert.Throws<CommandException>(() => new ResetDraft().Apply(TestSeason.Drafting())).Message);
+    }
+
+    [Fact]
+    public void A_draft_finished_without_a_fixture_can_still_get_one()
+    {
+        var done = TestSeason.Drafting(8, 2);
+        Assert.Equal(SeasonStatus.InSeason, done.Status);
+
+        Assert.Equal(6, new MakeFixture(6).Apply(done).Season.Rounds.Count);
+        Assert.Throws<CommandException>(() => new MakeFixture(6).Apply(TestSeason.Build()));
+    }
+
+    private static Season Unplayed(Season season) => season with
+    {
+        Rounds = [.. season.Rounds.Select(r => r with
+        {
+            Matches = [.. r.Matches.Select(m => m with
+            {
+                HomeLineup = [.. m.HomeLineup.Select(s => s with { Points = null })],
+                AwayLineup = [.. m.AwayLineup.Select(s => s with { Points = null })],
+            })],
+        })],
+    };
 
     [Fact]
     public void The_board_of_an_imported_season_is_rebuilt_from_its_lists()

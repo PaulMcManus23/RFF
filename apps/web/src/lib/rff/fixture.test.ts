@@ -81,6 +81,10 @@ describe('making the fixture', () => {
     expect(() => makeFixture(demoSeason, 21)).toThrow(/fixed: the season has started/)
   })
 
+  it('can still be made for a season that started without one (its draft finished first)', () => {
+    expect(makeFixture({ ...setup, status: 'in-season' }, 21).season.rounds).toHaveLength(21)
+  })
+
   it('needs an even number of coaches and a sensible number of rounds', () => {
     expect(() => makeFixture({ ...setup, coaches: setup.coaches.slice(0, 7) }, 21)).toThrow(/even number of coaches; 2026 has 7/)
     expect(() => makeFixture(setup, 0)).toThrow(CommandError)

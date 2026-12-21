@@ -92,4 +92,22 @@ describe('useDraftPage', () => {
     expect(ready(result.current).progress.made).toBe(1)
     expect(ready(result.current).clock?.overall).toBe(2)
   })
+  it('lets an admin reset the draft back to setting up', async () => {
+    const { result, act } = await render(demoDraftSeason(2, 3))
+    expect(ready(result.current).reset?.description).toMatch(/^Every pick is cleared \(2\)/)
+
+    await act(async () => {
+      await ready(result.current).reset!.confirm()
+    })
+
+    expect(ready(result.current).season.status).toBe('setup')
+    expect(ready(result.current).progress.made).toBe(0)
+    expect(ready(result.current).reset).toBeNull()
+  })
+
+  it('offers no reset to a coach', async () => {
+    signIn('casey', false)
+    const { result } = await render(demoDraftSeason(2, 3))
+    expect(ready(result.current).reset).toBeNull()
+  })
 })

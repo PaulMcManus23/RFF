@@ -67,6 +67,15 @@ public class DraftServiceTests
     }
 
     [Fact]
+    public async Task Only_an_admin_resets_the_draft()
+    {
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.RunAsync(2031, Billie, new ResetDraft(), Ct));
+        var season = await service.RunAsync(2031, Alex, new ResetDraft(), Ct);
+        Assert.Equal(SeasonStatus.Setup, season.Status);
+        Assert.Empty(DraftRules.State(season).Picks);
+    }
+
+    [Fact]
     public async Task Members_get_a_live_connection_when_it_is_set_up()
     {
         Assert.Equal("https://live.example/client", (await service.ConnectLiveAsync(Billie, Ct)).Url);
