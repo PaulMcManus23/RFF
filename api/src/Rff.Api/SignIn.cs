@@ -14,8 +14,8 @@ public interface ISignIn
 /// <summary>
 /// Static Web Apps signs people in and passes them to the API in the <c>x-ms-client-principal</c>
 /// header (base64 JSON). SWA sets the header itself, so a caller can't forge it. The sign-in
-/// identity (<c>userDetails</c>) is an email for Microsoft and Google sign-ins and a username for
-/// GitHub; admins link whichever it is to a coach.
+/// identity (<c>userDetails</c>) is an email for Microsoft sign-ins (the only provider the site
+/// offers); admins link it to a coach.
 /// </summary>
 public sealed class StaticWebAppsSignIn : ISignIn
 {
