@@ -94,6 +94,42 @@ describe('http gateway', () => {
     expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toEqual(body)
   })
 
+  it.each([
+    [
+      'openDraft',
+      (g: ReturnType<typeof createHttpGateway>) => g.openDraft(2031),
+      'POST',
+      '/api/seasons/2031/draft/open',
+    ],
+    [
+      'undoPick',
+      (g: ReturnType<typeof createHttpGateway>) => g.undoPick(2031),
+      'DELETE',
+      '/api/seasons/2031/draft/picks/last',
+    ],
+  ])('%s calls %s with no body', async (_, run, method, url) => {
+    const { send, gateway } = gatewayWith(ok(demoSeason))
+
+    await run(gateway)
+
+    expect(send.mock.calls[0][0]).toBe(url)
+    expect(send.mock.calls[0][1]?.method).toBe(method)
+    expect(send.mock.calls[0][1]?.body).toBeUndefined()
+  })
+
+  it('sends a draft pick', async () => {
+    const { send, gateway } = gatewayWith(ok(demoSeason))
+    const pick = {
+      coachId: 'billie',
+      player: { player: 'Sam Lee', club: 'GCS' },
+    }
+
+    await gateway.makePick(2031, pick)
+
+    expect(send.mock.calls[0][0]).toBe('/api/seasons/2031/draft/picks')
+    expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toEqual(pick)
+  })
+
   it("passes on the API's reason when a rule is broken", async () => {
     const { gateway } = gatewayWith(
       new Response(JSON.stringify({ error: 'Round 1 is locked.' }), {

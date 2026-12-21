@@ -71,7 +71,7 @@ export type AuditEntry = {
   /** ISO timestamp. */
   at: string
   by: string
-  action: 'list-change' | 'lineup' | 'score' | 'ruling' | 'settings' | 'coaches' | 'players' | 'round-lock'
+  action: 'list-change' | 'lineup' | 'score' | 'ruling' | 'settings' | 'coaches' | 'players' | 'round-lock' | 'draft'
   detail: string
 }
 

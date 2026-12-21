@@ -28,6 +28,32 @@ public interface ISeasonStore
     Task<bool> IsMemberAsync(string email, CancellationToken cancellationToken);
 }
 
+/// <summary>Where a browser connects for live updates, and the token it connects with.</summary>
+public sealed record LiveConnection(string Url, string AccessToken);
+
+/// <summary>
+/// Live updates: tells every open app that a season changed, so it fetches the season again. The API
+/// uses Azure SignalR Service; without it, apps fall back to polling.
+/// </summary>
+public interface ILiveUpdates
+{
+    /// <summary>A connection for one signed-in person, or null when live updates aren't set up.</summary>
+    Task<LiveConnection?> ConnectAsync(LeagueUser user, CancellationToken cancellationToken);
+
+    /// <summary>Best effort: never throws, since the change is already saved.</summary>
+    Task SeasonChangedAsync(int year, CancellationToken cancellationToken);
+}
+
+/// <summary>No live updates (offline dev, tests): apps poll instead.</summary>
+public sealed class NoLiveUpdates : ILiveUpdates
+{
+    public static readonly NoLiveUpdates Instance = new();
+
+    public Task<LiveConnection?> ConnectAsync(LeagueUser user, CancellationToken cancellationToken) => Task.FromResult<LiveConnection?>(null);
+
+    public Task SeasonChangedAsync(int year, CancellationToken cancellationToken) => Task.CompletedTask;
+}
+
 public sealed class LeagueOptions
 {
     /// <summary>

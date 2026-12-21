@@ -1,3 +1,4 @@
+import { demoDraftSeason, demoSetupSeason } from '@/test-fixtures/demo-draft'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { screen } from 'storybook/test'
 import { useAuthStore } from '@/stores/auth-store'
@@ -39,6 +40,25 @@ export const Finals: Story = {
 export const Draft: Story = {
   parameters: { path: '/draft' },
   render: () => <DraftPage />,
+}
+export const DraftBeforeItOpens: Story = {
+  name: 'Draft before it opens',
+  parameters: { path: '/draft', season: demoSetupSeason() },
+  render: () => <DraftPage />,
+}
+export const DraftLive: Story = {
+  name: 'Draft live',
+  parameters: { path: '/draft', season: demoDraftSeason(13) },
+  render: () => <DraftPage />,
+}
+export const DraftPickDialog: Story = {
+  name: 'Draft pick dialog',
+  parameters: { path: '/draft', season: demoDraftSeason(13) },
+  render: () => <DraftPage />,
+  play: async ({ canvas, userEvent }) => {
+    const [first] = await canvas.findAllByRole('button', { name: /^Draft / })
+    await userEvent.click(first)
+  },
 }
 export const MyTeam: Story = {
   parameters: { path: '/my-team' },

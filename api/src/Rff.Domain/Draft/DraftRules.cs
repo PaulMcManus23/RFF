@@ -1,0 +1,160 @@
+using System.Globalization;
+using Rff.Domain.Lists;
+
+namespace Rff.Domain.Draft;
+
+/// <summary>One place in the draft: the overall pick number, its round and the coach who makes it.</summary>
+public sealed record DraftSlot(int Overall, int Round, string CoachId);
+
+public sealed record DraftPick(int Overall, int Round, string CoachId, string Player, string? Club);
+
+/// <param name="Order">Coaches in first-round order.</param>
+/// <param name="Next">The pick on the clock, or null once the draft is done.</param>
+public sealed record DraftState(IReadOnlyList<Coach> Order, int Rounds, int Total, IReadOnlyList<DraftPick> Picks, DraftSlot? Next);
+
+/// <summary>
+/// The draft: a snake draft over the season's AFL pool. Picks are the numbered entries on each
+/// coach's list ("1" is their first-round pick), so the board, whose turn it is and what's left all
+/// come from the lists. The web app runs the same rules (draft.ts).
+/// </summary>
+public static class DraftRules
+{
+    public static bool IsDraftPick(ListEntry entry) => !entry.Change && entry.Pick.Length > 0 && entry.Pick.All(char.IsAsciiDigit);
+
+    public static IReadOnlyList<Coach> Order(Season season) => [.. season.Coaches.OrderBy(c => c.DraftPosition)];
+
+    /// <summary>Snake order: round 1 runs first to last, round 2 last to first, and so on.</summary>
+    public static DraftSlot Slot(Season season, int overall)
+    {
+        var order = Order(season);
+        var n = order.Count;
+        var round = ((overall - 1) / n) + 1;
+        var inRound = overall - ((round - 1) * n);
+        var index = round % 2 == 1 ? inRound - 1 : n - inRound;
+        return new DraftSlot(overall, round, order[index].Id);
+    }
+
+    /// <summary>The overall pick number a coach's pick in a round was.</summary>
+    public static int Overall(Season season, string coachId, int round)
+    {
+        var order = Order(season);
+        var n = order.Count;
+        var position = order.ToList().FindIndex(c => c.Id == coachId) + 1;
+        return ((round - 1) * n) + (round % 2 == 1 ? position : n - position + 1);
+    }
+
+    public static DraftState State(Season season)
+    {
+        var order = Order(season);
+        var rounds = season.Settings.DraftRounds;
+        var total = rounds * order.Count;
+        var picks = order
+            .SelectMany(c => ListRules.ListOf(season, c.Id).Where(IsDraftPick).Select(e =>
+            {
+                var round = int.Parse(e.Pick, CultureInfo.InvariantCulture);
+                return new DraftPick(Overall(season, c.Id, round), round, c.Id, e.Player, e.Club);
+            }))
+            .OrderBy(p => p.Overall)
+            .ToList();
+        var next = season.Status == SeasonStatus.Drafting && picks.Count < total ? Slot(season, picks.Count + 1) : null;
+        return new DraftState(order, rounds, total, picks, next);
+    }
+
+    /// <summary>Whether the season has started being played: lineups named or list changes made.</summary>
+    public static bool PlayStarted(Season season) =>
+        season.Lists.Values.Any(l => l.Any(e => e.Change)) ||
+        season.Rounds.Any(r => r.Matches.Any(m => m.HomeLineup.Count > 0 || m.AwayLineup.Count > 0));
+}
+
+/// <summary>Admin: opens the draft. Coaches and the draft order are fixed from here on.</summary>
+public sealed record OpenDraft : ISeasonCommand
+{
+    public CommandResult Apply(Season season)
+    {
+        if (season.Status != SeasonStatus.Setup)
+        {
+            throw new CommandException("The draft can only open while the season is being set up.");
+        }
+
+        if (season.Coaches.Count < 2)
+        {
+            throw new CommandException("A draft needs at least two coaches.");
+        }
+
+        if (season.Players.Count == 0)
+        {
+            throw new CommandException("Import the AFL lists before the draft.");
+        }
+
+        if (season.Lists.Values.Any(l => l.Count > 0))
+        {
+            throw new CommandException("Lists already have players. Clear them before the draft.");
+        }
+
+        var opened = season with { Status = SeasonStatus.Drafting };
+        var first = DraftRules.Slot(opened, 1);
+        return new(opened, AuditAction.Draft, $"{season.Year} draft opened. {season.CoachName(first.CoachId)} picks first.");
+    }
+}
+
+/// <summary>The coach on the clock takes a player. The last pick ends the draft and starts the season.</summary>
+public sealed record MakePick(string CoachId, PoolPlayer Player) : ISeasonCommand
+{
+    public CommandResult Apply(Season season)
+    {
+        var state = DraftRules.State(season);
+        if (season.Status != SeasonStatus.Drafting || state.Next is not { } next)
+        {
+            throw new CommandException("The draft isn't open.");
+        }
+
+        if (next.CoachId != CoachId)
+        {
+            throw new CommandException($"It's {season.CoachName(next.CoachId)}'s pick.");
+        }
+
+        var key = ListRules.PlayerKey(Player.Player, Player.Club);
+        var pooled = season.Players.FirstOrDefault(p => ListRules.PlayerKey(p.Player, p.Club) == key)
+            ?? throw new CommandException($"{Player.Player} isn't in this season's AFL lists.");
+        if (ListRules.TakenPlayers(season).TryGetValue(key, out var taken))
+        {
+            throw new CommandException($"{Player.Player} is already on {season.CoachName(taken.CoachId)}'s list.");
+        }
+
+        var entry = new ListEntry(next.Round.ToString(CultureInfo.InvariantCulture), pooled.Player, pooled.Club, Change: false);
+        var done = next.Overall == state.Total;
+        var lists = new Dictionary<string, IReadOnlyList<ListEntry>>(season.Lists)
+        {
+            [CoachId] = [.. ListRules.ListOf(season, CoachId), entry],
+        };
+        return new(
+            season with { Status = done ? SeasonStatus.InSeason : SeasonStatus.Drafting, Lists = lists },
+            AuditAction.Draft,
+            $"Pick {next.Overall} (round {next.Round}): {season.CoachName(CoachId)} took {pooled.Player} ({pooled.Club}){(done ? ". The draft is complete." : "")}");
+    }
+}
+
+/// <summary>Admin: takes back the last pick (a misclick, or the wrong player). Reopens a just-finished draft.</summary>
+public sealed record UndoPick : ISeasonCommand
+{
+    public CommandResult Apply(Season season)
+    {
+        var justFinished = season.Status == SeasonStatus.InSeason && !DraftRules.PlayStarted(season);
+        if (season.Status != SeasonStatus.Drafting && !justFinished)
+        {
+            throw new CommandException("The draft isn't open.");
+        }
+
+        var picks = DraftRules.State(season with { Status = SeasonStatus.Drafting }).Picks;
+        var last = picks.Count > 0 ? picks[^1] : throw new CommandException("No picks have been made yet.");
+        var round = last.Round.ToString(CultureInfo.InvariantCulture);
+        var lists = new Dictionary<string, IReadOnlyList<ListEntry>>(season.Lists)
+        {
+            [last.CoachId] = [.. season.Lists[last.CoachId].Where(e => !(DraftRules.IsDraftPick(e) && e.Pick == round))],
+        };
+        return new(
+            season with { Status = SeasonStatus.Drafting, Lists = lists },
+            AuditAction.Draft,
+            $"Pick {last.Overall} undone: {last.Player} is back in the pool");
+    }
+}

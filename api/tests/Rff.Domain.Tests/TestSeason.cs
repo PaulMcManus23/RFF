@@ -1,4 +1,6 @@
 using Rff.Domain.Commands;
+using Rff.Domain.Draft;
+using Rff.Domain.Lists;
 
 namespace Rff.Domain.Tests;
 
@@ -63,6 +65,33 @@ internal static class TestSeason
         }
 
         return picks;
+    }
+
+    /// <summary>The next season being set up: same coaches and pool, empty lists, <paramref name="rounds"/> draft rounds.</summary>
+    public static Season Setup(int rounds = 20)
+    {
+        var season = Build();
+        return season with
+        {
+            Year = 2031,
+            Status = SeasonStatus.Setup,
+            LockedRounds = [],
+            Rounds = [],
+            Lists = Coaches.ToDictionary(id => id, IReadOnlyList<ListEntry> (_) => []),
+            Settings = season.Settings with { DraftRounds = rounds },
+        };
+    }
+
+    /// <summary>The draft opened and <paramref name="picks"/> made, each taking the first available player.</summary>
+    public static Season Drafting(int picks = 0, int rounds = 20)
+    {
+        var season = new OpenDraft().Apply(Setup(rounds)).Season;
+        for (var i = 0; i < picks; i++)
+        {
+            season = new MakePick(DraftRules.State(season).Next!.CoachId, ListRules.AvailablePlayers(season)[0]).Apply(season).Season;
+        }
+
+        return season;
     }
 
     public static Season WithFinals(this Season season, params Round[] finals) => season with { Rounds = [.. season.Rounds, .. finals] };

@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Rff.Domain.Commands;
+using Rff.Domain.Draft;
+using Rff.Domain.Lists;
 using Rff.Domain.Lineups;
 using Rff.Domain.Tests;
 
@@ -101,6 +103,33 @@ public class SqlSeasonStoreTests(SqlDatabase database) : IClassFixture<SqlDataba
         await store.SaveAsync(stored, updated, Token);
 
         SameSeason.Equal(updated, (await store.GetAsync(updated.Year, Token))!.Season);
+    }
+
+    [Fact]
+    public async Task A_draft_is_stored_pick_by_pick()
+    {
+        SqlDatabase.SkipWithoutServer();
+        // Sign-ins belong to the person, across seasons, so link one as the other tests do.
+        var setup = TestSeason.Setup(2) with { Year = Interlocked.Increment(ref nextYear) };
+        setup = setup with { Coaches = [setup.Coaches[0] with { Email = $"alex{setup.Year}@example.com" }, .. setup.Coaches.Skip(1)] };
+        var stored = await store.AddAsync(setup, Token);
+
+        async Task<StoredSeason> RunAsync(ISeasonCommand command) =>
+            await store.SaveAsync(stored, SeasonCommandRunner.Run(stored.Season, command, "Alex", At), Token);
+
+        stored = await RunAsync(new OpenDraft());
+        for (var i = 0; i < 8; i++)
+        {
+            stored = await RunAsync(new MakePick(DraftRules.State(stored.Season).Next!.CoachId, ListRules.AvailablePlayers(stored.Season)[0]));
+        }
+
+        stored = await RunAsync(new UndoPick());
+
+        var read = (await store.GetAsync(stored.Season.Year, Token))!.Season;
+        SameSeason.Equal(stored.Season, read);
+        Assert.Equal(SeasonStatus.Drafting, read.Status);
+        Assert.Equal(7, DraftRules.State(read).Picks.Count);
+        Assert.Equal(AuditAction.Draft, read.Audit[0].Action);
     }
 
     [Fact]

@@ -8,6 +8,7 @@
     <PackageReference Include="Microsoft.Azure.Functions.Worker" />
     <PackageReference Include="Microsoft.Azure.Functions.Worker.Sdk" />
     <PackageReference Include="Microsoft.Azure.Functions.Worker.Extensions.Http.AspNetCore" />
+    <PackageReference Include="Microsoft.Azure.SignalR.Management" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Rff.Data\Rff.Data.csproj" />

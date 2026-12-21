@@ -15,6 +15,16 @@ builder.Services.AddSingleton<ISignIn, StaticWebAppsSignIn>();
 builder.Services.AddSingleton<AgentTokenSignIn>();
 builder.Services.AddSingleton<LeagueService>();
 
+// Live updates through Azure SignalR Service (Serverless mode). Without it, apps poll.
+if (builder.Configuration.GetConnectionString("SignalR") is { Length: > 0 } signalR)
+{
+    builder.Services.AddSingleton<ILiveUpdates>(s => new SignalRLiveUpdates(signalR, s.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SignalRLiveUpdates>>()));
+}
+else
+{
+    builder.Services.AddSingleton<ILiveUpdates>(NoLiveUpdates.Instance);
+}
+
 // Azure SQL in production. Without a connection string (offline dev) seasons live in memory,
 // seeded from the season-*.json exports in League:SeedFolder if there are any.
 if (builder.Configuration.GetConnectionString("Rff") is { Length: > 0 } connectionString)

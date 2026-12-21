@@ -1,5 +1,6 @@
 import type { Season } from '@/lib/rff/types'
 import type { LeagueGateway } from './gateway'
+import { watchSeasons } from './live-connection'
 
 /** What the API said went wrong, with its HTTP status (400 broken rule, 403 not allowed, 409 conflict...). */
 export class GatewayError extends Error {
@@ -80,6 +81,10 @@ export function createHttpGateway({
     addCoach: (y, name) => call('POST', season(y, '/coaches'), { name }),
     setDraftOrder: (y, order) =>
       call('PUT', season(y, '/draft-order'), { order }),
+    openDraft: (y) => call('POST', season(y, '/draft/open')),
+    makePick: (y, pick) => call('POST', season(y, '/draft/picks'), pick),
+    undoPick: (y) => call('DELETE', season(y, '/draft/picks/last')),
+    watch: (listener) => watchSeasons(listener, { baseUrl }),
     importPlayers: (y, rows) => call('PUT', season(y, '/players'), { rows }),
     createSeason: (fromYear, input) =>
       call('POST', season(fromYear, '/next'), input),

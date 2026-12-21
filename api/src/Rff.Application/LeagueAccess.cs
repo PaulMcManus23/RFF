@@ -1,4 +1,5 @@
 using Rff.Domain.Commands;
+using Rff.Domain.Draft;
 using Rff.Domain.Lineups;
 using Rff.Domain.Lists;
 using Rff.Domain.Players;
@@ -50,7 +51,10 @@ public sealed class LeagueAccess
             // Coaches name their own team before the round starts; admins any team, any time.
             SubmitLineup lineup => IsAdmin || (Coach?.Id == lineup.CoachId && !lineup.Override),
 
-            SaveSettings or UpdateCoach or AddCoach or SetDraftOrder or SetRoundLock or ImportPlayers or CreateSeason => IsAdmin,
+            // The coach on the clock picks (the command checks whose turn it is); admins pick for anyone.
+            MakePick pick => IsAdmin || Coach?.Id == pick.CoachId,
+
+            OpenDraft or UndoPick or SaveSettings or UpdateCoach or AddCoach or SetDraftOrder or SetRoundLock or ImportPlayers or CreateSeason => IsAdmin,
             _ => false,
         };
         if (!allowed)

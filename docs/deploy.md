@@ -6,11 +6,13 @@ Everything runs on free tiers:
 | --- | --- | --- |
 | Site, sign-in, API | Static Web Apps **Free** (managed .NET 10 isolated Functions) | Free |
 | Database | Azure SQL Database **free offer** (serverless GP, 100k vCore-seconds and 32 GB a month) | Free; pauses for the rest of the month instead of billing if the allowance runs out |
+| Live updates (draft picks, scores) | Azure SignalR Service **Free** in Serverless mode (20 connections, 20,000 messages a day) | Free |
 
 The pipeline (`azure-pipelines.yml`) builds and tests every push and pull request, and deploys
 `main`. Deploying runs `infra/deploy.ps1`, which:
 
-1. deploys `infra/main.bicep` (the Static Web App, the SQL server and the free database),
+1. deploys `infra/main.bicep` (the Static Web App, the SQL server, the free database and the free
+   SignalR Service),
 2. runs `rff migrate` as the SQL admin, then `rff app-user` so the API signs in as a user that can
    read and write data but not change the schema,
 3. hands the site and the prebuilt API to the Static Web Apps task.
@@ -26,6 +28,7 @@ The pipeline (`azure-pipelines.yml`) builds and tests every push and pull reques
    - `RFF_SQL_APP_PASSWORD`: the API's database password, at least 12 characters.
    - `RFF_ADMIN_EMAILS`: comma-separated sign-ins that are admins in every season. You need one to
      link the coaches' sign-ins the first time.
+   - `RFF_LIVE_UPDATES` (optional): `false` to skip the SignalR Service (see below).
    - `RFF_AGENT_TOKEN_HASHES` (optional): comma-separated token hashes for Claude's MCP server.
      See [docs/claude.md](claude.md).
 
@@ -74,3 +77,10 @@ the web app's auth is pluggable for when that's wanted.
   it resumes (up to about a minute); the API retries rather than failing.
 - **Preview environments are off**, because they'd share the one database. Deploy from `main`.
 - **Backups**: the free database keeps 7 days of point-in-time restore on local redundancy.
+- **One free SignalR per subscription.** Azure allows only one Free SignalR Service in a
+  subscription. If yours already has one, add `RFF_LIVE_UPDATES` = `false` to the variable group;
+  the app then polls every few seconds on the draft page instead.
+- **How live updates work.** Managed Functions only take HTTP, so there are no SignalR bindings.
+  The app asks `/api/live/negotiate` for a token and connects to SignalR directly; after each saved
+  change the API sends `seasonChanged` with the year over SignalR's REST API, and every open app
+  fetches that season again. If SignalR is down or missing, nothing breaks: the app polls.

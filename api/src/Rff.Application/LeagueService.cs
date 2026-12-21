@@ -15,9 +15,19 @@ public sealed record ImportPreview(ImportDiff Diff, IReadOnlyList<ImportError> E
 /// The API's one entry point to the league: checks who may do what, runs the pure season commands,
 /// stamps the activity log and saves.
 /// </summary>
-public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptions<LeagueOptions> options)
+public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptions<LeagueOptions> options, ILiveUpdates? live = null)
 {
+    private readonly ILiveUpdates live = live ?? NoLiveUpdates.Instance;
+
     private LeagueOptions Options => options.Value;
+
+    /// <summary>A live-updates connection for a league member.</summary>
+    /// <exception cref="NotFoundException">Live updates aren't set up (the app polls instead).</exception>
+    public async Task<LiveConnection> ConnectLiveAsync(LeagueUser user, CancellationToken cancellationToken)
+    {
+        await RequireMemberAsync(user, cancellationToken);
+        return await live.ConnectAsync(user, cancellationToken) ?? throw new NotFoundException("Live updates aren't set up.");
+    }
 
     public async Task<Profile> ProfileAsync(LeagueUser user, CancellationToken cancellationToken)
     {
@@ -56,6 +66,7 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
         access.Authorize(command);
         var next = SeasonCommandRunner.Run(stored.Season, command, access.DisplayName(user), clock.GetUtcNow());
         var saved = await store.SaveAsync(stored, next, cancellationToken);
+        await live.SeasonChangedAsync(year, cancellationToken);
         return LeagueAccess.For(saved.Season, user, Options).Visible();
     }
 
@@ -75,6 +86,7 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
                 : c)],
         };
         var saved = await store.AddAsync(next, cancellationToken);
+        await live.SeasonChangedAsync(saved.Season.Year, cancellationToken);
         return LeagueAccess.For(saved.Season, user, Options).Visible();
     }
 

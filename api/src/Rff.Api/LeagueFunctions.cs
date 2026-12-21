@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.Functions.Worker;
 using Rff.Domain.Commands;
+using Rff.Domain.Draft;
 using Rff.Domain.Lineups;
 using Rff.Domain.Lists;
 using Rff.Domain.Players;
@@ -73,6 +74,21 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
     public Task<IActionResult> SetDraftOrderAsync(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/draft-order")] HttpRequest request, int year, CancellationToken cancellationToken) =>
         Run<SetDraftOrder>(request, year, order => order, cancellationToken);
+
+    [Function("OpenDraft")]
+    public Task<IActionResult> OpenDraftAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/draft/open")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Handle(request, async user => ApiResults.Json(await league.RunAsync(year, user, new OpenDraft(), cancellationToken)));
+
+    [Function("MakePick")]
+    public Task<IActionResult> MakePickAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/draft/picks")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Run<MakePick>(request, year, pick => pick, cancellationToken);
+
+    [Function("UndoPick")]
+    public Task<IActionResult> UndoPickAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "seasons/{year:int}/draft/picks/last")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Handle(request, async user => ApiResults.Json(await league.RunAsync(year, user, new UndoPick(), cancellationToken)));
 
     /// <summary>Checks a pasted AFL list (plain text) and says what importing it would change.</summary>
     [Function("PreviewPlayers")]

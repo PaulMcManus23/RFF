@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Rff.Domain.Serialization;
 using Rff.Domain.Tests;
+using static Rff.Api.Tests.Swa;
 
 namespace Rff.Api.Tests;
 
@@ -28,33 +29,6 @@ public class LeagueFunctionsTests
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    /// <summary>A request signed in as <paramref name="email"/> (null: nobody), with an optional body.</summary>
-    private static HttpRequest Request(string? email, string? body = null, string? name = null, string[]? roles = null)
-    {
-        var context = new DefaultHttpContext();
-        if (email is not null)
-        {
-            var principal = JsonSerializer.Serialize(new
-            {
-                identityProvider = "aad",
-                userId = "123",
-                userDetails = email,
-                userRoles = roles ?? ["anonymous", "authenticated"],
-                claims = name is null ? Array.Empty<object>() : [new { typ = "name", val = name }],
-            });
-            context.Request.Headers[StaticWebAppsSignIn.Header] = Convert.ToBase64String(Encoding.UTF8.GetBytes(principal));
-        }
-
-        context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body ?? ""));
-        return context.Request;
-    }
-
-    private static (int Status, JsonElement Body) Read(IActionResult result)
-    {
-        var content = Assert.IsType<ContentResult>(result);
-        return (content.StatusCode ?? 200, JsonDocument.Parse(content.Content!).RootElement);
-    }
 
     [Fact]
     public async Task Nobody_signed_in_gets_401()

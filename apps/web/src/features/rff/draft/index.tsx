@@ -1,85 +1,81 @@
-import { Radio, Timer } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { useSeason } from '@/lib/league/hooks'
-import { Badge } from '@/components/ui/badge'
+import { Play, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { CoachAvatar } from '../components/coach-avatar'
-import { coachBorder } from '../components/coach-colours'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { PageShell } from '../components/page-shell'
+import { DraftBoard } from './components/draft-board'
+import { LiveBadge } from './components/live-badge'
+import { PickPanel } from './components/pick-panel'
+import { useDraftPage } from './use-draft-page'
 
-/**
- * Draft board. The live version will stream picks over SignalR; this preview
- * rebuilds the 2026 snake draft from each coach's list (rows 1–20 = draft rounds).
- */
+/** The draft: a live board while it runs, and the season's picks after. */
 export function DraftPage() {
-  const { data: season, isLoading, error } = useSeason()
-  if (!season) return <PageShell title='Draft' loading={isLoading} error={error} />
-  const order = [...season.coaches].sort((a, b) => a.draftPosition - b.draftPosition)
-  const rounds = Array.from({ length: 20 }, (_, i) => i + 1)
-  const n = order.length
+  const vm = useDraftPage()
+  if (!vm.ready)
+    return <PageShell title='Draft' loading={vm.isLoading} error={vm.error} />
 
   return (
     <PageShell
-      title={`${season.season} draft`}
-      description={`Snake order: 1 to ${season.coaches.length}, then ${season.coaches.length} to 1. Rebuilt from the final lists.`}
+      title={vm.title}
+      description={vm.description}
       actions={
         <div className='flex flex-wrap items-center gap-2'>
-          <Badge variant='outline' className='gap-1'>
-            <Radio className='size-3' /> Live draft uses SignalR
-          </Badge>
-          <Button disabled>
-            <Timer /> Start {season.season + 1} draft
-          </Button>
+          <LiveBadge status={vm.live.status} label={vm.live.label} />
+          {vm.undo && (
+            <Button variant='outline' onClick={() => vm.undo?.setOpen(true)}>
+              <Undo2 /> {vm.undo.label}
+            </Button>
+          )}
+          {vm.canOpen && (
+            <Button onClick={vm.openDraft} disabled={vm.opening}>
+              <Play /> Open the draft
+            </Button>
+          )}
         </div>
       }
     >
-      <Card className='py-0'>
-        <CardContent className='overflow-x-auto p-0'>
-          <table className='w-full min-w-[56rem] border-collapse text-sm'>
-            <thead>
-              <tr className='border-b'>
-                <th className='w-12 p-2 text-start text-xs font-medium text-muted-foreground'>Rd</th>
-                {order.map((c) => (
-                  <th key={c.id} className='p-2 text-start'>
-                    <span className='flex items-center gap-2'>
-                      <CoachAvatar name={c.name} draftPosition={c.draftPosition} size='sm' />
-                      {c.name}
-                    </span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rounds.map((rd) => (
-                <tr key={rd} className='border-b last:border-0'>
-                  <td className='p-2 text-xs text-muted-foreground tabular-nums'>
-                    {rd} <span aria-hidden>{rd % 2 ? '→' : '←'}</span>
-                  </td>
-                  {order.map((c, ci) => {
-                    const p = season.lists[c.id]?.find((x) => x.pick === String(rd))
-                    const pickInRound = rd % 2 ? ci + 1 : n - ci
-                    const overall = (rd - 1) * n + pickInRound
-                    return (
-                      <td key={c.id} className='p-1'>
-                        {p && (
-                          <div className={cn('rounded-md border-s-4 bg-muted/40 px-2 py-1', coachBorder(c.draftPosition))}>
-                            <div className='truncate font-medium'>{p.player}</div>
-                            <div className='flex justify-between text-[11px] text-muted-foreground'>
-                              <span>{p.club}</span>
-                              <span>#{overall}</span>
-                            </div>
-                          </div>
-                        )}
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </CardContent>
-      </Card>
+      <div className='grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[22rem_minmax(0,1fr)]'>
+        {vm.clock && (
+          <PickPanel
+            season={vm.season}
+            heading={vm.clock.heading}
+            note={vm.clock.note}
+            overall={vm.clock.overall}
+            round={vm.clock.round}
+            canPick={vm.clock.canPick}
+            onChoose={vm.confirm.choose}
+          />
+        )}
+        <div className={vm.clock ? 'min-w-0' : 'min-w-0 xl:col-span-2'}>
+          <DraftBoard order={vm.order} rows={vm.rows} />
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={!!vm.confirm.player}
+        onOpenChange={(open) => !open && vm.confirm.cancel()}
+        title={vm.confirm.title}
+        desc={vm.confirm.description}
+        confirmText='Draft'
+        isLoading={vm.confirm.busy}
+        handleConfirm={vm.confirm.submit}
+      >
+        {vm.confirm.error && (
+          <p className='text-sm text-destructive'>{vm.confirm.error}</p>
+        )}
+      </ConfirmDialog>
+
+      {vm.undo && (
+        <ConfirmDialog
+          open={vm.undo.open}
+          onOpenChange={vm.undo.setOpen}
+          title={`${vm.undo.label}?`}
+          desc={vm.undo.description}
+          confirmText='Undo pick'
+          destructive
+          isLoading={vm.undo.busy}
+          handleConfirm={vm.undo.confirm}
+        />
+      )}
     </PageShell>
   )
 }

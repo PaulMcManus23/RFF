@@ -10,7 +10,8 @@
   3. Sets the pipeline variable SwaDeploymentToken for the AzureStaticWebApp task.
 
   Needs RFF_SQL_ADMIN_PASSWORD and RFF_SQL_APP_PASSWORD in the environment, and optionally
-  RFF_ADMIN_EMAILS and RFF_AGENT_TOKEN_HASHES (both comma-separated).
+  RFF_ADMIN_EMAILS and RFF_AGENT_TOKEN_HASHES (both comma-separated), and RFF_LIVE_UPDATES
+  (false: no SignalR Service).
 #>
 param(
     [Parameter(Mandatory)] [string] $ResourceGroup,

@@ -26,8 +26,10 @@ import '../src/styles/index.css'
 const withApp: Decorator = (Story, ctx) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   // Pre-fill the cache so pages render on first paint; writes go through an in-memory gateway.
-  qc.setQueryData(['season', 2026], demoSeason)
-  const gateway = createDemoGateway()
+  // parameters.season swaps in another made-up season (the draft stories use one at draft time).
+  const season = ctx.parameters.season ?? demoSeason
+  qc.setQueryData(['season', season.season], season)
+  const gateway = createDemoGateway(season === demoSeason ? {} : season)
   const content = ctx.parameters.app ? (
     <AuthenticatedLayout>
       <Story />

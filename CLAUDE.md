@@ -15,6 +15,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 ## Architecture (SOLID, MVVM)
 
 - **Domain** (`src/lib/rff/`): pure functions with no React and no I/O.
+  - The draft (`draft.ts`, C# `Draft/DraftRules.cs`) is derived from the lists: a coach's pick "3" is their round 3 pick.
   - A command takes a season and input and returns a `CommandResult {season, action, detail}`.
   - It throws a `CommandError` when the input breaks a rule.
 - **Gateway** (`src/lib/league/gateway.ts`): `LeagueGateway` is the only way views read or change league data.
@@ -81,6 +82,10 @@ Some read-only pages (ladder, rounds, finals, draft, money, history, my-team, ru
 - Database: Azure SQL Database free tier.
   - It pauses when idle, so use EF Core retry-on-failure.
   - Set it to "auto-pause until next month" so it never bills.
+- Live updates: Azure SignalR Service Free, Serverless mode (managed Functions have no SignalR bindings).
+  - `ILiveUpdates` is the port; `SignalRLiveUpdates` negotiates and broadcasts over REST. Without `ConnectionStrings:SignalR` it's off.
+  - The only message is `seasonChanged(year)`; apps refetch that season (`useLiveUpdates`). Never push season data over SignalR.
+  - Live updates are best effort: a page that must stay current (the draft) passes `pollWhenNotLive` to `useSeason`.
 - No Aspire.
   - Local dev: `dev.ps1` (SQL Server in Docker, SWA CLI, Functions Core Tools). `./dev.ps1 -Check` runs what CI runs.
   - Production infra: `infra/main.bicep`, deployed by `infra/deploy.ps1`. Check it with `bicep build infra/main.bicep` (no warnings).

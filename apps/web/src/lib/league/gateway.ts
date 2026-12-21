@@ -3,10 +3,24 @@
 //  - preview-gateway.ts: in memory, for the preview build, Storybook and tests
 //  - http-gateway.ts (with the API): calls /api/... and returns the server's season
 import type { ImportRow } from '@/lib/rff/afl-import'
+import type { MakePick } from '@/lib/rff/draft'
 import type { SubmitLineup } from '@/lib/rff/lineup-rules'
 import type { ListChange } from '@/lib/rff/list-rules'
-import type { CoachPatch, NewSeasonInput, ScoreEdit } from '@/lib/rff/season-commands'
+import type {
+  CoachPatch,
+  NewSeasonInput,
+  ScoreEdit,
+} from '@/lib/rff/season-commands'
 import type { Season, SeasonSettings, SeasonStatus } from '@/lib/rff/types'
+
+/** How the app hears about other people's changes: pushed live, or by polling. */
+export type LiveStatus = 'connecting' | 'live' | 'polling'
+
+export type LiveListener = {
+  /** A season changed (someone else's change, or this app's own echoed back). No year: any may have. */
+  changed: (year?: number) => void
+  status: (status: LiveStatus) => void
+}
 
 /** Every write returns the season as it now stands, so callers can refresh in one step. */
 export interface LeagueGateway {
@@ -15,13 +29,23 @@ export interface LeagueGateway {
   changeList(year: number, change: ListChange): Promise<Season>
   submitLineup(year: number, lineup: SubmitLineup): Promise<Season>
   saveScores(year: number, round: number, edits: ScoreEdit[]): Promise<Season>
+  makePick(year: number, pick: MakePick): Promise<Season>
+
+  /** Starts listening for changes. Returns a function that stops. */
+  watch(listener: LiveListener): () => void
 
   // Admin
-  saveSettings(year: number, settings: SeasonSettings, status: SeasonStatus): Promise<Season>
+  saveSettings(
+    year: number,
+    settings: SeasonSettings,
+    status: SeasonStatus
+  ): Promise<Season>
   setRoundLock(year: number, round: number, locked: boolean): Promise<Season>
   updateCoach(year: number, coachId: string, patch: CoachPatch): Promise<Season>
   addCoach(year: number, name: string): Promise<Season>
   setDraftOrder(year: number, order: string[]): Promise<Season>
+  openDraft(year: number): Promise<Season>
+  undoPick(year: number): Promise<Season>
   importPlayers(year: number, rows: ImportRow[]): Promise<Season>
   createSeason(fromYear: number, input: NewSeasonInput): Promise<Season>
 }
