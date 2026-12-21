@@ -2,12 +2,14 @@
 
 RFF is an AFL fantasy league app: a PWA built with React, hosted on Azure Static Web Apps with a C# Functions API.
 The web app is in `apps/web` (pnpm, Vite, TanStack Router and Query, shadcn/ui, Tailwind v4).
+The C# side is in `api` (.NET 10, `Rff.slnx`): `src/Rff.Domain` holds the rules, `tests/Rff.Domain.Tests` tests them.
 
 ## Data stays out of git
 
 The repo is public. Never commit league data: coach names, emails, scores, money, lineups or lists.
 - `apps/web/public/data/` is gitignored. Real season JSON lives there only on a dev machine.
-- Tests, stories and screenshots use the fictional demo season in `src/test-fixtures/demo-season.ts`.
+- Tests, stories and screenshots use made-up seasons: `src/test-fixtures/demo-season.ts` on the web, `TestSeason.cs` in C#.
+- Workbook exports (`season-{year}.json`, `season-{year}.expected.json`) also live in `apps/web/public/data/`.
 
 ## Architecture (SOLID, MVVM)
 
@@ -28,6 +30,14 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 - Rule variants are strategy maps, for example `scorers: Record<TeamScoring, LineupScorer>`, not `if` chains.
 - Rules are per-season settings (`season.settings`). Never hard-code them.
 
+### C# domain (`api/src/Rff.Domain`)
+
+- The same rules as `src/lib/rff/`. Change both together, and port the tests.
+- Records are immutable. A season change is an `ISeasonCommand` whose `Apply` returns a `CommandResult` or throws a `CommandException`.
+- `SeasonCommandRunner.Run` stamps the audit entry. The API passes in the user and the time.
+- Variants are strategies: `ILineupScorer` (via `LineupScorers.For`) and `IFinalsFormat` (via `FinalsFormats.For`).
+- `SeasonJson.Options` reads and writes the web app's JSON (camelCase, kebab-case enums). Keep `types.ts` and `Model.cs` in step.
+
 Some read-only pages (ladder, rounds, finals, draft, money, history, my-team, rules) still compute in the component. Move that code into hooks when you touch those pages.
 
 ## Tests
@@ -40,6 +50,9 @@ Some read-only pages (ladder, rounds, finals, draft, money, history, my-team, ru
   CHROMIUM_PATH=/opt/pw-browsers/chromium pnpm screenshots
   ```
 - Before you push, run `pnpm exec tsc -b`, `pnpm lint`, `pnpm test` and `pnpm build`. All must pass.
+- C#: from `api`, run `dotnet format --verify-no-changes` and `dotnet test`. Warnings are errors.
+  - Set `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `TESTINGPLATFORM_TELEMETRY_OPTOUT=1`.
+  - `WorkbookReplayTests` replays each exported season against the workbook's own figures. It skips when the export isn't there (CI, and anyone without the data). Point `RFF_DATA_DIR` elsewhere if needed.
 - Each new page or dialog gets a story in `src/features/rff/pages.stories.tsx`.
   - Give dialog stories an id ending in `-dialog` so the screenshot script waits for the dialog to open.
 

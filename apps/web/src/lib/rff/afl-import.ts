@@ -14,9 +14,9 @@ export const CLUBS: Record<string, string> = {
 
 // Common spellings people paste, mapped to the league's three-letter codes.
 const ALIASES: Record<string, string> = {
-  ADELAIDE: 'ADE', CROWS: 'ADE', BRISBANE: 'BRI', LIONS: 'BRI', BL: 'BRI', CARLTON: 'CAR',
+  ADELAIDE: 'ADE', CROWS: 'ADE', BRISBANE: 'BRI', 'BRISBANE LIONS': 'BRI', LIONS: 'BRI', BL: 'BRI', CARLTON: 'CAR',
   COLLINGWOOD: 'COL', ESSENDON: 'ESS', FREMANTLE: 'FRE', GEELONG: 'GEE', 'GOLD COAST': 'GCS',
-  GCFC: 'GCS', SUNS: 'GCS', GC: 'GCS', GWS: 'GWS', GIANTS: 'GWS', 'GWS GIANTS': 'GWS', HAWTHORN: 'HAW',
+  GCFC: 'GCS', SUNS: 'GCS', GC: 'GCS', GWS: 'GWS', GIANTS: 'GWS', 'GWS GIANTS': 'GWS', 'GREATER WESTERN SYDNEY': 'GWS', HAWTHORN: 'HAW',
   MELBOURNE: 'MEL', 'NORTH MELBOURNE': 'NTH', NORTH: 'NTH', NM: 'NTH', KANGAROOS: 'NTH',
   'PORT ADELAIDE': 'PTA', PORT: 'PTA', PA: 'PTA', RICHMOND: 'RIC', 'ST KILDA': 'STK', STKILDA: 'STK',
   SYDNEY: 'SYD', SWANS: 'SYD', 'WEST COAST': 'WCE', EAGLES: 'WCE', 'WESTERN BULLDOGS': 'WBD',
