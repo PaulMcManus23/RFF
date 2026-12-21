@@ -23,8 +23,19 @@ and deploys `main`. Deploying runs `infra/deploy.ps1`, which:
    region; the Static Web App goes in `eastasia` (the nearest region it offers).
 2. **Azure sign-in for GitHub** (OIDC: no Azure secret is stored in GitHub).
    - Create an Entra app registration, and give it **Contributor** on the resource group.
-   - Add a federated credential to it: GitHub Actions, this repo, entity **Environment**, name
-     `production` (subject `repo:<owner>/RFF:environment:production`).
+   - Add a federated credential to it (Certificates & secrets, Federated credentials, **Other
+     issuer**), issuer `https://token.actions.githubusercontent.com`, audience
+     `api://AzureADTokenExchange`, and this subject:
+
+     ```text
+     repo:<owner>@<owner-id>/RFF@<repo-id>:environment:production
+     ```
+
+     GitHub puts the owner's and repo's numeric IDs in the subject, so the portal's "GitHub
+     Actions" template (`repo:<owner>/RFF:...`) doesn't match and sign-in fails with
+     `AADSTS700213: No matching federated identity record`. Get the IDs with
+     `gh api repos/<owner>/RFF --jq '"\(.owner.id) \(.id)"'`. If a deploy still fails with
+     AADSTS700213, the error message quotes the subject GitHub sent: use that.
 3. **GitHub environment** `production` (repo Settings, Environments). Add required reviewers if you
    want to approve each deploy, and limit deployment branches to `main`.
 
