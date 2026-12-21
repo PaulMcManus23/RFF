@@ -1,0 +1,74 @@
+import type { Decorator, Preview } from '@storybook/react-vite'
+import { withThemeByClassName } from '@storybook/addon-themes'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+} from '@tanstack/react-router'
+import { DirectionProvider } from '@/context/direction-provider'
+import { FontProvider } from '@/context/font-provider'
+import { SearchProvider } from '@/context/search-provider'
+import { LayoutProvider } from '@/context/layout-provider'
+import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { demoSeason } from '@/test-fixtures/demo-season'
+import '../src/styles/index.css'
+
+/**
+ * Every story gets: a QueryClient pre-filled with the fictional demo season (so pages
+ * render without an API), a memory router (so <Link> works), and the app's providers.
+ * Set parameters.layout = 'app' to wrap a story in the sidebar inset like a real page.
+ */
+const withApp: Decorator = (Story, ctx) => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  qc.setQueryData(['season', 2026], demoSeason)
+  const content = ctx.parameters.app ? (
+    <SidebarProvider defaultOpen={false}>
+      <SidebarInset>
+        <Story />
+      </SidebarInset>
+    </SidebarProvider>
+  ) : (
+    <Story />
+  )
+  const root = createRootRoute({ component: () => content })
+  const router = createRouter({
+    routeTree: root,
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+  return (
+    <QueryClientProvider client={qc}>
+      <FontProvider>
+      <DirectionProvider>
+      <LayoutProvider>
+          <SearchProvider>
+            <TooltipProvider>
+              <RouterProvider router={router} />
+            </TooltipProvider>
+          </SearchProvider>
+      </LayoutProvider>
+      </DirectionProvider>
+      </FontProvider>
+    </QueryClientProvider>
+  )
+}
+
+const preview: Preview = {
+  decorators: [
+    withApp,
+    withThemeByClassName({
+      themes: { light: '', dark: 'dark' },
+      defaultTheme: 'light',
+      parentSelector: 'html',
+    }),
+  ],
+  parameters: {
+    layout: 'padded',
+    controls: { matchers: { color: /(background|color)$/i } },
+    a11y: { test: 'todo' },
+  },
+}
+
+export default preview
