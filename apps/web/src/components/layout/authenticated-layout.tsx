@@ -3,6 +3,7 @@ import { getCookie } from '@/lib/cookies'
 import { useLiveUpdates } from '@/lib/league/hooks'
 import { useRefreshSession } from '@/lib/auth/use-refresh-session'
 import { cn } from '@/lib/utils'
+import { useFullScreenStore } from '@/stores/full-screen-store'
 import { LayoutProvider } from '@/context/layout-provider'
 import { SearchProvider } from '@/context/search-provider'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
@@ -16,6 +17,7 @@ type AuthenticatedLayoutProps = {
 
 export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
   const defaultOpen = getCookie('sidebar_state') !== 'false'
+  const fullScreen = useFullScreenStore((s) => s.on)
   useLiveUpdates()
   useRefreshSession()
   return (
@@ -23,7 +25,7 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
       <LayoutProvider>
         <SidebarProvider defaultOpen={defaultOpen}>
           <SkipToMain />
-          <AppSidebar />
+          {!fullScreen && <AppSidebar />}
           <SidebarInset
             className={cn(
               // Set content container, so we can use container queries
@@ -35,7 +37,11 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
 
               // If layout is fixed and sidebar is inset,
               // set the height to 100svh - spacing (total margins) to prevent overflow
-              'peer-data-[variant=inset]:has-data-[layout=fixed]:h-[calc(100svh-(var(--spacing)*4))]'
+              'peer-data-[variant=inset]:has-data-[layout=fixed]:h-[calc(100svh-(var(--spacing)*4))]',
+
+              // A page that fits the window on a wide screen, and scrolls as usual on a narrow one
+              'xl:has-data-[layout=fit]:h-svh',
+              'xl:peer-data-[variant=inset]:has-data-[layout=fit]:h-[calc(100svh-(var(--spacing)*4))]'
             )}
           >
             <SeasonBanner />

@@ -12,6 +12,7 @@ import {
 } from '@/lib/rff/draft'
 import type { PoolPlayer } from '@/lib/rff/list-rules'
 import type { Season } from '@/lib/rff/types'
+import { useFullScreen } from '@/hooks/use-full-screen'
 import { board, liveLabels } from './board'
 import { usePersonalView } from './use-personal-view'
 
@@ -48,6 +49,7 @@ export function useDraftPage() {
   const undo = useLeagueCommand((g, _: void) => g.undoPick(year))
   const reset = useLeagueCommand((g, _: void) => g.resetDraft(year))
   const [resetOpen, setResetOpen] = useState(false)
+  const fullScreen = useFullScreen()
   const personal = usePersonalView(query.data, role.coachId)
 
   const season = query.data
@@ -118,6 +120,7 @@ export function useDraftPage() {
     season,
     title: `${season.season} draft`,
     description,
+    fullScreen,
     live: { status: liveStatus, label: liveLabels[liveStatus] },
     order: state.order,
     rows: board(season, state.order, state.picks, next?.overall ?? null).map(

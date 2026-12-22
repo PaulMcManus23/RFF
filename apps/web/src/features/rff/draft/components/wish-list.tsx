@@ -1,81 +1,97 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, Star, UserPlus, X } from 'lucide-react'
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core'
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable'
+import { GripVertical, UserPlus, X } from 'lucide-react'
 import type { PoolPlayer } from '@/lib/rff/list-rules'
 import { NOTE_LENGTH } from '@/lib/rff/wish-list'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import type { PersonalView, TakenWish } from '../use-personal-view'
+import type {
+  AvailableWish,
+  PersonalView,
+  TakenWish,
+} from '../use-personal-view'
 
 type Props = {
   wishes: PersonalView['wishes']
   canPick: boolean
   onChoose: (p: PoolPlayer) => void
-  className?: string
 }
 
-/** The coach's wish list in priority order: who's left, then who's gone. */
-export function WishList({ wishes, canPick, onChoose, className }: Props) {
+/** The coach's wish list in priority order (drag to change it): who's left, then who's gone. */
+export function WishList({ wishes, canPick, onChoose }: Props) {
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  )
+  // Screen readers hear names and places, not the keys players are sorted by.
+  const wish = (key: string | number) =>
+    wishes.available.find((w) => w.key === key)
+  const place = (key: string | number | undefined) =>
+    key === undefined ? '' : ` Number ${wish(key)?.rank}.`
+
   return (
-    <Card className={cn('gap-3', className)}>
-      <CardHeader>
-        <CardTitle className='flex items-center gap-2'>
-          <Star className='size-5 text-primary' /> Wish list
-        </CardTitle>
-        <CardDescription>
+    <>
+      <div className='px-4 pb-2'>
+        <p className='text-sm text-muted-foreground'>
           {wishes.summary} Saved in this browser only.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className='max-h-[28rem] overflow-auto'>
-        <ol className='divide-y'>
-          {wishes.available.map((w) => (
-            <li key={w.key} className='flex items-center gap-2 py-1.5'>
-              <span className='w-5 shrink-0 text-end text-sm text-muted-foreground tabular-nums'>
-                {w.rank}
-              </span>
-              <WishDetail wish={w} />
-              {canPick && (
-                <Button
-                  size='sm'
-                  onClick={() => onChoose(w.pick)}
-                  aria-label={`Draft ${w.player} from your wish list`}
-                >
-                  <UserPlus /> Draft
-                </Button>
-              )}
-              <span className='flex shrink-0'>
-                <Button
-                  variant='ghost'
-                  size='icon'
-                  className='size-8'
-                  disabled={!w.moveUp}
-                  onClick={() => w.moveUp?.()}
-                  aria-label={`Move ${w.player} up`}
-                >
-                  <ArrowUp />
-                </Button>
-                <Button
-                  variant='ghost'
-                  size='icon'
-                  className='size-8'
-                  disabled={!w.moveDown}
-                  onClick={() => w.moveDown?.()}
-                  aria-label={`Move ${w.player} down`}
-                >
-                  <ArrowDown />
-                </Button>
-                <RemoveWish wish={w} />
-              </span>
-            </li>
-          ))}
-        </ol>
+        </p>
+      </div>
+      <div className='min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pb-3'>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={({ active, over }) =>
+            over && wishes.move(String(active.id), String(over.id))
+          }
+          accessibility={{
+            screenReaderInstructions: {
+              draggable:
+                'Press space to pick up a player, the arrow keys to move them, space to drop them, or escape to cancel.',
+            },
+            announcements: {
+              onDragStart: ({ active }) =>
+                `Picked up ${wish(active.id)?.player}.${place(active.id)}`,
+              onDragOver: ({ active, over }) =>
+                `${wish(active.id)?.player}.${place(over?.id)}`,
+              onDragEnd: ({ active, over }) =>
+                `Dropped ${wish(active.id)?.player}.${place(over?.id)}`,
+              onDragCancel: ({ active }) =>
+                `${wish(active.id)?.player} is back where they were.`,
+            },
+          }}
+        >
+          <SortableContext
+            items={wishes.available.map((w) => w.key)}
+            strategy={verticalListSortingStrategy}
+          >
+            <ol className='divide-y'>
+              {wishes.available.map((w) => (
+                <AvailableRow
+                  key={w.key}
+                  wish={w}
+                  canPick={canPick}
+                  onChoose={onChoose}
+                />
+              ))}
+            </ol>
+          </SortableContext>
+        </DndContext>
         {wishes.taken.length > 0 && (
           <>
             <h3 className='mt-3 border-t pt-3 text-xs font-medium text-muted-foreground'>
@@ -83,7 +99,10 @@ export function WishList({ wishes, canPick, onChoose, className }: Props) {
             </h3>
             <ul className='divide-y'>
               {wishes.taken.map((w) => (
-                <li key={w.key} className='flex items-center gap-2 py-1.5 ps-7'>
+                <li
+                  key={w.key}
+                  className='flex items-center gap-2 py-1.5 ps-16'
+                >
                   <WishDetail wish={w} taken />
                   <RemoveWish wish={w} />
                 </li>
@@ -91,8 +110,65 @@ export function WishList({ wishes, canPick, onChoose, className }: Props) {
             </ul>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </>
+  )
+}
+
+function AvailableRow({
+  wish,
+  canPick,
+  onChoose,
+}: { wish: AvailableWish } & Pick<Props, 'canPick' | 'onChoose'>) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: wish.key })
+  return (
+    <li
+      ref={setNodeRef}
+      // Up and down only: sideways means nothing in a list.
+      style={{
+        transform: transform ? `translateY(${transform.y}px)` : undefined,
+        transition,
+      }}
+      className={cn(
+        'flex items-center gap-2 bg-background py-1.5',
+        isDragging && 'relative z-10 rounded-md shadow-lg ring-1 ring-primary'
+      )}
+    >
+      <button
+        type='button'
+        ref={setActivatorNodeRef}
+        {...attributes}
+        {...listeners}
+        data-dragging={isDragging}
+        aria-label={`Move ${wish.player}`}
+        // touch-none: a finger on the handle drags the player instead of scrolling the list.
+        className='flex h-10 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground hover:text-foreground active:cursor-grabbing'
+      >
+        <GripVertical className='size-4' />
+      </button>
+      <span className='w-5 shrink-0 text-end text-sm text-muted-foreground tabular-nums'>
+        {wish.rank}
+      </span>
+      <WishDetail wish={wish} />
+      {canPick && (
+        <Button
+          size='sm'
+          onClick={() => onChoose(wish.pick)}
+          aria-label={`Draft ${wish.player} from your wish list`}
+        >
+          <UserPlus /> Draft
+        </Button>
+      )}
+      <RemoveWish wish={wish} />
+    </li>
   )
 }
 

@@ -22,6 +22,8 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - The draft's spectator view (`/draft/spectate`) is for sharing in a meeting: its hook reads nothing about the signed-in person. `staticData.fullScreen` on a route drops the sidebar and header.
   - The draft's personal view is private to a coach and starts off on every visit. Never put any of it in the season, the activity log or the spectator view.
     Planned positions (`planned-positions.ts`, C# `PlannedPositions.cs`) are kept by the API and only returned to that coach (`IPlannedPositions`). The wish list (`wish-list.ts`, `wish-list-store.ts`) stays in the browser's local storage.
+    Both show in drawers (`use-drawers.ts`): a tab each, pinned left or right (remembered in the browser). Below `xl` they share one sheet.
+  - `PageShell`'s `fit` makes a page fill the window from `xl` up, so its panels scroll and not the page. `useFullScreen` lets a page hide the sidebar and header in place, keeping its state.
   - A command takes a season and input and returns a `CommandResult {season, action, detail}`.
   - It throws a `CommandError` when the input breaks a rule.
 - **Gateway** (`src/lib/league/gateway.ts`): `LeagueGateway` is the only way views read or change league data.

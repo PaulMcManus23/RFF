@@ -15,6 +15,7 @@ import {
   wishAvailability,
   type Wish,
 } from '@/lib/rff/wish-list'
+import { useDrawers } from './use-drawers'
 
 /** The select's value for "no planned position" (a select can't have an empty value). */
 export const NO_PLAN = 'none'
@@ -62,6 +63,7 @@ export function usePersonalView(
   coachId: string | null
 ) {
   const [open, setOpen] = useState(false)
+  const drawers = useDrawers()
   const coaching = !!season?.coaches.some((c) => c.id === coachId)
   const plan = usePlannedPositions(
     season?.season,
@@ -104,7 +106,12 @@ export function usePersonalView(
 
   return {
     open,
-    toggle: () => setOpen(!open),
+    toggle: () => {
+      setOpen(!open)
+      drawers.show()
+    },
+    /** Closing them leaves the stars and planned positions showing. */
+    drawers,
 
     /** For the coach's own picks on the board. */
     plannedLabel: (p: PoolPlayer) => {
@@ -165,13 +172,13 @@ export function usePersonalView(
       available: available.map((w, i) => ({
         ...item(w),
         rank: i + 1,
-        moveUp:
-          i > 0 ? () => update((l) => moveWish(l, w, available[i - 1])) : null,
-        moveDown:
-          i < available.length - 1
-            ? () => update((l) => moveWish(l, w, available[i + 1]))
-            : null,
       })),
+      /** Puts one player where another one is, by their keys. */
+      move: (key: string, toKey: string) => {
+        const from = available.find((w) => playerKey(w) === key)
+        const to = available.find((w) => playerKey(w) === toKey)
+        if (from && to) update((l) => moveWish(l, from, to))
+      },
       /** They keep their place in the list, so an undone pick puts them back where they were. */
       taken: wishes.filter((w) => w.takenBy).map(item),
     },
@@ -180,3 +187,4 @@ export function usePersonalView(
 
 export type PersonalView = NonNullable<ReturnType<typeof usePersonalView>>
 export type TakenWish = PersonalView['wishes']['taken'][number]
+export type AvailableWish = PersonalView['wishes']['available'][number]

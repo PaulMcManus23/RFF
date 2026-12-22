@@ -11,26 +11,26 @@ type Props = {
   rows: BoardRow[]
   /** Fill the space left, and keep the pick on the clock in view as the draft moves on. */
   follow?: boolean
+  className?: string
 }
 
-export function DraftBoard({ order, rows, follow = false }: Props) {
+export function DraftBoard({ order, rows, follow = false, className }: Props) {
   const onClock = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (follow)
       onClock.current?.scrollIntoView({ block: 'center', inline: 'center' })
   }, [follow, rows])
   return (
-    <Card className={cn('py-0', follow && 'min-h-0 flex-1 overflow-hidden')}>
-      <CardContent
-        className={cn(
-          'p-0',
-          follow ? 'min-h-0 flex-1 overflow-auto' : 'overflow-x-auto'
-        )}
-      >
+    <Card
+      className={cn(
+        'min-h-0 overflow-hidden py-0',
+        follow && 'flex-1',
+        className
+      )}
+    >
+      <CardContent className='min-h-0 flex-1 overflow-auto p-0'>
         <table className='w-full min-w-[56rem] border-collapse text-sm'>
-          <thead
-            className={cn(follow && 'sticky top-0 z-10 bg-card shadow-sm')}
-          >
+          <thead className='sticky top-0 z-10 bg-card shadow-sm'>
             <tr className='border-b'>
               <th className='w-12 p-2 text-start text-xs font-medium text-muted-foreground'>
                 Rd

@@ -4,6 +4,7 @@ import { makeFixture, setLockouts } from '@/lib/rff/fixture'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, screen, waitFor } from 'storybook/test'
 import { useAuthStore } from '@/stores/auth-store'
+import { useDraftDrawerStore } from '@/stores/draft-drawer-store'
 import { useLiveStore } from '@/stores/live-store'
 import { useWishListStore, wishListKey } from '@/stores/wish-list-store'
 import type { Season } from '@/lib/rff/types'
@@ -128,20 +129,47 @@ const wishFor = (season: Season, picks: [index: number, note: string][]) =>
       [wishListKey(season.season, 'alex')]: picks.map(([i, note]) => ({ ...season.players[i], note })),
     },
   })
+const personalWishes = () =>
+  wishFor(demoDraftSeason(16), [[3, 'Best tackler going'], [40, 'Wait for round 3 if he slides'], [0, ''], [25, ''], [31, 'Ruck cover']])
 /** Alex is on the clock: a wish list with some players gone, and positions planned. */
 export const DraftPersonal: Story = {
   name: 'Draft personal view',
   parameters: { path: '/draft', season: demoDraftSeason(16) },
-  beforeEach: () =>
-    wishFor(demoDraftSeason(16), [[3, 'Best tackler going'], [40, 'Wait for round 3 if he slides'], [0, ''], [25, ''], [31, 'Ruck cover']]),
+  beforeEach: () => {
+    useDraftDrawerStore.setState({ sides: { wishes: 'right', players: 'right' } })
+    personalWishes()
+  },
   render: () => <DraftPage />,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
-    const [first] = await canvas.findAllByRole('combobox', { name: /^Position for / })
+    await userEvent.click(await screen.findByRole('tab', { name: 'My players' }))
+    const [first] = await screen.findAllByRole('combobox', { name: /^Position for / })
     await waitFor(() => expect(first).toBeEnabled())
     await userEvent.click(first)
     await userEvent.click(await screen.findByRole('option', { name: 'Midfield' }))
-    await canvas.findByText('M 1/3')
+    await screen.findByText('M 1/3')
+    await userEvent.click(screen.getByRole('tab', { name: 'Wish list' }))
+  },
+}
+/** The wish list pinned left and the players right, with the sidebar and header out of the way. */
+export const DraftFullScreen: Story = {
+  ...DraftPersonal,
+  name: 'Draft full screen',
+  beforeEach: () => {
+    personalWishes()
+    useDraftDrawerStore.setState({ sides: { wishes: 'left', players: 'right' } })
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Full screen' }))
+    await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
+  },
+}
+/** The same two drawers with the sidebar showing: the search moves above the board. */
+export const DraftPinnedBothSides: Story = {
+  ...DraftFullScreen,
+  name: 'Draft pinned both sides',
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
   },
 }
 /** Before the draft opens a coach can already build their wish list. */

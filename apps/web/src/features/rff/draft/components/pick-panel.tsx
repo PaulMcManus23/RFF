@@ -41,7 +41,7 @@ export function PickPanel({
 }: Props) {
   const vm = useAvailablePlayers(season)
   return (
-    <Card className='gap-3'>
+    <Card className='gap-3 xl:h-1/2 xl:min-h-96 xl:shrink-0 xl:@2xl:h-auto xl:@2xl:min-h-0 xl:@2xl:w-80'>
       <CardHeader>
         <CardTitle className='flex items-center gap-2'>
           <Timer className='size-5 text-primary' /> {heading}
@@ -71,7 +71,7 @@ export function PickPanel({
           </Select>
         </div>
       </CardHeader>
-      <CardContent className='max-h-[28rem] overflow-auto'>
+      <CardContent className='max-h-[28rem] overflow-auto xl:max-h-none xl:min-h-0 xl:flex-1'>
         <ul className='divide-y'>
           {vm.shown.map((p) => (
             <li

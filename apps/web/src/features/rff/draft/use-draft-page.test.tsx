@@ -3,6 +3,8 @@ import { createDemoGateway } from '@/test-fixtures/demo-season'
 import { renderWithLeague } from '@/test-utils/league'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useAuthStore } from '@/stores/auth-store'
+import { useDraftDrawerStore } from '@/stores/draft-drawer-store'
+import { useFullScreenStore } from '@/stores/full-screen-store'
 import { useWishListStore } from '@/stores/wish-list-store'
 import { availablePlayers } from '@/lib/rff/list-rules'
 import { useDraftPage } from './use-draft-page'
@@ -123,6 +125,14 @@ describe('useDraftPage', () => {
     expect(ready(result.current).canOpen).toBe(true)
   })
 
+  it('brings the sidebar and header back when the page is left', async () => {
+    const { result, act, unmount } = await render()
+    await act(() => ready(result.current).fullScreen.toggle())
+    expect(useFullScreenStore.getState().on).toBe(true)
+    await unmount()
+    expect(useFullScreenStore.getState().on).toBe(false)
+  })
+
   it('offers no reset to a coach', async () => {
     signIn('casey', false)
     const { result } = await render(demoDraftSeason(2, 3))
@@ -133,6 +143,10 @@ describe('useDraftPage', () => {
     beforeEach(() => {
       localStorage.removeItem('rff.wish-lists')
       useWishListStore.setState({ lists: {} })
+      localStorage.removeItem('rff.draft-drawers')
+      useDraftDrawerStore.setState({
+        sides: { wishes: 'right', players: 'right' },
+      })
     })
 
     it('starts off, and is only for people coaching this season', async () => {
@@ -140,6 +154,42 @@ describe('useDraftPage', () => {
       expect(ready(result.current).personal?.open).toBe(false)
       signIn('nobody', true)
       await expect.poll(() => ready(result.current).personal).toBeNull()
+    })
+
+    it('closes the drawers without turning the personal view off', async () => {
+      const { result, act } = await render()
+      const personal = () => ready(result.current).personal!
+      await act(() => personal().toggle())
+      expect(personal().drawers.hidden).toBeNull()
+      await act(() => personal().drawers.right!.close())
+      expect(personal().open).toBe(true)
+      expect(personal().drawers.right).toBeNull()
+      expect(personal().drawers.sheet.open).toBe(false)
+      expect(personal().drawers.hidden).toBe('Wish list and My players')
+      await act(() => personal().drawers.show())
+      expect(personal().drawers.right).not.toBeNull()
+    })
+
+    it('pins each tab to a side, and remembers it', async () => {
+      const { result, act } = await render()
+      const drawers = () => ready(result.current).personal!.drawers
+      expect(drawers().left).toBeNull()
+      expect(drawers().right).toMatchObject({ active: 'wishes' })
+
+      await act(() => drawers().right!.pin.run())
+      expect(drawers().left).toMatchObject({ active: 'wishes' })
+      expect(drawers().right).toMatchObject({ active: 'players' })
+      expect(localStorage.getItem('rff.draft-drawers')).toContain(
+        '"wishes":"left"'
+      )
+
+      // Joining a closed drawer opens it, with the tab that moved in front.
+      await act(() => drawers().left!.close())
+      expect(drawers().hidden).toBe('Wish list')
+      await act(() => drawers().right!.pin.run())
+      expect(drawers().left).toMatchObject({ active: 'players' })
+      expect(drawers().left!.tabs).toHaveLength(2)
+      expect(drawers().right).toBeNull()
     })
 
     it('saves a planned position, shown on the board only while it is on', async () => {
@@ -170,7 +220,9 @@ describe('useDraftPage', () => {
       const [first, second] = availablePlayers(ready(result.current).season)
       await act(() => wishes().toggle(first))
       await act(() => wishes().toggle(second))
-      await act(() => wishes().available[1].moveUp!())
+      await act(() =>
+        wishes().move(wishes().available[1].key, wishes().available[0].key)
+      )
       await act(() => wishes().available[0].setNote('Must have'))
       expect(wishes().available.map((w) => w.player)).toEqual([
         second.player,
@@ -189,8 +241,6 @@ describe('useDraftPage', () => {
       expect(wishes().available.map((w) => w.player)).toEqual([first.player])
       expect(wishes().available[0]).toMatchObject({
         rank: 1,
-        moveUp: null,
-        moveDown: null,
       })
       expect(wishes().taken[0].detail).toContain('On your list')
       expect(wishes().taken[0].note).toBe('Must have')
