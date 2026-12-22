@@ -47,6 +47,7 @@ export function useAflImport(season: Season, onDone: () => void) {
       request: `PUT /api/seasons/${season.season}/players?dryRun=true\nx-rff-auth: <admin API token>\n[{ "player": "Nick Daicos", "club": "COL" }, …]`,
     },
     canApply: hasRows && !command.isPending,
+    applying: command.isPending,
     applyLabel: hasRows ? `Import ${parsed.rows.length} players` : 'Import players',
     apply: async () => {
       try {

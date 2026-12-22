@@ -104,7 +104,7 @@ function ImportForm({ season, onClose }: { season: Season; onClose: () => void }
         <Button variant='outline' onClick={onClose}>
           Cancel
         </Button>
-        <Button onClick={vm.apply} disabled={!vm.canApply}>
+        <Button onClick={vm.apply} disabled={!vm.canApply} loading={vm.applying}>
           {vm.applyLabel}
         </Button>
       </DialogFooter>

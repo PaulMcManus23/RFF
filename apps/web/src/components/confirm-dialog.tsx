@@ -61,7 +61,8 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
             form={form}
             onClick={handleConfirm}
             variant={destructive ? 'destructive' : 'default'}
-            disabled={disabled || isLoading}
+            disabled={disabled}
+            loading={isLoading}
           >
             {confirmText ?? 'Continue'}
           </Button>

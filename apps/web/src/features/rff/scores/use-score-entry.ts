@@ -124,6 +124,7 @@ export function useScoreEntry() {
     })),
     saveLabel: changed ? `Save ${changed}` : 'Save',
     canSave: changed > 0 && !locked && !save.isPending,
+    saving: save.isPending,
     save: async () => {
       const list: ScoreEdit[] = Object.entries(edits).map(([k, e]) => {
         const [match, side, slot] = k.split('-')
@@ -139,6 +140,7 @@ export function useScoreEntry() {
     },
     lockLabel: locked ? 'Unlock' : 'Lock round',
     canToggleLock: isAdmin && changed === 0 && !lock.isPending,
+    locking: lock.isPending,
     toggleLock: async () => {
       try {
         await lock.mutateAsync({ year: season.season, round: current, locked: !locked })

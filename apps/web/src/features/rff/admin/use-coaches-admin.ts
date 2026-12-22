@@ -31,6 +31,7 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
   const [adding, setAdding] = useState(false)
   const patch = useLeagueCommand((g, a: { year: number; id: string; patch: CoachPatch }) => g.updateCoach(a.year, a.id, a.patch))
   const order = useLeagueCommand((g, a: { year: number; ids: string[] }) => g.setDraftOrder(a.year, a.ids))
+  const draw = useLeagueCommand((g, a: { year: number; ids: string[] }) => g.setDraftOrder(a.year, a.ids))
   const add = useLeagueCommand((g, a: { year: number; name: string }) => g.addCoach(a.year, a.name))
   const season = query.data
   if (!season) return { ready: false as const, isLoading: query.isLoading, error: query.error }
@@ -38,18 +39,29 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
   const year = season.season
   const coaches = [...season.coaches].sort((a, b) => a.draftPosition - b.draftPosition)
   const inSetup = season.status === 'setup'
-  const update = (id: string, p: CoachPatch) => patch.mutateAsync({ year, id, patch: p }).catch(report)
+  /** Runs a save, says so when it's done (or what went wrong), and answers whether it worked. */
+  const saved = async (work: Promise<unknown>, done: string) => {
+    try {
+      await work
+      toast.success(done)
+      return true
+    } catch (e) {
+      report(e)
+      return false
+    }
+  }
+  const update = (c: Coach, p: CoachPatch, done: string) => saved(patch.mutateAsync({ year, id: c.id, patch: p }), done)
+  const updating = (c: Coach) => patch.isPending && patch.variables?.id === c.id
   // Nothing until the visits arrive, so nobody is wrongly "not seen yet".
   const seen = (c: Coach) => {
     if (!visits.data) return null
     const visit = visits.data.coaches.find((v) => v.coachId === c.id)
     return visit ? seenLabel(visit, now) : c.email ? 'Not seen yet' : null
   }
-  const saveOrder = (ids: string[]) => order.mutateAsync({ year, ids }).catch(report)
   const swap = (i: number, j: number) => {
     const ids = coaches.map((c) => c.id)
     ;[ids[i], ids[j]] = [ids[j], ids[i]]
-    return saveOrder(ids)
+    return saved(order.mutateAsync({ year, ids }), `${coaches[i].name} moved to pick ${j + 1}.`)
   }
 
   return {
@@ -63,8 +75,10 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
       coach: c,
       seen: seen(c),
       owed: c.owed ? `$${c.owed}` : null,
-      togglePaid: (v: boolean) => update(c.id, { paid: v }),
-      toggleAdmin: (v: boolean) => update(c.id, { isAdmin: v }),
+      togglePaid: (v: boolean) => update(c, { paid: v }, v ? `${c.name} has paid.` : `${c.name} is marked as not paid.`),
+      toggleAdmin: (v: boolean) => update(c, { isAdmin: v }, v ? `${c.name} is now an admin.` : `${c.name} is no longer an admin.`),
+      /** A change to this coach is being saved. */
+      updating: updating(c),
       link: () => setLinking(c),
       linkLabel: c.email ? 'Change sign-in' : 'Link sign-in',
       canMoveUp: inSetup && i > 0,
@@ -74,15 +88,14 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
     })),
     /** Sign-ins that aren't linked to a coach: perhaps a coach using another email. */
     unlinked: (visits.data?.unlinked ?? []).map((v) => ({ email: v.email, seen: seenLabel(v, now) })),
-    drawOrder: async () => {
-      await saveOrder(shuffle(coaches.map((c) => c.id), random))
-      toast.success('Draft order drawn.')
-    },
+    drawOrder: () => saved(draw.mutateAsync({ year, ids: shuffle(coaches.map((c) => c.id), random) }), 'Draft order drawn.'),
+    drawing: draw.isPending,
     linkDialog: {
       coach: linking,
       close: () => setLinking(null),
+      saving: patch.isPending,
       save: async (email: string) => {
-        if (linking) await update(linking.id, { email })
+        if (!linking || !(await update(linking, { email }, `${linking.name}'s sign-in is linked.`))) return
         void visits.refresh()
         setLinking(null)
       },
@@ -93,9 +106,9 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
       close: () => setAdding(false),
       year,
       taken: (name: string) => coaches.some((c) => c.name.toLowerCase() === name.trim().toLowerCase()),
+      saving: add.isPending,
       save: async (name: string) => {
-        await add.mutateAsync({ year, name }).catch(report)
-        setAdding(false)
+        if (await saved(add.mutateAsync({ year, name }), `${name.trim()} added to ${year}.`)) setAdding(false)
       },
     },
   }

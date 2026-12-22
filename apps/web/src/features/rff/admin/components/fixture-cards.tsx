@@ -28,7 +28,7 @@ export function RegularSeasonCard({ regular }: { regular: FixtureAdminVm['regula
         <p className='text-sm text-muted-foreground'>{regular.summary}</p>
       </CardContent>
       <CardFooter>
-        <Button onClick={regular.make} disabled={!regular.canMake}>
+        <Button onClick={regular.make} disabled={!regular.canMake} loading={regular.making}>
           <CalendarPlus /> {regular.makeLabel}
         </Button>
       </CardFooter>
@@ -53,7 +53,7 @@ export function FinalsCard({ finals }: { finals: FixtureAdminVm['finals'] }) {
         {finals.blocked && <p className='text-sm text-muted-foreground'>{finals.blocked}</p>}
       </CardContent>
       <CardFooter>
-        <Button onClick={finals.schedule} disabled={!finals.canSchedule}>
+        <Button onClick={finals.schedule} disabled={!finals.canSchedule} loading={finals.scheduling}>
           <Trophy /> {finals.scheduleLabel}
         </Button>
       </CardFooter>
@@ -121,7 +121,7 @@ export function LockoutBar({ lockouts }: { lockouts: FixtureAdminVm['lockouts'] 
       <Button variant='outline' onClick={lockouts.fill} disabled={!lockouts.canFill}>
         <CalendarClock /> Fill weekly
       </Button>
-      <Button onClick={lockouts.save} disabled={!lockouts.canSave}>
+      <Button onClick={lockouts.save} disabled={!lockouts.canSave} loading={lockouts.saving}>
         <Save /> {lockouts.saveLabel}
       </Button>
     </div>

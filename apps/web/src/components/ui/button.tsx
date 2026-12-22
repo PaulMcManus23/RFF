@@ -1,10 +1,11 @@
 import * as React from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { cva, type VariantProps } from 'class-variance-authority'
+import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 aria-busy:disabled:opacity-100 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
   {
     variants: {
       variant: {
@@ -34,15 +35,33 @@ const buttonVariants = cva(
   }
 )
 
+/** An icon (a component, such as a lucide icon), not text or a plain element like <span>. */
+const isIcon = (node: React.ReactNode) => React.isValidElement(node) && typeof node.type !== 'string'
+
+/**
+ * While loading, the button's leading icon turns into a spinner (or a spinner goes in front of
+ * the label) and the button can't be pressed again: so people can see their save is under way.
+ */
+function withSpinner(children: React.ReactNode) {
+  const [first, ...rest] = React.Children.toArray(children)
+  const spinner = <Loader2 key='spinner' className='animate-spin' aria-hidden='true' />
+  return isIcon(first) ? [spinner, ...rest] : [spinner, first, ...rest]
+}
+
 function Button({
   className,
   variant,
   size,
   asChild = false,
+  loading = false,
+  disabled,
+  children,
   ...props
 }: React.ComponentProps<'button'> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    /** A save this button started is under way. */
+    loading?: boolean
   }) {
   const Comp = asChild ? Slot : 'button'
 
@@ -50,8 +69,12 @@ function Button({
     <Comp
       data-slot='button'
       className={cn(buttonVariants({ variant, size, className }))}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
-    />
+    >
+      {loading && !asChild ? withSpinner(children) : children}
+    </Comp>
   )
 }
 

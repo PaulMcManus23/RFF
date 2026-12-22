@@ -29,7 +29,7 @@ function LinkForm({ name, dialog }: { name: string; dialog: CoachesAdminVm['link
         <Button variant='outline' onClick={dialog.close}>
           Cancel
         </Button>
-        <Button disabled={!email.valid} onClick={() => dialog.save(email.value)}>
+        <Button disabled={!email.valid} loading={dialog.saving} onClick={() => dialog.save(email.value)}>
           Link
         </Button>
       </DialogFooter>
@@ -62,7 +62,7 @@ function AddForm({ dialog }: { dialog: CoachesAdminVm['addDialog'] }) {
         <Button variant='outline' onClick={dialog.close}>
           Cancel
         </Button>
-        <Button disabled={!name.valid} onClick={() => dialog.save(name.value)}>
+        <Button disabled={!name.valid} loading={dialog.saving} onClick={() => dialog.save(name.value)}>
           Add coach
         </Button>
       </DialogFooter>

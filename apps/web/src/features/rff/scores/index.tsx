@@ -35,11 +35,11 @@ export function ScoresPage() {
             </SelectContent>
           </Select>
           {vm.isAdmin && (
-            <Button variant='outline' onClick={vm.toggleLock} disabled={!vm.canToggleLock}>
+            <Button variant='outline' onClick={vm.toggleLock} disabled={!vm.canToggleLock} loading={vm.locking}>
               {vm.locked ? <LockOpen /> : <Lock />} {vm.lockLabel}
             </Button>
           )}
-          <Button onClick={vm.save} disabled={!vm.canSave}>
+          <Button onClick={vm.save} disabled={!vm.canSave} loading={vm.saving}>
             <Save /> {vm.saveLabel}
           </Button>
         </div>

@@ -24,7 +24,7 @@ export function MyTeamPage() {
           <Button variant='outline' disabled={!vm.canReset} onClick={vm.reset}>
             <RotateCcw /> Reset
           </Button>
-          <Button disabled={!vm.canSave} onClick={vm.save}>
+          <Button disabled={!vm.canSave} onClick={vm.save} loading={vm.saving}>
             <Save /> Save team
           </Button>
         </div>

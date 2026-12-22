@@ -18,7 +18,7 @@ export function AdminSeasonPage() {
           <Button variant='outline' onClick={vm.openNewSeason}>
             <CalendarPlus /> {vm.startNextLabel}
           </Button>
-          <Button onClick={vm.save} disabled={!vm.canSave}>
+          <Button onClick={vm.save} disabled={!vm.canSave} loading={vm.saving}>
             <Save /> Save
           </Button>
         </div>

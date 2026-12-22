@@ -15,7 +15,7 @@ export function AdminCoachesPage() {
       description={vm.description}
       actions={
         <div className='flex flex-wrap gap-2'>
-          <Button variant='outline' onClick={vm.drawOrder} disabled={!vm.inSetup} title={vm.lockedHint}>
+          <Button variant='outline' onClick={vm.drawOrder} disabled={!vm.inSetup} loading={vm.drawing} title={vm.lockedHint}>
             <Dices /> Draw draft order
           </Button>
           <Button onClick={vm.addDialog.openDialog} disabled={!vm.inSetup} title={vm.lockedHint}>

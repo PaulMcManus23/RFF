@@ -107,6 +107,7 @@ export function useMyTeam() {
     canReset: picks !== null,
     reset: () => setPicks(null),
     canSave: picks !== null && startersPicked && !submit.isPending,
+    saving: submit.isPending,
     save: async () => {
       const lineup: SubmitLineup = {
         round: round.round,

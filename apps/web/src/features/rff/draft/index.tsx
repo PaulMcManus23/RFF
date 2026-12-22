@@ -31,7 +31,7 @@ export function DraftPage() {
             </Button>
           )}
           {vm.canOpen && (
-            <Button onClick={vm.openDraft} disabled={vm.opening}>
+            <Button onClick={vm.openDraft} loading={vm.opening}>
               <Play /> Open the draft
             </Button>
           )}

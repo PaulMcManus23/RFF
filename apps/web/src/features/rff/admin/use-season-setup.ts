@@ -128,6 +128,7 @@ export function useSeasonSetup() {
         ? `${season.season} is complete. Changing its rules recalculates the ladder and money for that season.`
         : null,
     canSave: (draft !== null || status !== null) && splitTotal === 100 && !save.isPending,
+    saving: save.isPending,
     save: async () => {
       try {
         await save.mutateAsync({ year: season.season, settings: s, status: st })

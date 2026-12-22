@@ -54,7 +54,7 @@ function Wizard({ season, onClose }: { season: Season; onClose: () => void }) {
           </Button>
         )}
         {vm.isLast ? (
-          <Button onClick={vm.create} disabled={vm.creating}>
+          <Button onClick={vm.create} loading={vm.creating}>
             {vm.createLabel}
           </Button>
         ) : (

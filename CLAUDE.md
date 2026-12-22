@@ -28,6 +28,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 - **View-model hooks** (`use-*.ts` beside each feature): one hook per view.
   - It returns a `ready` discriminated union with labels, options and handlers already worked out.
   - Use `useSeason` and `useLeagueCommand` from `@/lib/league/hooks`.
+  - Every save shows it's happening and that it's done: the hook exposes a pending flag (`saving`) that the view passes to the button's `loading` (its icon turns into a spinner), and it toasts success or the error. Close a dialog only once its save worked.
 - **Views** (`index.tsx`, `components/*.tsx`): markup only.
   - Bind to one view-model hook.
   - No calculations, formatting, branching rules or data fetching in the view.

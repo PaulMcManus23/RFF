@@ -51,10 +51,10 @@ export function CoachesTable({ rows, inSetup, removeLabel }: Props) {
               )}
             </TableCell>
             <TableCell className='text-center'>
-              <Switch checked={r.coach.paid} onCheckedChange={r.togglePaid} aria-label={`${r.coach.name} paid`} />
+              <Switch checked={r.coach.paid} disabled={r.updating} onCheckedChange={r.togglePaid} aria-label={`${r.coach.name} paid`} />
             </TableCell>
             <TableCell className='text-center max-sm:hidden'>
-              <Switch checked={!!r.coach.isAdmin} onCheckedChange={r.toggleAdmin} aria-label={`${r.coach.name} admin`} />
+              <Switch checked={!!r.coach.isAdmin} disabled={r.updating} onCheckedChange={r.toggleAdmin} aria-label={`${r.coach.name} admin`} />
             </TableCell>
             <TableCell className='text-end tabular-nums max-sm:hidden'>
               {r.owed ?? <span className='text-muted-foreground'>–</span>}

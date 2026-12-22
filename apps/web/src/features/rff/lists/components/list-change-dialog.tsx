@@ -122,7 +122,7 @@ function ListChangeForm(props: Omit<Props, 'open' | 'onClose'> & { onDone: () =>
         <Button variant='outline' onClick={props.onDone}>
           Cancel
         </Button>
-        <Button onClick={vm.submit} disabled={!vm.canSubmit}>
+        <Button onClick={vm.submit} disabled={!vm.canSubmit} loading={vm.submitting}>
           {vm.submitLabel}
         </Button>
       </DialogFooter>

@@ -121,6 +121,7 @@ export function useFixtureAdmin() {
           ? 'Remaking the fixture replaces the draw, and any teams already named for it.'
           : 'Everyone plays everyone in turn. You can remake it until the season starts.',
       canMake: !fixed && coaches >= 2 && !make.isPending,
+      making: make.isPending,
       makeLabel: regular.length ? 'Remake fixture' : 'Make fixture',
       make: async () => {
         try {
@@ -140,6 +141,7 @@ export function useFixtureAdmin() {
       blocked: next.blocked,
       help: 'Each week is scheduled once the ladder, or the week before, settles who plays. The first one starts the finals.',
       canSchedule: next.stage !== null && next.blocked === null && name.trim().length > 0 && !schedule.isPending,
+      scheduling: schedule.isPending,
       scheduleLabel: next.stage ? `Schedule ${name.trim() || defaultFinalName(next.stage)}` : 'Schedule',
       schedule: async () => {
         try {
@@ -161,6 +163,7 @@ export function useFixtureAdmin() {
         setTimes(Object.fromEntries(season.rounds.map((r, i) => [r.round, filled[i]])))
       },
       canSave: changed.length > 0 && !lockouts.isPending,
+      saving: lockouts.isPending,
       saveLabel: changed.length ? `Save ${changed.length} lockout${changed.length === 1 ? '' : 's'}` : 'Save lockouts',
       save: async () => {
         try {
