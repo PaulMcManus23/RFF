@@ -47,9 +47,13 @@ The repo is public. Never commit league data: coach names, emails, scores, money
     `makeFixture` draws them for an odd number of coaches: an empty place in the circle, so one bye each per cycle, listed last in the round.
   - Slot `EA` is an emergency for any position (2020 only). It works in emergencies mode and never counts under best-of.
   - Each round has an AFL round (`aflRound`, its own number when left out) and a lockout (`locksAt`, the AFL round's first bounce), set by `setLockouts` on the Fixture page or Claude's `set_lockouts`.
-  - Teams lock at `locksAt` (`isOpenForTeams(season, round, now)`); an admin's `override` still gets in. Rules that need the time are handed it, never read the clock: on the web the gateway passes `now`, in C# `SeasonCommandRunner` gives an `IClockedSeasonCommand` the time it stamps in the log. Views use `useNow()`.
+  - Teams lock at `locksAt` (`isOpenForTeams(season, round, now)`). An admin's `override` gets past the lockout time, never into a locked round or one with scores in (`whyClosed`: naming a team would clear its scores).
+  - A lockout time must say its time zone (`Z` or `+11:00`); both sides refuse one without.
+  - Rules that need the time are handed it, never read the clock: on the web the gateway passes `now`, in C# `SeasonCommandRunner` gives an `IClockedSeasonCommand` the time it stamps in the log. Views use `useNow()`.
 - **Coaches**: each season keeps its own copy of a coach (`personId` ties them together). Adding and removing (`removeCoach`, which clears a fixture already made) only work in setup.
-  - A rename (`renameCoach`) is the one change across seasons: the gateway (C# `LeagueService.RenameCoachAsync`) runs it on every season, checking every season before saving any, and saves only those it `renameTouches`. The honour roll and records keep names as text, so it renames them there too, with every name the person has had.
+  - Ids come from names but never change, so a new coach's id is unique across the league (`alex`, then `alex-2`): `people.ts` / C# `LeaguePeople.cs` check every coach and person id any season has used. No GUIDs: ids are readable and existing data keeps its ids.
+  - A name belongs to one person in the league. Someone who has coached before comes back as a former coach (`addCoach` with a `personId`, or `formerPersonIds` in `createSeason`): same person, their last coach id if it's free, their sign-in carried over. The list comes from `GET /api/people` (`usePeople`).
+  - A rename (`renameCoach`) is the one change across seasons: the gateway (C# `LeagueService.RenameCoachAsync`) runs it on every season, checking every season before saving any, and saves the ones it `renameTouches` all together or none (`ISeasonStore.SaveAllAsync`). Only league members can rename. The honour roll and records keep names as text, so it renames them there too, with every name the person has had.
 - Rule variants are strategy maps, for example `scorers: Record<TeamScoring, LineupScorer>`, not `if` chains.
 - Rules are per-season settings (`season.settings`). Never hard-code them.
 
@@ -71,6 +75,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - The season row's rowversion is the season's version; a stale save throws `ConflictException`.
   - Schema changes: `dotnet ef migrations add <Name> --project src/Rff.Data --output-dir Migrations` (tool in `dotnet-tools.json`).
 - `Rff.Api`: Functions (.NET isolated) for Static Web Apps. Endpoints stay thin: read the caller (`ISignIn`), bind the body to a domain command, call `LeagueService`.
+  - `ApiResults.BodyAsync` reads bodies strictly: a missing or null required field is a 400. Give a nullable constructor parameter a `= null` default, since the API leaves nulls out of what it sends and the web app may send them back that way.
 - `Rff.Import`: reads a season workbook (`WorkbookImport.Read`). Layout positions live there.
 - `Rff.Tools` (`rff`): `import-workbook`, `migrate`, `load`, `app-user`, `agent-token`. The connection string comes from `RFF_SQL`.
 - `Rff.Mcp` (`rff-mcp`): a stdio MCP server for Claude that calls the API's `agent/*` routes with an agent token (`docs/claude.md`).
@@ -84,6 +89,7 @@ Text for the league's WhatsApp chat comes from `lib/rff/share-text.ts` (`*bold*`
 ## Tests
 
 - Test domain modules with plain Vitest tests (`*.test.ts`).
+- Team scoring cases both sides must agree on go in `src/test-fixtures/scoring-cases.json`, checked by `compute.test.ts` and C# `SharedScoringCasesTests`.
 - Test view-model hooks with `renderWithLeague` from `src/test-utils/league.tsx`. Pass a demo gateway.
 - Tests and screenshots use the preinstalled Chromium:
   ```sh

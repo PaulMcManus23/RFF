@@ -58,6 +58,29 @@ All of these pass. Every repo check passes too: `tsc -b`, `lint`, `test` and `bu
   - an agent is an admin who never sees emails.
 - **`api/tests/Rff.Domain.Tests/UntouchedPartsTests.cs`.** Saving scores, changing a list and locking a round hand back the untouched parts of the season as the same objects. That is the contract `SqlSeasonStore` relies on. These tests run without SQL Server, so they also catch a regression locally.
 
+## Fixed since the review
+
+Follow-up commits on this branch fix every bug below and add most of the ranked tests. Each rule changed on both sides, with tests on both.
+
+| Item | What changed |
+| --- | --- |
+| Bug 1, test 1 | An admin override can still name a team after its lockout time, but never for a locked round or one with scores in (`whyClosed` / `LineupRules.WhyClosed`). |
+| Bug 2, test 2 | New coach ids are unique across the league: `alex`, then `alex-2`, checked against every id any season has used (`people.ts` / `LeaguePeople.cs`). A name belongs to one person. Former coaches can be added back as the same person, keeping their sign-in, from the Coaches page or when starting a season (`GET /api/people`). |
+| Bug 3, test 4 | Request bodies are read strictly (`ApiResults.BodyAsync`). A missing or null required field is a 400. Fields that may be null may be left out, because the API leaves nulls out of what it sends. |
+| Bug 4, test 9 | The web rounds prizes in whole cents, halves away from zero, like C#'s `decimal` (`prizeFor` in `money.ts`). |
+| Test 3 | `apps/web/src/test-fixtures/scoring-cases.json` holds team scoring cases that both `compute.test.ts` and `SharedScoringCasesTests.cs` check. |
+| Test 5 | A rename checks every season, then saves them all or none (`ISeasonStore.SaveAllAsync`, one SQL transaction). |
+| Test 6 | `fromJson` puts back a pool player's missing club, so the player matches their list entry. |
+| Test 7 | Both sides refuse a lockout time without a time zone. |
+| Test 10 | `use-season-setup.test.tsx`. |
+| Test 11 | A list change must name a round the season has (both sides). The missing-list errors are tested. |
+| Test 12 | The query client moved to `lib/league/query-client.ts`; `query-client.test.ts` covers its 401 handling and retries. |
+| Test 13 | `RenameCoachAsync` requires a league member, and a new name can't be one another person in the league has. |
+| Test 14 | `Money.Of` pays no prizes in a format that isn't built yet, like the web, instead of throwing. |
+| `CoachIdFor` (lower priority) | Ids are made from ASCII letters and digits on both sides, so "Zoë" is `zo` everywhere. |
+
+Still open: test 8 (zero scores and ties), test 15 (MCP tool branches) and the lower-priority gaps. Questions for the owner are at the end.
+
 ## Top tests to add, ranked
 
 ### 1. An admin override can't name a team for a locked or scored round
@@ -75,7 +98,7 @@ All of these pass. Every repo check passes too: `tsc -b`, `lint`, `test` and `bu
   expect(() => submitLineup(demoSeason, { round: scored.round, coachId, picks, override: true }, now)).toThrow(CommandError)
   ```
 
-- **Status:** I left it out because it fails today. It needs a rule change first.
+- **Status:** fixed, with tests on both sides.
 
 ### 2. A new coach can't take an id that's already in use
 
@@ -94,7 +117,7 @@ All of these pass. Every repo check passes too: `tsc -b`, `lint`, `test` and `bu
   Assert.Equal(added.Coaches.Count, added.Coaches.DistinctBy(c => c.Id).Count());
   ```
 
-- **Status:** left out because it fails today (bug 2).
+- **Status:** fixed (see above).
 
 ### 3. One shared scoring scenario that both test suites check
 
@@ -126,7 +149,7 @@ All of these pass. Every repo check passes too: `tsc -b`, `lint`, `test` and `bu
       Assert.Equal(400, Read(await call(functions, Request(OwnerEmail, "{}"))).Status);
   ```
 
-- **Status:** left out because it fails today (bug 3). The fix is either `RespectNullableAnnotations` / `RespectRequiredConstructorParameters` on `SeasonJson.Options`, or null checks in the commands.
+- **Status:** fixed: `RespectNullableAnnotations` and `RespectRequiredConstructorParameters` apply to request bodies only, so stored seasons read as before.
 
 ### 5. A rename that conflicts partway through
 
@@ -187,7 +210,7 @@ All of these pass. Every repo check passes too: `tsc -b`, `lint`, `test` and `bu
   - Searching pools from 0 to 3000 against every whole-percent split found 183 combinations that differ by $1.
   - The common 60/30/10 split is never affected. 35% and 70% shares are.
 - **Where:** a new `money.test.ts` (web).
-- **Status:** left out because it fails today (bug 4). The fix is to round `Math.round(prizePool * Math.round(p * 100) / 100)`, or to work in whole cents.
+- **Status:** fixed: `prizeFor` works in whole cents, and both suites check this case.
 
 ### 10. Season setup hook (`use-season-setup.ts`)
 
@@ -242,7 +265,7 @@ All of these pass. Every repo check passes too: `tsc -b`, `lint`, `test` and `bu
   await Assert.ThrowsAsync<ForbiddenException>(() => service.RenameCoachAsync(2030, Stranger, "alex", "Alex", ct));
   ```
 
-- **Status:** this fails today. Read access is a small leak.
+- **Status:** fixed.
 
 ### 14. Finals for a format that isn't built yet
 
@@ -294,3 +317,9 @@ All of these pass. Every repo check passes too: `tsc -b`, `lint`, `test` and `bu
    - a lockout without an offset is read in a different time zone on each side ([test 7](#7-lockout-times-without-a-utc-offset));
    - a rename across seasons isn't atomic ([test 5](#5-a-rename-that-conflicts-partway-through));
    - `RenameCoachAsync` skips the membership check ([test 13](#13-untested-branches-in-authorize-and-renamecoachasync)).
+
+## Questions for the owner
+
+- **A team that scores zero.** A match is complete only when both teams have a score above 0, so a team where nobody played leaves its match open for good. Should a locked round count as complete whatever the scores?
+- **A former coach's old id.** A coach who rejoins gets their old coach id back when it's free. Is that what you want, or should every season start fresh ids?
+- **`slotsFrom` and `EA`.** Changing any position count on Season setup swaps a 2020-style `EA` slot for four positional emergencies.
