@@ -1,15 +1,14 @@
 import { ladder, matchResult, scoreOfTheWeek } from '@/lib/rff/compute'
-import { placings } from '@/lib/rff/finals'
+import { placings, qualifiers } from '@/lib/rff/finals'
 import { statusLabels } from '@/lib/rff/labels'
 import { useSeason } from '@/lib/league/hooks'
-import type { SeasonSettings } from '@/lib/rff/types'
+import { ladderText } from '@/lib/rff/share-text'
+import { copyText } from '@/lib/use-copy-text'
 
 const fmt = (n: number) => n.toLocaleString('en-AU')
 /** SOW wins are shared on a tie, so a count can be a fraction (4⅓ shows as 4.33). */
 const sowCount = (n: number) => n.toLocaleString('en-AU', { maximumFractionDigits: 2 })
 
-/** How many coaches make the finals in each format. */
-const qualifiers: Record<SeasonSettings['finalsFormat'], number> = { top4: 4, top5: 5, top6: 6 }
 
 /** Ladder page: standings, headline stats and the latest round's results. */
 export function useLadderPage() {
@@ -52,6 +51,8 @@ export function useLadderPage() {
     state: 'ready' as const,
     season,
     description: `Season ${season.season} · after round ${lastRegular.round} · top ${finalists} make the finals`,
+    /** The ladder as text for the chat. */
+    copy: () => copyText(ladderText(season), 'Ladder copied. Paste it into the chat.'),
     standingsNote: `Win ${season.settings.pointsWin}, draw ${season.settings.pointsDraw}${rows.some((r) => r.byes) ? `, bye ${season.settings.pointsBye}` : ''}. Level on points goes to points for.`,
     stats: {
       premiers:

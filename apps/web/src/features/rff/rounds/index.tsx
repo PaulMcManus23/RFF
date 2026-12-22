@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Crown } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Copy, Crown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { MatchCard } from '../components/match-card'
@@ -30,7 +30,7 @@ export function RoundsPage() {
         )
       }
       actions={
-        <div className='flex items-center gap-2'>
+        <div className='flex flex-wrap items-center gap-2'>
           <Button variant='outline' size='icon' disabled={!vm.previous} onClick={vm.previous ?? undefined} aria-label='Previous round'>
             <ChevronLeft />
           </Button>
@@ -48,6 +48,9 @@ export function RoundsPage() {
           </Select>
           <Button variant='outline' size='icon' disabled={!vm.next} onClick={vm.next ?? undefined} aria-label='Next round'>
             <ChevronRight />
+          </Button>
+          <Button variant='outline' onClick={vm.copy}>
+            <Copy /> Copy for chat
           </Button>
         </div>
       }

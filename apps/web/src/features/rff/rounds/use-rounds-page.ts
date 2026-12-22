@@ -2,6 +2,8 @@ import { useNavigate, useSearch } from '@tanstack/react-router'
 import { scoreOfTheWeek } from '@/lib/rff/compute'
 import { statusLabels } from '@/lib/rff/labels'
 import { useSeason } from '@/lib/league/hooks'
+import { roundText } from '@/lib/rff/share-text'
+import { copyText } from '@/lib/use-copy-text'
 
 /** Rounds page: one round's results (?round=N, else the latest), with previous and next. */
 export function useRoundsPage() {
@@ -32,6 +34,8 @@ export function useRoundsPage() {
     sow: sow.length
       ? { text: `Score of the week: ${sow.map((s) => name(s.coach)).join(' & ')} with ${sow[0].score}` }
       : null,
+    /** The round's results as text for the chat. */
+    copy: () => copyText(roundText(season, current.round), `${current.name} results copied. Paste them into the chat.`),
     noSowText: 'Finals: no score-of-the-week prize',
     sowCoaches: sow.map((s) => s.coach),
     options: rounds.map((r) => ({ value: String(r.round), label: r.name })),

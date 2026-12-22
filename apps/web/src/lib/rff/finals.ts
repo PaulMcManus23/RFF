@@ -150,3 +150,6 @@ export function placings(season: Season): Placing {
   const f = formats[season.settings.finalsFormat]
   return f ? f.placings(season) : {}
 }
+
+/** How many coaches make the finals in each format. */
+export const qualifiers: Record<SeasonSettings['finalsFormat'], number> = { top4: 4, top5: 5, top6: 6 }

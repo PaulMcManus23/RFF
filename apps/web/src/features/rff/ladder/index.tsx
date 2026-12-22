@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Crown, Flame, Medal, Target } from 'lucide-react'
+import { Copy, Crown, Flame, Medal, Target } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -26,6 +27,11 @@ export function LadderPage() {
     <PageShell
       title='Ladder'
       description={vm.description}
+      actions={
+        <Button variant='outline' onClick={vm.copy}>
+          <Copy /> Copy for chat
+        </Button>
+      }
     >
       <div className='grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4'>
         {stats.premiers && <StatCard title='Premiers' {...stats.premiers} icon={Crown} />}

@@ -79,6 +79,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 
 Shared score components (`components/match-card.tsx`, `components/lineup.tsx`, the finals `BracketGame`) still score in the component. Move that into hooks when you touch them.
 Money and labels are formatted in hooks with `features/rff/format.ts` (`aud`, `ordinal`, `percent`).
+Text for the league's WhatsApp chat comes from `lib/rff/share-text.ts` (`*bold*`, and a ``` block keeps the ladder's columns lined up); a page's "Copy for chat" calls `copyText` (`lib/use-copy-text.ts`).
 
 ## Tests
 

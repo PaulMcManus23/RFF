@@ -1,6 +1,8 @@
 import { createDemoGateway, demoSeason } from '@/test-fixtures/demo-season'
 import { renderWithLeague } from '@/test-utils/league'
-import { describe, expect, it } from 'vitest'
+import { toast } from 'sonner'
+import { describe, expect, it, vi } from 'vitest'
+import { ladderText } from '@/lib/rff/share-text'
 import type { Round, Season } from '@/lib/rff/types'
 import { useLadderPage } from './use-ladder-page'
 
@@ -54,5 +56,22 @@ describe('ladder page', () => {
     expect(vm.description).toMatch(/top 5 make the finals$/)
     expect(vm.rows.findIndex((r) => r.cutLine)).toBe(4)
     expect(vm.standingsNote).toBe('Win 4, draw 2. Level on points goes to points for.')
+  })
+
+  it('copies the ladder for the chat', async () => {
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+    const success = vi.spyOn(toast, 'success')
+    const vm = await render({})
+    await vm.copy()
+    expect(write).toHaveBeenCalledWith(ladderText(demoSeason))
+    expect(success).toHaveBeenLastCalledWith('Ladder copied. Paste it into the chat.')
+  })
+
+  it('says when the browser won’t copy', async () => {
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'))
+    const error = vi.spyOn(toast, 'error')
+    const vm = await render({})
+    await vm.copy()
+    expect(error).toHaveBeenLastCalledWith("Couldn't copy. Your browser may not allow it here.")
   })
 })
