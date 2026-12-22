@@ -5,7 +5,7 @@ import { create } from 'zustand'
  * second; past this the free database is most likely waking up (it pauses when idle, and the
  * first call after that waits up to about a minute while it resumes).
  */
-export const SLOW_AFTER_MS = 3_000
+export const SLOW_AFTER_MS = 10_000
 
 /** How many calls are running slow right now. */
 export const useSlowRequests = create<{ slow: number }>(() => ({ slow: 0 }))
