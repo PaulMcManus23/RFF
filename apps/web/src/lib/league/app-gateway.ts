@@ -7,6 +7,7 @@ import type { Season } from '@/lib/rff/types'
 import type { LeagueGateway } from './gateway'
 import { createHttpGateway } from './http-gateway'
 import { createPreviewGateway } from './preview-gateway'
+import { trackedFetch } from './slow-requests'
 
 /** Preview data: a season JSON from the importer in public/data (gitignored). */
 async function loadSeasonJson(year: number): Promise<Season> {
@@ -29,6 +30,7 @@ async function loadSeasonYears(): Promise<number[]> {
 export function createAppGateway(): LeagueGateway {
   if (import.meta.env.VITE_LEAGUE_GATEWAY === 'http') {
     return createHttpGateway({
+      fetch: trackedFetch,
       headers: () => {
         const session = useAuthStore.getState().session
         return session ? authProvider.authHeaders(session) : {}

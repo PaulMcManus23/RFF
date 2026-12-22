@@ -1,11 +1,12 @@
 import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   RouterProvider,
   createHashHistory,
   createRouter,
 } from '@tanstack/react-router'
+import { isSignInExpired, signInExpired, whenSignInExpires } from '@/lib/auth/expiry'
 import { createAppGateway } from '@/lib/league/app-gateway'
 import { LeagueGatewayProvider } from '@/lib/league/gateway-context'
 import { DirectionProvider } from './context/direction-provider'
@@ -16,10 +17,18 @@ import { routeTree } from './routeTree.gen'
 // Styles
 import './styles/index.css'
 
+/** A call the API turned away because the sign-in has gone: sign in again (see whenSignInExpires below). */
+const onError = (error: unknown) => {
+  if (isSignInExpired(error)) signInExpired()
+}
+
 const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError }),
+  mutationCache: new MutationCache({ onError }),
   defaultOptions: {
     queries: {
-      retry: import.meta.env.PROD ? 2 : false,
+      // Retrying won't bring back an expired sign-in.
+      retry: (failures, error) => import.meta.env.PROD && failures < 2 && !isSignInExpired(error),
       refetchOnWindowFocus: import.meta.env.PROD,
       staleTime: 10 * 1000,
     },
@@ -38,6 +47,15 @@ const router = createRouter({
   context: { queryClient },
   defaultPreload: 'intent',
   defaultPreloadStaleTime: 0,
+})
+
+// An expired sign-in: forget what was loaded and sign in again, coming back to the same page.
+whenSignInExpires(() => {
+  queryClient.clear()
+  void router.navigate({
+    to: '/sign-in',
+    search: { redirect: router.state.location.href, expired: true },
+  })
 })
 
 declare module '@tanstack/react-router' {

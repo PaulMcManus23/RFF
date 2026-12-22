@@ -6,14 +6,16 @@ import { AuthLayout } from '../auth-layout'
 import { UserAuthForm } from './components/user-auth-form'
 
 export function SignIn() {
-  const { redirect } = useSearch({ from: '/(auth)/sign-in' })
+  const { redirect, expired } = useSearch({ from: '/(auth)/sign-in' })
   const { data } = useSeason()
 
   return (
     <AuthLayout>
       <h1 className='text-2xl font-bold tracking-tight'>Sign in</h1>
       <p className='mt-1 mb-6 text-sm text-muted-foreground'>
-        Everything in RFF is for coaches only.
+        {expired
+          ? 'Your sign-in has expired. Sign in again to carry on where you were.'
+          : 'Everything in RFF is for coaches only.'}
       </p>
       {authProvider.usesPinForm ? (
         <UserAuthForm coaches={data?.coaches ?? []} redirectTo={redirect} />

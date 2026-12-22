@@ -17,6 +17,7 @@ export const pinProvider: AuthProvider = {
     }
   },
   async signOut() {},
+  knowsWhenSignedOut: false,
   async restore() {
     return null
   },

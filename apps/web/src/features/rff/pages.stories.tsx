@@ -4,6 +4,9 @@ import { makeFixture, setLockouts } from '@/lib/rff/fixture'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { screen } from 'storybook/test'
 import { useAuthStore } from '@/stores/auth-store'
+import { useSlowRequests } from '@/lib/league/slow-requests'
+import { Toaster } from '@/components/ui/sonner'
+import { WakingUpNotice } from '@/components/waking-up-notice'
 import { AdminActivityPage } from './admin/activity'
 import { AdminCoachesPage } from './admin/coaches'
 import { AdminFixturePage } from './admin/fixture'
@@ -36,6 +39,25 @@ type Story = StoryObj
 export const Ladder: Story = {
   parameters: { path: '/' },
   render: () => <LadderPage />,
+}
+/** A cold start: the free database is waking up, so the first call is slow. */
+export const WakingUp: Story = {
+  name: 'Waking up',
+  parameters: { path: '/' },
+  beforeEach: () => {
+    useSlowRequests.setState({ slow: 1 })
+    return () => useSlowRequests.setState({ slow: 0 })
+  },
+  render: () => (
+    <>
+      <LadderPage />
+      <Toaster />
+      <WakingUpNotice />
+    </>
+  ),
+  play: async () => {
+    await screen.findByText('Waking up RFF…')
+  },
 }
 export const PastSeason: Story = {
   name: 'Past season',

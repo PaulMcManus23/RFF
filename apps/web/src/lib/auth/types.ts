@@ -19,6 +19,11 @@ export interface AuthProvider {
   usesPinForm: boolean
   signIn(request: SignInRequest): Promise<CoachSession | null>
   signOut(): Promise<void>
+  /**
+   * True when restore() returning null means the sign-in has gone (a redirect sign-in asks the
+   * server). A PIN can't be restored, so its null means nothing.
+   */
+  knowsWhenSignedOut: boolean
   /** Restore a session after a redirect or page load, if the provider has one. */
   restore(): Promise<CoachSession | null>
   /** Headers to add to API calls. */

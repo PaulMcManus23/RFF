@@ -113,3 +113,6 @@ Money and labels are formatted in hooks with `features/rff/format.ts` (`aud`, `o
   - Static Web Apps preview environments are off: they would share the one database.
 - This is a personal project, not an Altus one: organisation policy (Azure DevOps work items, `AB#` links, Aspire) doesn't apply. No work-item links in PRs.
 - Auth is pluggable (OIDC preferred). Sign-in is required for every page.
+  - A 401 from the API means the sign-in has gone: `signInExpired` (`lib/auth/expiry.ts`) forgets the saved session and opens sign-in, coming back to the same page. `refreshSession` does the same when a provider with `knowsWhenSignedOut` restores nobody.
+  - The installed PWA has no browser reload: the header's refresh button and a failed page's Try again use `useRefreshData`.
+- Cold starts: API calls go through `trackedFetch`; one running past `SLOW_AFTER_MS` (3 s) shows the "Waking up RFF…" toast until it settles.

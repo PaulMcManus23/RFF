@@ -1,9 +1,11 @@
 import { ConfigDrawer } from '@/components/config-drawer'
+import { RefreshButton } from '@/components/refresh-button'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { Skeleton } from '@/components/ui/skeleton'
+import { LoadError } from './load-error'
 
 type Props = {
   title: string
@@ -20,6 +22,7 @@ export function PageShell({ title, description, actions, loading, error, childre
       <Header fixed>
         <Search placeholder='Go to…' />
         <div className='ms-auto flex items-center gap-2'>
+          <RefreshButton />
           <ThemeSwitch />
           <ConfigDrawer />
         </div>
@@ -33,9 +36,7 @@ export function PageShell({ title, description, actions, loading, error, childre
           {actions}
         </div>
         {error ? (
-          <p className='rounded-md border border-destructive/40 p-4 text-destructive'>
-            {error instanceof Error ? error.message : 'Could not load the season.'}
-          </p>
+          <LoadError message={error instanceof Error ? error.message : 'Could not load the season.'} />
         ) : loading ? (
           <div className='grid gap-4'>
             <Skeleton className='h-28' />

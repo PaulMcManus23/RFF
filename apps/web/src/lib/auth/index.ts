@@ -1,4 +1,5 @@
 import { useAuthStore } from '@/stores/auth-store'
+import { signInExpired } from './expiry'
 import { pinProvider } from './pin-provider'
 import { swaProvider } from './swa-provider'
 import type { AuthProvider, AuthProviderKind } from './types'
@@ -18,12 +19,14 @@ export type { AuthProvider, AuthProviderKind, SignInRequest } from './types'
 
 /**
  * Asks the sign-in provider who's signed in again, so new seasons and roles show up (a session
- * is kept between visits). Providers that can't restore leave the session as it is.
+ * is kept between visits). When the provider says nobody is signed in any more, the saved
+ * session has expired: forget it and sign in again. Providers that can't restore leave it be.
  */
-export async function refreshSession() {
+export async function refreshSession(provider: AuthProvider = authProvider) {
   try {
-    const session = await authProvider.restore()
+    const session = await provider.restore()
     if (session) useAuthStore.getState().signIn(session)
+    else if (provider.knowsWhenSignedOut) signInExpired()
   } catch {
     // Keep the session we have: the API still checks every call.
   }

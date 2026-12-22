@@ -1,4 +1,5 @@
 import { currentSeason, type SeasonSummary } from '@/lib/rff/seasons'
+import { trackedFetch } from '@/lib/league/slow-requests'
 import type { AuthProvider } from './types'
 
 /** GET /api/me: who the API says is signed in, and their place in each season. */
@@ -31,6 +32,7 @@ export const swaProvider: AuthProvider = {
     { id: 'aad', label: 'Sign in with Microsoft' },
   ],
   usesPinForm: false,
+  knowsWhenSignedOut: true,
   async signIn(req) {
     if (req.kind !== 'redirect') return null
     const back = encodeURIComponent(req.returnTo ?? '/')
@@ -41,7 +43,7 @@ export const swaProvider: AuthProvider = {
     window.location.href = '/.auth/logout'
   },
   async restore() {
-    const res = await fetch('/api/me', {
+    const res = await trackedFetch('/api/me', {
       credentials: 'same-origin',
       headers: { Accept: 'application/json' },
     })
