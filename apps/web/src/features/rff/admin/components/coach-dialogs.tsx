@@ -79,15 +79,32 @@ export function AddCoachDialog({ dialog }: { dialog: CoachesAdminVm['addDialog']
 }
 
 function AddForm({ dialog }: { dialog: CoachesAdminVm['addDialog'] }) {
-  const name = useTextField((v) => (dialog.taken(v) ? 'Already in this season.' : null))
+  const name = useTextField(dialog.nameError)
   return (
     <DialogContent className='sm:max-w-md'>
       <DialogHeader>
         <DialogTitle>Add a coach to {dialog.year}</DialogTitle>
-        <DialogDescription>A returning member keeps their history. Use the name the league knows them by.</DialogDescription>
+        <DialogDescription>A former coach comes back as themselves, with their history and sign-in. Someone new needs a name nobody in the league has had.</DialogDescription>
       </DialogHeader>
+      {dialog.former.length > 0 && (
+        <div className='grid gap-1.5'>
+          <Label>Former coaches</Label>
+          <ul className='grid max-h-48 gap-1 overflow-y-auto'>
+            {dialog.former.map((p) => (
+              <li key={p.personId} className='flex items-center gap-2 rounded-md border p-2 text-sm'>
+                <span className='flex-1'>
+                  {p.name} <span className='text-xs text-muted-foreground'>{p.detail}</span>
+                </span>
+                <Button size='sm' variant='outline' loading={p.adding} disabled={dialog.saving} onClick={p.add}>
+                  Add back
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className='grid gap-1.5'>
-        <Label htmlFor='coach-name'>Name</Label>
+        <Label htmlFor='coach-name'>New coach</Label>
         <Input id='coach-name' value={name.value} onChange={(e) => name.setValue(e.target.value)} />
         {name.error && <p className='text-xs text-destructive'>{name.error}</p>}
       </div>
@@ -95,7 +112,7 @@ function AddForm({ dialog }: { dialog: CoachesAdminVm['addDialog'] }) {
         <Button variant='outline' onClick={dialog.close}>
           Cancel
         </Button>
-        <Button disabled={!name.valid} loading={dialog.saving} onClick={() => dialog.save(name.value)}>
+        <Button disabled={!name.valid || dialog.saving} loading={dialog.addingNew} onClick={() => dialog.save(name.value)}>
           Add coach
         </Button>
       </DialogFooter>

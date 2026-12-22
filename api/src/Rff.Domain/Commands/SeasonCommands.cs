@@ -79,12 +79,33 @@ public static partial class Setup
     private static partial Regex NonWord();
 }
 
-public sealed record AddCoach(string Name) : ISeasonCommand
+/// <summary>
+/// Adds a coach to a season being set up: a former coach by <paramref name="PersonId"/> (they rejoin
+/// as the same person, history and sign-in included), or someone new by <paramref name="Name"/>.
+/// </summary>
+public sealed record AddCoach(string? Name = null, string? PersonId = null) : ISeasonCommand
 {
+    /// <summary>Everyone who has coached in the league. The service fills this in; a request can't.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<LeaguePerson> People { get; init; } = [];
+
     public CommandResult Apply(Season season)
     {
         Setup.Require(season);
-        var name = Name.Trim();
+        var coach = PersonId is null ? NewCoach(season) : FormerCoach(season, PersonId);
+        return new(
+            season with
+            {
+                Coaches = [.. season.Coaches, coach],
+                Lists = new Dictionary<string, IReadOnlyList<ListEntry>>(season.Lists) { [coach.Id] = [] },
+            },
+            AuditAction.Coaches,
+            $"{coach.Name} {(PersonId is null ? "added to" : "rejoins")} {season.Year}");
+    }
+
+    private Coach NewCoach(Season season)
+    {
+        var name = Name?.Trim() ?? "";
         if (name.Length == 0)
         {
             throw new CommandException("A coach needs a name.");
@@ -95,16 +116,29 @@ public sealed record AddCoach(string Name) : ISeasonCommand
             throw new CommandException($"{name} is already in {season.Year}.");
         }
 
-        var id = Setup.CoachIdFor(name);
-        var coach = new Coach(id, id, name, season.Coaches.Count + 1, 0, false);
-        return new(
-            season with
-            {
-                Coaches = [.. season.Coaches, coach],
-                Lists = new Dictionary<string, IReadOnlyList<ListEntry>>(season.Lists) { [id] = [] },
-            },
-            AuditAction.Coaches,
-            $"{name} added to {season.Year}");
+        LeaguePeople.RequireNewName(name, People);
+        var id = LeaguePeople.UniqueId(name, LeaguePeople.TakenIds(season, People));
+        return new Coach(id, id, name, season.Coaches.Count + 1, 0, false);
+    }
+
+    private Coach FormerCoach(Season season, string personId)
+    {
+        var person = People.FirstOrDefault(p => p.PersonId == personId) ?? throw new CommandException("No such former coach.");
+        if (season.Coaches.Any(c => c.PersonId == personId))
+        {
+            throw new CommandException($"{person.Name} is already in {season.Year}.");
+        }
+
+        if (season.Coaches.Any(c => string.Equals(c.Name, person.Name, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new CommandException($"Someone in {season.Year} is already called {person.Name}.");
+        }
+
+        // They come back under the id they last had, unless someone in this season has it.
+        var id = season.Coaches.Any(c => c.Id == person.CoachId)
+            ? LeaguePeople.UniqueId(person.Name, LeaguePeople.TakenIds(season, People))
+            : person.CoachId;
+        return new Coach(id, personId, person.Name, season.Coaches.Count + 1, 0, false);
     }
 }
 
@@ -311,11 +345,40 @@ public sealed record CreateSeason(int Year, IReadOnlyList<string> ReturningCoach
         ScoreEntry = ScoreEntry.Stats,
     };
 
+    /// <summary>Former coaches who sat out the previous season and come back in this one.</summary>
+    public IReadOnlyList<string> FormerPersonIds { get; init; } = [];
+
+    /// <summary>Everyone who has coached in the league. The service fills this in; a request can't.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<LeaguePerson> People { get; init; } = [];
+
     /// <summary>Starts a season from <paramref name="season"/>, the previous one.</summary>
     public CommandResult Apply(Season season)
     {
-        var returning = season.Coaches.Where(c => ReturningCoachIds.Contains(c.Id)).Select(c => (c.Id, c.PersonId, c.Name));
-        var added = NewCoachNames.Select(n => n.Trim()).Select(n => (Id: Setup.CoachIdFor(n), PersonId: Setup.CoachIdFor(n), Name: n));
+        var taken = LeaguePeople.TakenIds(season, People);
+        var returning = season.Coaches.Where(c => ReturningCoachIds.Contains(c.Id)).Select(c => (c.Id, c.PersonId, c.Name)).ToList();
+        foreach (var personId in FormerPersonIds.Where(id => returning.All(r => r.PersonId != id)))
+        {
+            var person = People.FirstOrDefault(p => p.PersonId == personId) ?? throw new CommandException("No such former coach.");
+            var id = returning.Any(r => r.Id == person.CoachId) ? LeaguePeople.UniqueId(person.Name, taken) : person.CoachId;
+            taken.Add(id);
+            returning.Add((id, person.PersonId, person.Name));
+        }
+
+        var added = new List<(string Id, string PersonId, string Name)>();
+        foreach (var name in NewCoachNames.Select(n => n.Trim()).Where(n => n.Length > 0))
+        {
+            if (returning.Concat(added).Any(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new CommandException($"Two coaches are called {name}.");
+            }
+
+            LeaguePeople.RequireNewName(name, People);
+            var id = LeaguePeople.UniqueId(name, taken);
+            taken.Add(id);
+            added.Add((id, id, name));
+        }
+
         var coaches = returning.Concat(added).Select((c, i) => new Coach(c.Id, c.PersonId, c.Name, i + 1, 0, false)).ToList();
         if (coaches.Count < 2)
         {
@@ -324,7 +387,7 @@ public sealed record CreateSeason(int Year, IReadOnlyList<string> ReturningCoach
 
         if (coaches.DistinctBy(c => c.Id).Count() != coaches.Count)
         {
-            throw new CommandException("Two coaches have the same name.");
+            throw new CommandException("Two coaches have the same id. Rename one of them first.");
         }
 
         var next = new Season(

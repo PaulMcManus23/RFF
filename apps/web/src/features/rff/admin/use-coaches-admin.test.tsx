@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { demoSetupSeason } from '@/test-fixtures/demo-draft'
 import { createDemoGateway, demoSeason } from '@/test-fixtures/demo-season'
 import { makeFixture } from '@/lib/rff/fixture'
+import { createPreviewGateway } from '@/lib/league/preview-gateway'
 import { renderWithLeague } from '@/test-utils/league'
 import { whenLabel } from '../format'
 import { useCoachesAdmin } from './use-coaches-admin'
@@ -53,6 +54,30 @@ describe('coaches admin', () => {
     await act(() => ready(result.current).addDialog.save('Robin'))
     expect(error).toHaveBeenLastCalledWith('No room.')
     expect(ready(result.current).addDialog.open).toBe(true)
+  })
+
+  it('lists former coaches to add back, and refuses their names for someone new', async () => {
+    const setup = demoSetupSeason()
+    const robin = { ...setup.coaches[0], id: 'robin', personId: 'robin', name: 'Robin' }
+    const gateway = createPreviewGateway({
+      load: async (year) => (year === 2024 ? { ...demoSeason, season: 2024, status: 'complete', coaches: [robin] } : setup),
+      years: async () => [2024, setup.season],
+      currentUser: () => 'Alex',
+    })
+    const { result } = await renderWithLeague(useCoachesAdmin, { gateway, chosen: setup.season })
+    await expect.poll(() => result.current.ready && result.current.addDialog.former.length).toBe(1)
+
+    const dialog = ready(result.current).addDialog
+    expect(dialog.former[0]).toMatchObject({ personId: 'robin', name: 'Robin', detail: 'Last played 2024', adding: false })
+    expect(dialog.nameError('robin')).toBe('Robin coached in 2024: add them back from Former coaches.')
+    expect(dialog.nameError('Alex')).toBe('Already in this season.')
+    expect(dialog.nameError('Jordan')).toBeNull()
+
+    act(() => dialog.openDialog())
+    await act(() => ready(result.current).addDialog.former[0].add())
+    expect(ready(result.current).addDialog.open).toBe(false)
+    await expect.poll(() => ready(result.current).rows.some((r) => r.coach.id === 'robin')).toBe(true)
+    await expect.poll(() => ready(result.current).addDialog.former).toEqual([])
   })
 
   it('only says the draft order was drawn once it is saved', async () => {

@@ -91,12 +91,28 @@ function CoachesStep({ coaches }: { coaches: Vm['coaches'] }) {
           </div>
         ))}
       </div>
+      {coaches.former.length > 0 && (
+        <div className='grid gap-2'>
+          <p className='text-sm font-medium'>{coaches.formerLabel}</p>
+          <div className='grid grid-cols-2 gap-2'>
+            {coaches.former.map((p) => (
+              <label key={p.personId} className='flex items-center gap-2 rounded-md border p-2 text-sm'>
+                <Checkbox checked={p.checked} onCheckedChange={p.toggle} />
+                <span className='flex-1'>
+                  {p.name} <span className='block text-xs text-muted-foreground'>{p.detail}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
       <div className='flex gap-2'>
         <Input value={coaches.name} onChange={(e) => coaches.setName(e.target.value)} placeholder='New coach name' aria-label='New coach name' />
         <Button variant='outline' onClick={coaches.add} disabled={!coaches.canAdd}>
           <Plus /> Add
         </Button>
       </div>
+      {coaches.nameError && <p className='text-xs text-destructive'>{coaches.nameError}</p>}
       <p className='text-xs text-muted-foreground'>{coaches.count}</p>
     </div>
   )

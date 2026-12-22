@@ -1,3 +1,4 @@
+import type { LeaguePerson } from '@/lib/rff/people'
 import { fromJson } from '@/lib/rff/season-json'
 import type { SeasonSummary } from '@/lib/rff/seasons'
 import type { Season } from '@/lib/rff/types'
@@ -97,7 +98,8 @@ export function createHttpGateway({
         season(y, `/coaches/${encodeURIComponent(id)}`),
         patch
       ),
-    addCoach: (y, name) => seasonCall('POST', season(y, '/coaches'), { name }),
+    listPeople: () => call<LeaguePerson[]>('GET', '/people'),
+    addCoach: (y, coach) => seasonCall('POST', season(y, '/coaches'), coach),
     renameCoach: (y, id, name) => seasonCall('PUT', season(y, `/coaches/${encodeURIComponent(id)}/name`), { name }),
     removeCoach: (y, id) => seasonCall('DELETE', season(y, `/coaches/${encodeURIComponent(id)}`)),
     setDraftOrder: (y, order) =>

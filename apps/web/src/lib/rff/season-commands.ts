@@ -2,6 +2,7 @@
 // No I/O and no React. The gateway stamps who and when; the API runs the same commands in C#.
 import { CommandError, type CommandResult } from './command'
 import { carryOverLineups } from './lineup-rules'
+import { type LeaguePerson, requireNewName, takenIds, uniqueId } from './people'
 import { isUnderWay } from './seasons'
 import { sameScoring, scoreEntries, scoringFixed, STANDARD_STAT_POINTS } from './stat-scoring'
 import type { Coach, Season, SeasonSettings, SeasonStatus, Slot, StatLine } from './types'
@@ -62,21 +63,43 @@ const requireSetup = (season: Season) => {
   if (season.status !== 'setup') throw new CommandError('Coaches and draft order are fixed once the draft opens.')
 }
 
-export const coachIdFor = (name: string) => name.trim().toLowerCase().replace(/\W+/g, '-')
+/** Someone new by name, or a former coach (by person) rejoining. */
+export type NewCoach = { name: string } | { personId: string }
 
-export function addCoach(season: Season, name: string): CommandResult {
+/**
+ * Adds a coach to a season being set up: a former coach rejoins as the same person (history and
+ * sign-in included), and someone new gets an id nobody in the league has had. `people` is everyone
+ * who has coached in the league (the gateway supplies it).
+ */
+export function addCoach(season: Season, input: NewCoach, people: LeaguePerson[]): CommandResult {
   requireSetup(season)
+  const coach = 'personId' in input ? formerCoach(season, input.personId, people) : newCoach(season, input.name, people)
+  return {
+    season: { ...season, coaches: [...season.coaches, coach], lists: { ...season.lists, [coach.id]: [] } },
+    action: 'coaches',
+    detail: `${coach.name} ${'personId' in input ? 'rejoins' : 'added to'} ${season.season}`,
+  }
+}
+
+function newCoach(season: Season, name: string, people: LeaguePerson[]): Coach {
   const trimmed = name.trim()
   if (!trimmed) throw new CommandError('A coach needs a name.')
   if (season.coaches.some((c) => c.name.toLowerCase() === trimmed.toLowerCase()))
     throw new CommandError(`${trimmed} is already in ${season.season}.`)
-  const id = coachIdFor(trimmed)
-  const coach: Coach = { id, personId: id, name: trimmed, draftPosition: season.coaches.length + 1, owed: 0, paid: false }
-  return {
-    season: { ...season, coaches: [...season.coaches, coach], lists: { ...season.lists, [id]: [] } },
-    action: 'coaches',
-    detail: `${trimmed} added to ${season.season}`,
-  }
+  requireNewName(trimmed, people)
+  const id = uniqueId(trimmed, takenIds(season, people))
+  return { id, personId: id, name: trimmed, draftPosition: season.coaches.length + 1, owed: 0, paid: false }
+}
+
+function formerCoach(season: Season, personId: string, people: LeaguePerson[]): Coach {
+  const person = people.find((p) => p.personId === personId)
+  if (!person) throw new CommandError('No such former coach.')
+  if (season.coaches.some((c) => c.personId === personId)) throw new CommandError(`${person.name} is already in ${season.season}.`)
+  if (season.coaches.some((c) => c.name.toLowerCase() === person.name.toLowerCase()))
+    throw new CommandError(`Someone in ${season.season} is already called ${person.name}.`)
+  // They come back under the id they last had, unless someone in this season has it.
+  const id = season.coaches.some((c) => c.id === person.coachId) ? uniqueId(person.name, takenIds(season, people)) : person.coachId
+  return { id, personId, name: person.name, draftPosition: season.coaches.length + 1, owed: 0, paid: false }
 }
 
 /**
@@ -205,19 +228,40 @@ export type NewSeasonInput = {
   year: number
   returningCoachIds: string[]
   newCoachNames: string[]
+  /** Former coaches who sat out the previous season and come back in this one. */
+  formerPersonIds?: string[]
   copyRules: boolean
   copyPlayers: boolean
 }
 
 /** Starts a season from the previous one. New seasons begin here, not in a spreadsheet. */
-export function createSeason(previous: Season, input: NewSeasonInput): CommandResult {
-  const returning = previous.coaches.filter((c) => input.returningCoachIds.includes(c.id))
-  const added = input.newCoachNames.map((name) => ({ id: coachIdFor(name), personId: coachIdFor(name), name }))
+export function createSeason(previous: Season, input: NewSeasonInput, people: LeaguePerson[] = []): CommandResult {
+  const taken = takenIds(previous, people)
+  const returning = previous.coaches
+    .filter((c) => input.returningCoachIds.includes(c.id))
+    .map((c) => ({ id: c.id, personId: c.personId, name: c.name }))
+  for (const personId of input.formerPersonIds ?? []) {
+    if (returning.some((r) => r.personId === personId)) continue
+    const person = people.find((p) => p.personId === personId)
+    if (!person) throw new CommandError('No such former coach.')
+    const id = returning.some((r) => r.id === person.coachId) ? uniqueId(person.name, taken) : person.coachId
+    taken.add(id)
+    returning.push({ id, personId, name: person.name })
+  }
+  const added: { id: string; personId: string; name: string }[] = []
+  for (const name of input.newCoachNames.map((n) => n.trim()).filter(Boolean)) {
+    if ([...returning, ...added].some((c) => c.name.toLowerCase() === name.toLowerCase()))
+      throw new CommandError(`Two coaches are called ${name}.`)
+    requireNewName(name, people)
+    const id = uniqueId(name, taken)
+    taken.add(id)
+    added.push({ id, personId: id, name })
+  }
   const coaches: Coach[] = [...returning, ...added].map((c, i) => ({
     id: c.id, personId: c.personId, name: c.name, draftPosition: i + 1, owed: 0, paid: false,
   }))
   if (coaches.length < 2) throw new CommandError('A season needs at least two coaches.')
-  if (new Set(coaches.map((c) => c.id)).size !== coaches.length) throw new CommandError('Two coaches have the same name.')
+  if (new Set(coaches.map((c) => c.id)).size !== coaches.length) throw new CommandError('Two coaches have the same id. Rename one of them first.')
   return {
     season: {
       season: input.year,

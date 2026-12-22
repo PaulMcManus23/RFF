@@ -92,7 +92,17 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
     [Function("AddCoach")]
     public Task<IActionResult> AddCoachAsync(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/coaches")] HttpRequest request, int year, CancellationToken cancellationToken) =>
-        Run<AddCoach>(request, year, coach => coach, cancellationToken);
+        Handle(request, async user =>
+        {
+            var command = await ApiResults.BodyAsync<AddCoach>(request, cancellationToken);
+            return ApiResults.Json(await league.AddCoachAsync(year, user, command, cancellationToken));
+        });
+
+    /// <summary>Everyone who has coached in the league, for adding a former coach back.</summary>
+    [Function("People")]
+    public Task<IActionResult> PeopleAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "people")] HttpRequest request, CancellationToken cancellationToken) =>
+        Handle(request, async user => ApiResults.Json(await league.PeopleAsync(user, cancellationToken)));
 
     [Function("RenameCoach")]
     public Task<IActionResult> RenameCoachAsync(

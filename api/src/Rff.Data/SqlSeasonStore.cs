@@ -69,66 +69,85 @@ public sealed class SqlSeasonStore(IDbContextFactory<RffDbContext> contexts) : I
     {
         ArgumentNullException.ThrowIfNull(current);
         ArgumentNullException.ThrowIfNull(updated);
-        var before = current.Season;
-        var year = updated.Year;
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        return await InTransactionAsync(db, () => SaveOneAsync(db, current, updated, cancellationToken), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<StoredSeason>> SaveAllAsync(IReadOnlyList<(StoredSeason Current, Season Updated)> changes, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         return await InTransactionAsync(db, async () =>
         {
-            // Claim the season row first: the rowversion check fails if someone saved since we read,
-            // and the row stays locked until we commit.
-            var row = new SeasonRow { Year = year, Status = "", Settings = "", LockedRounds = "", RowVersion = Convert.FromBase64String(current.Version) };
-            db.Seasons.Attach(row);
-            SeasonRows.Fill(row, updated);
-            row.UpdatedAt = DateTimeOffset.UtcNow;
-            db.Entry(row).Property(r => r.Status).IsModified = true;
-            db.Entry(row).Property(r => r.Settings).IsModified = true;
-            db.Entry(row).Property(r => r.LockedRounds).IsModified = true;
-            db.Entry(row).Property(r => r.UpdatedAt).IsModified = true;
-            try
+            var saved = new List<StoredSeason>();
+            foreach (var (current, updated) in changes)
             {
-                await db.SaveChangesAsync(cancellationToken);
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                throw new ConflictException(Conflict);
+                saved.Add(await SaveOneAsync(db, current, updated, cancellationToken));
             }
 
-            if (!ReferenceEquals(before.Coaches, updated.Coaches))
-            {
-                await db.Coaches.Where(c => c.Year == year).ExecuteDeleteAsync(cancellationToken);
-                await UpsertPeopleAsync(db, updated.Coaches, cancellationToken);
-                db.Coaches.AddRange(SeasonRows.Coaches(updated));
-            }
-
-            if (!ReferenceEquals(before.Players, updated.Players))
-            {
-                await db.Players.Where(p => p.Year == year).ExecuteDeleteAsync(cancellationToken);
-                db.Players.AddRange(SeasonRows.Players(updated));
-            }
-
-            if (!ReferenceEquals(before.Lists, updated.Lists))
-            {
-                await db.ListEntries.Where(l => l.Year == year).ExecuteDeleteAsync(cancellationToken);
-                db.ListEntries.AddRange(SeasonRows.Lists(updated));
-            }
-
-            if (!ReferenceEquals(before.HonourRoll, updated.HonourRoll))
-            {
-                await db.HonourRoll.Where(h => h.SeasonYear == year).ExecuteDeleteAsync(cancellationToken);
-                db.HonourRoll.AddRange(SeasonRows.HonourRoll(updated));
-            }
-
-            if (!ReferenceEquals(before.Records, updated.Records))
-            {
-                await db.Records.Where(r => r.SeasonYear == year).ExecuteDeleteAsync(cancellationToken);
-                db.Records.AddRange(SeasonRows.Records(updated));
-            }
-
-            await SaveRoundsAsync(db, before, updated, cancellationToken);
-            await SaveAuditAsync(db, before, updated, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-            return new StoredSeason(updated, Version(row.RowVersion));
+            return (IReadOnlyList<StoredSeason>)saved;
         }, cancellationToken);
+    }
+
+    private static async Task<StoredSeason> SaveOneAsync(RffDbContext db, StoredSeason current, Season updated, CancellationToken cancellationToken)
+    {
+        var before = current.Season;
+        var year = updated.Year;
+
+        // Claim the season row first: the rowversion check fails if someone saved since we read,
+        // and the row stays locked until we commit.
+        var row = new SeasonRow { Year = year, Status = "", Settings = "", LockedRounds = "", RowVersion = Convert.FromBase64String(current.Version) };
+        db.Seasons.Attach(row);
+        SeasonRows.Fill(row, updated);
+        row.UpdatedAt = DateTimeOffset.UtcNow;
+        db.Entry(row).Property(r => r.Status).IsModified = true;
+        db.Entry(row).Property(r => r.Settings).IsModified = true;
+        db.Entry(row).Property(r => r.LockedRounds).IsModified = true;
+        db.Entry(row).Property(r => r.UpdatedAt).IsModified = true;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException(Conflict);
+        }
+
+        if (!ReferenceEquals(before.Coaches, updated.Coaches))
+        {
+            await db.Coaches.Where(c => c.Year == year).ExecuteDeleteAsync(cancellationToken);
+            await UpsertPeopleAsync(db, updated.Coaches, cancellationToken);
+            db.Coaches.AddRange(SeasonRows.Coaches(updated));
+        }
+
+        if (!ReferenceEquals(before.Players, updated.Players))
+        {
+            await db.Players.Where(p => p.Year == year).ExecuteDeleteAsync(cancellationToken);
+            db.Players.AddRange(SeasonRows.Players(updated));
+        }
+
+        if (!ReferenceEquals(before.Lists, updated.Lists))
+        {
+            await db.ListEntries.Where(l => l.Year == year).ExecuteDeleteAsync(cancellationToken);
+            db.ListEntries.AddRange(SeasonRows.Lists(updated));
+        }
+
+        if (!ReferenceEquals(before.HonourRoll, updated.HonourRoll))
+        {
+            await db.HonourRoll.Where(h => h.SeasonYear == year).ExecuteDeleteAsync(cancellationToken);
+            db.HonourRoll.AddRange(SeasonRows.HonourRoll(updated));
+        }
+
+        if (!ReferenceEquals(before.Records, updated.Records))
+        {
+            await db.Records.Where(r => r.SeasonYear == year).ExecuteDeleteAsync(cancellationToken);
+            db.Records.AddRange(SeasonRows.Records(updated));
+        }
+
+        await SaveRoundsAsync(db, before, updated, cancellationToken);
+        await SaveAuditAsync(db, before, updated, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        return new StoredSeason(updated, Version(row.RowVersion));
     }
 
     /// <summary>Rewrites only the rounds a command replaced (usually the one being scored).</summary>

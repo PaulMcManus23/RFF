@@ -182,4 +182,88 @@ public class LeagueServiceTests
         await Assert.ThrowsAsync<ForbiddenException>(() => service.VisitsAsync(2030, Stranger, Ct));
         await Assert.ThrowsAsync<ForbiddenException>(() => service.VisitsAsync(2030, new LeagueUser("claude", "Claude", IsAgent: true), Ct));
     }
+
+    [Fact]
+    public async Task A_rename_that_meets_a_conflict_changes_no_season()
+    {
+        var seasons = new RaceStore(TwoSeasons());
+        var league = new LeagueService(seasons, clock, Options.Create(new LeagueOptions { AdminEmails = [Owner.Email] }));
+
+        // Someone saves 2031 between the rename reading it and saving it.
+        seasons.BeforeSaveAll = async () =>
+        {
+            var later = (await seasons.GetAsync(2031, Ct))!;
+            await seasons.SaveAsync(later, later.Season with { LockedRounds = [1] }, Ct);
+        };
+
+        await Assert.ThrowsAsync<ConflictException>(() => league.RenameCoachAsync(2030, Owner, "alex", "Alexander", Ct));
+
+        Assert.Equal("Alex", (await seasons.GetAsync(2030, Ct))!.Season.Coaches.Single(c => c.Id == "alex").Name);
+        Assert.Equal("Alex", (await seasons.GetAsync(2031, Ct))!.Season.Coaches.Single(c => c.Id == "alex").Name);
+    }
+
+    [Fact]
+    public async Task Only_league_members_can_rename_and_a_name_stays_one_persons()
+    {
+        var seasons = TwoSeasons();
+        var league = new LeagueService(seasons, clock, Options.Create(new LeagueOptions { AdminEmails = [Owner.Email] }));
+
+        // Not even a rename that changes nothing shows a stranger the season.
+        await Assert.ThrowsAsync<ForbiddenException>(() => league.RenameCoachAsync(2030, Stranger, "alex", "Alex", Ct));
+
+        // Drew left after 2030; nobody else may take the name while it's on the honour roll and records.
+        var later = (await seasons.GetAsync(2031, Ct))!;
+        await seasons.SaveAsync(later, later.Season with { Coaches = [.. later.Season.Coaches.Where(c => c.Id != "drew")] }, Ct);
+        var refused = await Assert.ThrowsAsync<CommandException>(() => league.RenameCoachAsync(2031, Owner, "alex", "drew", Ct));
+        Assert.Equal("Drew is already a coach in the league (2030).", refused.Message);
+    }
+
+    [Fact]
+    public async Task A_former_coach_rejoins_with_their_sign_in_and_strangers_see_no_one()
+    {
+        var earlier = TestSeason.Build() with
+        {
+            Year = 2028,
+            Coaches = [new Coach("robin", "robin", "Robin", 1, 0, false) { Email = "robin@example.com" }, new Coach("alex", "alex", "Alex", 2, 0, false)],
+        };
+        var seasons = new InMemorySeasonStore([earlier, TestSeason.Setup()]);
+        var league = new LeagueService(seasons, clock, Options.Create(new LeagueOptions { AdminEmails = [Owner.Email] }));
+
+        var people = await league.PeopleAsync(Owner, Ct);
+        var season = await league.AddCoachAsync(2031, Owner, new AddCoach(PersonId: "robin"), Ct);
+
+        Assert.Contains(new LeaguePerson("robin", "Robin", "robin", 2028), people);
+        var robin = season.Coaches.Single(c => c.PersonId == "robin");
+        Assert.Equal(("robin", "robin@example.com"), (robin.Id, robin.Email));
+        Assert.Equal("Robin rejoins 2031", season.Audit[0].Detail);
+        await Assert.ThrowsAsync<ForbiddenException>(() => league.PeopleAsync(Stranger, Ct));
+        await Assert.ThrowsAsync<ForbiddenException>(() => league.AddCoachAsync(2031, Alex, new AddCoach("Jordan"), Ct));
+    }
+
+    /// <summary>A store that lets a test change a season just before a multi-season save.</summary>
+    private sealed class RaceStore(InMemorySeasonStore inner) : ISeasonStore
+    {
+        public Func<Task>? BeforeSaveAll { get; set; }
+
+        public Task<IReadOnlyList<int>> YearsAsync(CancellationToken cancellationToken) => inner.YearsAsync(cancellationToken);
+
+        public Task<StoredSeason?> GetAsync(int year, CancellationToken cancellationToken) => inner.GetAsync(year, cancellationToken);
+
+        public Task<StoredSeason> AddAsync(Season season, CancellationToken cancellationToken) => inner.AddAsync(season, cancellationToken);
+
+        public Task<StoredSeason> SaveAsync(StoredSeason current, Season updated, CancellationToken cancellationToken) =>
+            inner.SaveAsync(current, updated, cancellationToken);
+
+        public async Task<IReadOnlyList<StoredSeason>> SaveAllAsync(IReadOnlyList<(StoredSeason Current, Season Updated)> changes, CancellationToken cancellationToken)
+        {
+            if (BeforeSaveAll is { } race)
+            {
+                await race();
+            }
+
+            return await inner.SaveAllAsync(changes, cancellationToken);
+        }
+
+        public Task<bool> IsMemberAsync(string email, CancellationToken cancellationToken) => inner.IsMemberAsync(email, cancellationToken);
+    }
 }

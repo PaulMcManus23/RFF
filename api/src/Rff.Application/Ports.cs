@@ -24,6 +24,10 @@ public interface ISeasonStore
     /// <exception cref="ConflictException">Someone saved the season since <paramref name="current"/> was read.</exception>
     Task<StoredSeason> SaveAsync(StoredSeason current, Season updated, CancellationToken cancellationToken);
 
+    /// <summary>Saves several seasons together: all of them, or (on a conflict) none.</summary>
+    /// <exception cref="ConflictException">Someone saved one of the seasons since it was read.</exception>
+    Task<IReadOnlyList<StoredSeason>> SaveAllAsync(IReadOnlyList<(StoredSeason Current, Season Updated)> changes, CancellationToken cancellationToken);
+
     /// <summary>Whether a league member (in any season) signs in with this email.</summary>
     Task<bool> IsMemberAsync(string email, CancellationToken cancellationToken);
 }

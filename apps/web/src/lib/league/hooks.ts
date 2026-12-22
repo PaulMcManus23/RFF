@@ -10,6 +10,8 @@ export const seasonKey = (year: number) => ['season', year] as const
 
 const visitsKey = (year: number) => ['visits', year] as const
 
+export const PEOPLE_KEY = ['people'] as const
+
 /** How often a page that needs to stay current (the draft) refetches when changes aren't live. */
 export const POLL_MS = 5_000
 
@@ -66,6 +68,14 @@ export function useVisits(year: number | undefined) {
   }
 }
 
+/** Everyone who has coached in the league (for adding a former coach back). Undefined until known. */
+export function usePeople() {
+  const gateway = useLeagueGateway()
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- one gateway per app
+  const query = useQuery({ queryKey: PEOPLE_KEY, queryFn: () => gateway.listPeople() })
+  return { data: query.data, isLoading: query.isLoading }
+}
+
 /**
  * Keeps every open season current: when the gateway says a season changed, fetch it again.
  * Mounted once, in the signed-in layout.
@@ -84,6 +94,7 @@ export function useLiveUpdates() {
           })
           // A season may have moved on (drafting to in-season), or a new one appeared.
           void qc.invalidateQueries({ queryKey: SEASONS_KEY })
+          void qc.invalidateQueries({ queryKey: PEOPLE_KEY })
         },
       }),
     [gateway, qc, setStatus]
@@ -107,6 +118,8 @@ export function useLeagueCommand<TArgs>(
       // The season switcher lists statuses (and the current season depends on them).
       if (before?.status !== season.status)
         void qc.invalidateQueries({ queryKey: SEASONS_KEY })
+      // Coaches added, renamed or brought back change who the league's people are.
+      if (before?.coaches !== season.coaches) void qc.invalidateQueries({ queryKey: PEOPLE_KEY })
     },
   })
 }

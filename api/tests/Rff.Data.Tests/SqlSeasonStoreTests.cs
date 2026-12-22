@@ -250,6 +250,30 @@ public class SqlSeasonStoreTests(SqlDatabase database) : IClassFixture<SqlDataba
     }
 
     [Fact]
+    public async Task Saving_seasons_together_saves_none_if_one_is_stale()
+    {
+        SqlDatabase.SkipWithoutServer();
+        var first = await store.AddAsync(Fresh(), Token);
+        var second = await store.AddAsync(Fresh(), Token);
+        await store.SaveAsync(second, SeasonCommandRunner.Run(second.Season, new SetRoundLock(2, true), "Alex", At), Token);
+
+        var changes = new List<(StoredSeason, Season)>
+        {
+            (first, SeasonCommandRunner.Run(first.Season, new SetRoundLock(3, true), "Billie", At)),
+            (second, SeasonCommandRunner.Run(second.Season, new SetRoundLock(3, true), "Billie", At)),
+        };
+
+        await Assert.ThrowsAsync<ConflictException>(() => store.SaveAllAsync(changes, Token));
+        Assert.Equal([1], (await store.GetAsync(first.Season.Year, Token))!.Season.LockedRounds);
+        Assert.Equal([1, 2], (await store.GetAsync(second.Season.Year, Token))!.Season.LockedRounds);
+
+        var fresh = (await store.GetAsync(second.Season.Year, Token))!;
+        var saved = await store.SaveAllAsync([(first, changes[0].Item2), (fresh, SeasonCommandRunner.Run(fresh.Season, new SetRoundLock(3, true), "Billie", At))], Token);
+        Assert.Equal([[1, 3], [1, 2, 3]], saved.Select(s => s.Season.LockedRounds));
+        Assert.Equal(saved[0].Version, (await store.GetAsync(first.Season.Year, Token))!.Version);
+    }
+
+    [Fact]
     public async Task A_named_team_is_stored_with_its_coach()
     {
         SqlDatabase.SkipWithoutServer();

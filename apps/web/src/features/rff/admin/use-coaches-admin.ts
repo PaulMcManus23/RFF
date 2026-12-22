@@ -2,9 +2,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import type { Visit } from '@/lib/league/gateway'
-import { useLeagueCommand, useSeason, useVisits } from '@/lib/league/hooks'
+import { useLeagueCommand, usePeople, useSeason, useVisits } from '@/lib/league/hooks'
 import { useNow } from '@/lib/league/use-now'
-import type { CoachPatch } from '@/lib/rff/season-commands'
+import { personNamed } from '@/lib/rff/people'
+import type { CoachPatch, NewCoach } from '@/lib/rff/season-commands'
 import type { Coach } from '@/lib/rff/types'
 import { whenLabel } from '../format'
 
@@ -36,7 +37,8 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
   const patch = useLeagueCommand((g, a: { year: number; id: string; patch: CoachPatch }) => g.updateCoach(a.year, a.id, a.patch))
   const order = useLeagueCommand((g, a: { year: number; ids: string[] }) => g.setDraftOrder(a.year, a.ids))
   const draw = useLeagueCommand((g, a: { year: number; ids: string[] }) => g.setDraftOrder(a.year, a.ids))
-  const add = useLeagueCommand((g, a: { year: number; name: string }) => g.addCoach(a.year, a.name))
+  const people = usePeople()
+  const add = useLeagueCommand((g, a: { year: number; coach: NewCoach }) => g.addCoach(a.year, a.coach))
   const rename = useLeagueCommand((g, a: { year: number; id: string; name: string }) => g.renameCoach(a.year, a.id, a.name))
   const remove = useLeagueCommand((g, a: { year: number; id: string }) => g.removeCoach(a.year, a.id))
   const season = query.data
@@ -45,6 +47,10 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
   const year = season.season
   const coaches = [...season.coaches].sort((a, b) => a.draftPosition - b.draftPosition)
   const inSetup = season.status === 'setup'
+  const former = (people.data ?? [])
+    .filter((p) => !season.coaches.some((c) => c.personId === p.personId))
+    .sort((a, b) => b.lastSeason - a.lastSeason || a.name.localeCompare(b.name))
+  const rejoining = add.variables && 'personId' in add.variables.coach ? add.variables.coach.personId : null
   /** Runs a save, says so when it's done (or what went wrong), and answers whether it worked. */
   const saved = async (work: Promise<unknown>, done: string) => {
     try {
@@ -154,11 +160,27 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
       openDialog: () => setAdding(true),
       close: () => setAdding(false),
       year,
-      taken: (name: string) => nameTaken(name),
-      saving: add.isPending,
-      save: async (name: string) => {
-        if (await saved(add.mutateAsync({ year, name }), `${name.trim()} added to ${year}.`)) setAdding(false)
+      /** Why a new coach can't have this name: someone in the season, or a former coach, has it. */
+      nameError: (name: string) => {
+        if (nameTaken(name)) return 'Already in this season.'
+        const before = personNamed(name, former)
+        return before ? `${before.name} coached in ${before.lastSeason}: add them back from Former coaches.` : null
       },
+      saving: add.isPending,
+      addingNew: add.isPending && rejoining === null,
+      save: async (name: string) => {
+        if (await saved(add.mutateAsync({ year, coach: { name } }), `${name.trim()} added to ${year}.`)) setAdding(false)
+      },
+      /** People who have coached before but aren't in this season, latest first. */
+      former: former.map((p) => ({
+        personId: p.personId,
+        name: p.name,
+        detail: `Last played ${p.lastSeason}`,
+        adding: add.isPending && rejoining === p.personId,
+        add: async () => {
+          if (await saved(add.mutateAsync({ year, coach: { personId: p.personId } }), `${p.name} is back for ${year}.`)) setAdding(false)
+        },
+      })),
     },
   }
 }

@@ -208,8 +208,14 @@ export const AdminSeason: Story = {
   name: 'Admin season setup',
   render: () => <AdminSeasonPage />,
 }
+// Made-up people who coached in earlier seasons and sat this one out.
+const formerCoaches = [
+  { personId: 'robin', name: 'Robin', coachId: 'robin', lastSeason: 2025 },
+  { personId: 'sky', name: 'Sky', coachId: 'sky', lastSeason: 2023 },
+]
+
 export const AdminNewSeasonDialog: Story = {
-  parameters: { path: '/admin' },
+  parameters: { path: '/admin', people: formerCoaches },
   name: 'Admin new season dialog',
   render: () => <AdminSeasonPage />,
   play: async ({ canvas, userEvent }) => {
@@ -222,6 +228,14 @@ export const AdminCoaches: Story = {
   parameters: { path: '/admin/coaches' },
   name: 'Admin coaches',
   render: () => <AdminCoachesPage />,
+}
+export const AdminCoachesAddDialog: Story = {
+  name: 'Admin coaches add dialog',
+  parameters: { path: '/admin/coaches', season: demoSetupSeason(), people: formerCoaches },
+  render: () => <AdminCoachesPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /Add coach/ }))
+  },
 }
 export const AdminCoachesRenameDialog: Story = {
   name: 'Admin coaches rename dialog',

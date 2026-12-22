@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { refreshSession } from '@/lib/auth'
-import { useLeagueCommand } from '@/lib/league/hooks'
+import { useLeagueCommand, usePeople } from '@/lib/league/hooks'
 import { useShowSeason } from '@/lib/league/season-scope'
+import { personNamed } from '@/lib/rff/people'
 import type { NewSeasonInput } from '@/lib/rff/season-commands'
 import type { Season } from '@/lib/rff/types'
 
@@ -16,21 +17,36 @@ export function useNewSeason(season: Season, onDone: () => void) {
   const showSeason = useShowSeason()
   const [step, setStep] = useState(0)
   const [returning, setReturning] = useState(() => new Set(season.coaches.map((c) => c.id)))
+  const [comingBack, setComingBack] = useState<Set<string>>(() => new Set())
+  const people = usePeople()
   const [newCoaches, setNewCoaches] = useState<string[]>([])
   const [name, setName] = useState('')
   const [copyRules, setCopyRules] = useState(true)
   const [lists, setLists] = useState<ListsSource>('import')
-  const total = returning.size + newCoaches.length
+  // Everyone who has coached before but not last season: they can come back as themselves.
+  const former = (people.data ?? [])
+    .filter((p) => !season.coaches.some((c) => c.personId === p.personId))
+    .sort((a, b) => b.lastSeason - a.lastSeason || a.name.localeCompare(b.name))
+  const total = returning.size + comingBack.size + newCoaches.length
+  const nameError = (n: string) => {
+    const trimmed = n.trim().toLowerCase()
+    if (!trimmed) return null
+    if (season.coaches.some((c) => c.name.toLowerCase() === trimmed) || newCoaches.some((x) => x.toLowerCase() === trimmed))
+      return 'Already on the list.'
+    const before = personNamed(n, former)
+    return before ? `${before.name} coached in ${before.lastSeason}: tick them under Former coaches.` : null
+  }
+  const error = nameError(name)
   const { entryFee, sowAmount, changesAllowed, slots } = season.settings
   const last = step === NEW_SEASON_STEPS.length - 1
 
-  const toggle = (id: string) =>
-    setReturning((cur) => {
-      const next = new Set(cur)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+  const flip = (id: string) => (cur: Set<string>) => {
+    const next = new Set(cur)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  }
+  const toggle = (id: string) => setReturning(flip(id))
 
   return {
     title: `Start the ${year} season`,
@@ -40,13 +56,22 @@ export function useNewSeason(season: Season, onDone: () => void) {
     coaches: {
       prompt: `Who's playing in ${year}? Untick anyone sitting out.`,
       returning: season.coaches.map((c) => ({ coach: c, checked: returning.has(c.id), toggle: () => toggle(c.id) })),
+      former: former.map((p) => ({
+        personId: p.personId,
+        name: p.name,
+        detail: `Last played ${p.lastSeason}`,
+        checked: comingBack.has(p.personId),
+        toggle: () => setComingBack(flip(p.personId)),
+      })),
+      formerLabel: 'Former coaches',
       added: newCoaches.map((n) => ({ name: n, remove: () => setNewCoaches((cur) => cur.filter((x) => x !== n)) })),
       name,
       setName,
-      canAdd: name.trim().length > 0,
+      nameError: error,
+      canAdd: name.trim().length > 0 && !error,
       add: () => {
         const n = name.trim()
-        if (n && !newCoaches.includes(n)) setNewCoaches([...newCoaches, n])
+        if (n && !nameError(n)) setNewCoaches([...newCoaches, n])
         setName('')
       },
       count: `${total} coaches. New coaches link their sign-in on the Coaches page.`,
@@ -80,6 +105,7 @@ export function useNewSeason(season: Season, onDone: () => void) {
           year,
           returningCoachIds: [...returning],
           newCoachNames: newCoaches,
+          formerPersonIds: [...comingBack],
           copyRules,
           copyPlayers: lists === 'copy',
         })

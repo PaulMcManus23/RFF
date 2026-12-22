@@ -6,8 +6,10 @@ import type { ImportRow } from '@/lib/rff/afl-import'
 import type { MakePick } from '@/lib/rff/draft'
 import type { SubmitLineup } from '@/lib/rff/lineup-rules'
 import type { ListChange } from '@/lib/rff/list-rules'
+import type { LeaguePerson } from '@/lib/rff/people'
 import type {
   CoachPatch,
+  NewCoach,
   NewSeasonInput,
   ScoreEdit,
 } from '@/lib/rff/season-commands'
@@ -62,7 +64,10 @@ export interface LeagueGateway {
   /** Sets rounds' AFL round and lockout time (the AFL round's first bounce). */
   setLockouts(year: number, lockouts: Lockout[]): Promise<Season>
   updateCoach(year: number, coachId: string, patch: CoachPatch): Promise<Season>
-  addCoach(year: number, name: string): Promise<Season>
+  /** Everyone who has coached in the league, for adding a former coach back. */
+  listPeople(): Promise<LeaguePerson[]>
+  /** Adds someone new, or a former coach rejoining, to a season being set up. */
+  addCoach(year: number, coach: NewCoach): Promise<Season>
   /**
    * Renames a coach (the person) in every season they're in, and in every season's honour roll and
    * records. Returns the season `year`; the others change too.

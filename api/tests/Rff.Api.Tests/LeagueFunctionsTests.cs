@@ -210,6 +210,17 @@ public class LeagueFunctionsTests
     }
 
     [Fact]
+    public async Task Members_see_who_has_coached_in_the_league()
+    {
+        Assert.Equal(403, Read(await functions.PeopleAsync(Request("stranger@example.com"), Ct)).Status);
+
+        var (status, body) = Read(await functions.PeopleAsync(Request(AlexEmail), Ct));
+
+        Assert.Equal(200, status);
+        Assert.Equal("""{"personId":"alex","name":"Alex","coachId":"alex","lastSeason":2030}""", body[0].GetRawText());
+    }
+
+    [Fact]
     public async Task Opening_the_app_shows_up_in_the_admins_visits()
     {
         await functions.MeAsync(Request(AlexEmail), Ct);

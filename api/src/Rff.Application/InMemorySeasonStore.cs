@@ -7,6 +7,7 @@ namespace Rff.Application;
 public sealed class InMemorySeasonStore : ISeasonStore
 {
     private readonly ConcurrentDictionary<int, StoredSeason> seasons = new();
+    private readonly Lock saving = new();
     private int version;
 
     public InMemorySeasonStore(IEnumerable<Season>? seed = null)
@@ -37,6 +38,21 @@ public sealed class InMemorySeasonStore : ISeasonStore
         return seasons.TryUpdate(updated.Year, saved, current)
             ? Task.FromResult(saved)
             : throw new ConflictException("Someone else changed this season. Reload and try again.");
+    }
+
+    public Task<IReadOnlyList<StoredSeason>> SaveAllAsync(IReadOnlyList<(StoredSeason Current, Season Updated)> changes, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        lock (saving)
+        {
+            if (changes.Any(c => seasons.GetValueOrDefault(c.Updated.Year) != c.Current))
+            {
+                throw new ConflictException("Someone else changed this season. Reload and try again.");
+            }
+
+            IReadOnlyList<StoredSeason> saved = [.. changes.Select(c => seasons[c.Updated.Year] = new StoredSeason(c.Updated, NextVersion()))];
+            return Task.FromResult(saved);
+        }
     }
 
     public Task<bool> IsMemberAsync(string email, CancellationToken cancellationToken) =>

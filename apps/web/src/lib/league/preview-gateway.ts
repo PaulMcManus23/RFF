@@ -3,6 +3,7 @@ import type { CommandResult } from '@/lib/rff/command'
 import * as draft from '@/lib/rff/draft'
 import * as fixture from '@/lib/rff/fixture'
 import { submitLineup } from '@/lib/rff/lineup-rules'
+import { leaguePeople, personNamed } from '@/lib/rff/people'
 import { applyListChange } from '@/lib/rff/list-rules'
 import * as commands from '@/lib/rff/season-commands'
 import type { Season } from '@/lib/rff/types'
@@ -39,6 +40,7 @@ export function createPreviewGateway({
     return seasons.get(year)!
   }
   const allYears = async () => [...new Set([...(await years()), ...seasons.keys()])].sort((a, b) => a - b)
+  const people = async () => leaguePeople(await Promise.all((await allYears()).map(get)))
   // Like the API: the command runs at one moment, which is also when the log says it happened.
   const run = async (year: number, command: (s: Season, at: Date) => CommandResult) => {
     const at = now()
@@ -76,12 +78,19 @@ export function createPreviewGateway({
     setLockouts: (y, lockouts) => run(y, (s) => fixture.setLockouts(s, lockouts)),
     updateCoach: (y, id, patch) =>
       run(y, (s) => commands.updateCoach(s, id, patch)),
-    addCoach: (y, name) => run(y, (s) => commands.addCoach(s, name)),
+    listPeople: people,
+    addCoach: async (y, coach) => {
+      const everyone = await people()
+      return run(y, (s) => commands.addCoach(s, coach, everyone))
+    },
     // Like the API: every season is checked before any changes.
     renameCoach: async (y, id, name) => {
       const coach = (await get(y)).coaches.find((c) => c.id === id)
       if (!coach) throw new commands.CommandError('No such coach.')
       const all = await Promise.all((await allYears()).map(get))
+      // A name is one person's across the league: the honour roll and records keep names as text.
+      const other = personNamed(name, leaguePeople(all).filter((p) => p.personId !== coach.personId))
+      if (other) throw new commands.CommandError(`${other.name} is already a coach in the league (${other.lastSeason}).`)
       const oldNames = [...new Set(all.flatMap((s) => s.coaches).filter((c) => c.personId === coach.personId).map((c) => c.name))]
       const at = now()
       const changed = all
@@ -105,9 +114,10 @@ export function createPreviewGateway({
     },
     importPlayers: (y, rows) => run(y, (s) => importPlayers(s, rows)),
     createSeason: async (fromYear, input) => {
-      if (seasons.has(input.year))
+      if ((await allYears()).includes(input.year))
         throw new commands.CommandError(`${input.year} already exists.`)
-      return run(fromYear, (s) => commands.createSeason(s, input))
+      const everyone = await people()
+      return run(fromYear, (s) => commands.createSeason(s, input, everyone))
     },
   }
 }

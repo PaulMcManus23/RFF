@@ -20,6 +20,16 @@ function gatewayWith(response: Response) {
 }
 
 describe('http gateway', () => {
+  it('reads who has coached from /api/people', async () => {
+    const robin = { personId: 'robin', name: 'Robin', coachId: 'robin', lastSeason: 2028 }
+    const { send, gateway } = gatewayWith(ok([robin]))
+
+    expect(await gateway.listPeople()).toEqual([robin])
+    const [url, init] = send.mock.calls[0]
+    expect(url).toBe('/api/people')
+    expect(init?.method).toBe('GET')
+  })
+
   it('reads a season from /api/seasons/{year}', async () => {
     const { send, gateway } = gatewayWith(ok(demoSeason))
 
@@ -86,6 +96,13 @@ describe('http gateway', () => {
       'PUT',
       '/api/seasons/2030/lockouts',
       { lockouts: [{ round: 1, aflRound: 1, locksAt: '2030-03-14T08:40:00.000Z' }] },
+    ],
+    [
+      'addCoach',
+      (g: ReturnType<typeof createHttpGateway>) => g.addCoach(2030, { personId: 'robin' }),
+      'POST',
+      '/api/seasons/2030/coaches',
+      { personId: 'robin' },
     ],
     [
       'updateCoach',
@@ -197,7 +214,7 @@ describe('http gateway', () => {
   it('explains a conflict even when the body is empty', async () => {
     const { gateway } = gatewayWith(new Response('', { status: 409 }))
 
-    await expect(gateway.addCoach(2030, 'Erin')).rejects.toThrow(
+    await expect(gateway.addCoach(2030, { name: 'Erin' })).rejects.toThrow(
       'Someone else changed this season'
     )
   })

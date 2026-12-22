@@ -16,7 +16,9 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { createDemoGateway, demoSeason } from '@/test-fixtures/demo-season'
 import { ChosenSeasonProvider } from '@/lib/league/chosen-season'
 import { LeagueGatewayProvider } from '@/lib/league/gateway-context'
+import { PEOPLE_KEY } from '@/lib/league/hooks'
 import { SEASONS_KEY } from '@/lib/league/season-scope'
+import type { Coach } from '@/lib/rff/types'
 import '../src/styles/index.css'
 
 /**
@@ -26,6 +28,7 @@ import '../src/styles/index.css'
  * parameters.path to the page's URL so the sidebar marks it as the current page.
  * parameters.years lists the seasons in the switcher (other years are played-out copies), and
  * parameters.chosen shows one of them as if picked in the switcher.
+ * parameters.people adds former coaches (made-up LeaguePerson entries) to everyone in the season.
  */
 const withApp: Decorator = (Story, ctx) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
@@ -39,6 +42,11 @@ const withApp: Decorator = (Story, ctx) => {
     years.map((year) => ({ year, status: year === season.season ? season.status : 'complete' }))
   )
   const gateway = createDemoGateway(season === demoSeason ? {} : season, { years })
+  if (ctx.parameters.people)
+    qc.setQueryData(PEOPLE_KEY, [
+      ...season.coaches.map((c: Coach) => ({ personId: c.personId, name: c.name, coachId: c.id, lastSeason: season.season })),
+      ...ctx.parameters.people,
+    ])
   const content = (
     <ChosenSeasonProvider year={ctx.parameters.chosen}>
       {ctx.parameters.app ? (

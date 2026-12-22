@@ -11,11 +11,11 @@ describe('season commands', () => {
   })
 
   it('only changes coaches and draft order during setup', () => {
-    expect(() => addCoach(demoSeason, 'Indy')).toThrow(CommandError)
-    const { season } = addCoach(setup, 'Indy')
+    expect(() => addCoach(demoSeason, { name: 'Indy' }, [])).toThrow(CommandError)
+    const { season } = addCoach(setup, { name: 'Indy' }, [])
     expect(season.coaches.slice(-1)[0]).toMatchObject({ id: 'indy', draftPosition: 9 })
     expect(season.lists.indy).toEqual([])
-    expect(() => addCoach(season, 'indy')).toThrow(/already/)
+    expect(() => addCoach(season, { name: 'indy' }, [])).toThrow(/already/)
   })
 
   it('removes a coach while the season is set up, closing the gap in the draft order', () => {
