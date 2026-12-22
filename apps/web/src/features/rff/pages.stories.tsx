@@ -203,6 +203,17 @@ export const AdminCoaches: Story = {
   name: 'Admin coaches',
   render: () => <AdminCoachesPage />,
 }
+export const AdminCoachesRemoveDialog: Story = {
+  name: 'Admin coaches remove dialog',
+  // While the season is set up, after the fixture was made: removing a coach clears it.
+  parameters: { path: '/admin/coaches', season: makeFixture(demoSetupSeason(), 14).season },
+  render: () => <AdminCoachesPage />,
+  play: async ({ canvas, userEvent }) => {
+    const [first] = await canvas.findAllByRole('button', { name: /^Actions for / })
+    await userEvent.click(first)
+    await userEvent.click(await screen.findByRole('menuitem', { name: /^Remove from / }))
+  },
+}
 export const AdminFixture: Story = {
   name: 'Admin fixture',
   // A season started in the app: no rounds until the fixture is made.

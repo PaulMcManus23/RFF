@@ -27,6 +27,40 @@ public class SeasonCommandsTests
     }
 
     [Fact]
+    public void Removes_a_coach_while_the_season_is_set_up_closing_the_gap_in_the_draft_order()
+    {
+        var before = TestSeason.Setup();
+        var order = before.Coaches.OrderBy(c => c.DraftPosition).ToList();
+        Assert.Throws<CommandException>(() => new RemoveCoach(order[0].Id).Apply(season));
+        Assert.Throws<CommandException>(() => new RemoveCoach("nobody").Apply(before));
+
+        var result = new RemoveCoach(order[0].Id).Apply(before);
+        Assert.DoesNotContain(result.Season.Coaches, c => c.Id == order[0].Id);
+        Assert.False(result.Season.Lists.ContainsKey(order[0].Id));
+        Assert.Equal(1, result.Season.Coaches.Single(c => c.Id == order[1].Id).DraftPosition);
+        Assert.Equal(Enumerable.Range(1, before.Coaches.Count - 1), result.Season.Coaches.Select(c => c.DraftPosition).Order());
+        Assert.Equal($"{order[0].Name} removed from 2031", result.Detail);
+    }
+
+    [Fact]
+    public void Removing_a_coach_clears_a_fixture_made_with_them_in_it()
+    {
+        var result = new RemoveCoach("alex").Apply(Setup);
+        Assert.Empty(result.Season.Rounds);
+        Assert.Contains("fixture was cleared", result.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Keeps_a_seasons_only_admin()
+    {
+        var before = TestSeason.Setup();
+        var admin = before with { Coaches = [.. before.Coaches.Select(c => c with { IsAdmin = c.Id == "alex" })] };
+        Assert.Contains("only admin", Assert.Throws<CommandException>(() => new RemoveCoach("alex").Apply(admin)).Message, StringComparison.Ordinal);
+        var two = admin with { Coaches = [.. admin.Coaches.Select(c => c.Id == "billie" ? c with { IsAdmin = true } : c)] };
+        Assert.Equal(before.Coaches.Count - 1, new RemoveCoach("alex").Apply(two).Season.Coaches.Count);
+    }
+
+    [Fact]
     public void Sets_a_full_draft_order()
     {
         var order = Setup.Coaches.Select(c => c.Id).Reverse().ToList();

@@ -144,6 +144,12 @@ describe('http gateway', () => {
       'POST',
       '/api/seasons/2031/draft/reset',
     ],
+    [
+      'removeCoach',
+      (g: ReturnType<typeof createHttpGateway>) => g.removeCoach(2030, 'a b'),
+      'DELETE',
+      '/api/seasons/2030/coaches/a%20b',
+    ],
   ])('%s calls %s with no body', async (_, run, method, url) => {
     const { send, gateway } = gatewayWith(ok(demoSeason))
 

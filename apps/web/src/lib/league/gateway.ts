@@ -63,6 +63,8 @@ export interface LeagueGateway {
   setLockouts(year: number, lockouts: Lockout[]): Promise<Season>
   updateCoach(year: number, coachId: string, patch: CoachPatch): Promise<Season>
   addCoach(year: number, name: string): Promise<Season>
+  /** Takes a coach out of a season being set up (and clears a fixture already made). */
+  removeCoach(year: number, coachId: string): Promise<Season>
   setDraftOrder(year: number, order: string[]): Promise<Season>
   openDraft(year: number): Promise<Season>
   undoPick(year: number): Promise<Season>

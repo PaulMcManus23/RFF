@@ -98,6 +98,7 @@ export function createHttpGateway({
         patch
       ),
     addCoach: (y, name) => seasonCall('POST', season(y, '/coaches'), { name }),
+    removeCoach: (y, id) => seasonCall('DELETE', season(y, `/coaches/${encodeURIComponent(id)}`)),
     setDraftOrder: (y, order) =>
       seasonCall('PUT', season(y, '/draft-order'), { order }),
     openDraft: (y) => seasonCall('POST', season(y, '/draft/open')),

@@ -86,6 +86,15 @@ public class DraftFunctionsTests
     }
 
     [Fact]
+    public async Task An_admin_removes_a_coach_while_the_season_is_set_up()
+    {
+        Assert.Equal(403, Read(await functions.RemoveCoachAsync(Request(BillieEmail), 2031, "billie", Ct)).Status);
+        var (status, body) = Read(await functions.RemoveCoachAsync(Request(AlexEmail), 2031, "billie", Ct));
+        Assert.Equal(200, status);
+        Assert.DoesNotContain(body.GetProperty("coaches").EnumerateArray(), c => c.GetProperty("id").GetString() == "billie");
+    }
+
+    [Fact]
     public async Task Negotiate_says_when_live_updates_are_not_set_up()
     {
         var live = new LiveFunctions(service, new StaticWebAppsSignIn());

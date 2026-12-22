@@ -75,6 +75,7 @@ export function createPreviewGateway({
     updateCoach: (y, id, patch) =>
       run(y, (s) => commands.updateCoach(s, id, patch)),
     addCoach: (y, name) => run(y, (s) => commands.addCoach(s, name)),
+    removeCoach: (y, id) => run(y, (s) => commands.removeCoach(s, id)),
     setDraftOrder: (y, order) =>
       run(y, (s) => commands.setDraftOrder(s, order)),
     openDraft: (y) => run(y, draft.openDraft),

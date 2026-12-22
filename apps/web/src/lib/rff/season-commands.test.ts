@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { demoSeason } from '@/test-fixtures/demo-season'
-import { addCoach, CommandError, createSeason, saveScores, saveSettings, setDraftOrder, setRoundLock, updateCoach } from './season-commands'
+import { demoSetupSeason } from '@/test-fixtures/demo-draft'
+import { addCoach, CommandError, createSeason, removeCoach, saveScores, saveSettings, setDraftOrder, setRoundLock, updateCoach } from './season-commands'
 
 const setup = { ...demoSeason, status: 'setup' as const }
 
@@ -15,6 +16,34 @@ describe('season commands', () => {
     expect(season.coaches.slice(-1)[0]).toMatchObject({ id: 'indy', draftPosition: 9 })
     expect(season.lists.indy).toEqual([])
     expect(() => addCoach(season, 'indy')).toThrow(/already/)
+  })
+
+  it('removes a coach while the season is set up, closing the gap in the draft order', () => {
+    const before = demoSetupSeason()
+    const [first, second] = [...before.coaches].sort((a, b) => a.draftPosition - b.draftPosition)
+    expect(() => removeCoach({ ...before, status: 'in-season' }, first.id)).toThrow(CommandError)
+    expect(() => removeCoach(before, 'nobody')).toThrow(/No such coach/)
+
+    const { season, detail } = removeCoach(before, first.id)
+    expect(season.coaches.map((c) => c.id)).not.toContain(first.id)
+    expect(season.lists[first.id]).toBeUndefined()
+    expect(season.coaches.find((c) => c.id === second.id)?.draftPosition).toBe(1)
+    expect(season.coaches.map((c) => c.draftPosition).sort((a, b) => a - b)).toEqual(season.coaches.map((_, i) => i + 1))
+    expect(detail).toBe(`${first.name} removed from ${before.season}`)
+  })
+
+  it('clears a fixture made with the removed coach in it', () => {
+    const { season, detail } = removeCoach(setup, 'alex')
+    expect(season.rounds).toEqual([])
+    expect(detail).toMatch(/fixture was cleared/)
+  })
+
+  it("keeps a season's only admin", () => {
+    const before = demoSetupSeason()
+    const admin = { ...before, coaches: before.coaches.map((c) => ({ ...c, isAdmin: c.id === 'alex' })) }
+    expect(() => removeCoach(admin, 'alex')).toThrow(/only admin/)
+    const two = { ...admin, coaches: admin.coaches.map((c) => ({ ...c, isAdmin: c.isAdmin || c.id === 'billie' })) }
+    expect(removeCoach(two, 'alex').season.coaches).toHaveLength(before.coaches.length - 1)
   })
 
   it('sets a full draft order', () => {

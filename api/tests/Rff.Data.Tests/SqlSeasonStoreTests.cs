@@ -197,6 +197,25 @@ public class SqlSeasonStoreTests(SqlDatabase database) : IClassFixture<SqlDataba
     }
 
     [Fact]
+    public async Task Removing_a_coach_drops_them_their_list_and_the_fixture()
+    {
+        SqlDatabase.SkipWithoutServer();
+        var setup = TestSeason.Setup(2) with { Year = Interlocked.Increment(ref nextYear) };
+        setup = setup with { Coaches = [setup.Coaches[0] with { Email = $"alex{setup.Year}@example.com" }, .. setup.Coaches.Skip(1)] };
+        var stored = await store.AddAsync(setup, Token);
+        stored = await store.SaveAsync(stored, SeasonCommandRunner.Run(stored.Season, new MakeFixture(3), "Alex", At), Token);
+
+        var gone = setup.Coaches[^1].Id;
+        stored = await store.SaveAsync(stored, SeasonCommandRunner.Run(stored.Season, new RemoveCoach(gone), "Alex", At), Token);
+
+        var read = (await store.GetAsync(stored.Season.Year, Token))!.Season;
+        SameSeason.Equal(stored.Season, read);
+        Assert.DoesNotContain(read.Coaches, c => c.Id == gone);
+        Assert.False(read.Lists.ContainsKey(gone));
+        Assert.Empty(read.Rounds);
+    }
+
+    [Fact]
     public async Task Saving_over_a_stale_read_conflicts()
     {
         SqlDatabase.SkipWithoutServer();

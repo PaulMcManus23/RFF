@@ -108,6 +108,36 @@ public sealed record AddCoach(string Name) : ISeasonCommand
     }
 }
 
+/// <summary>
+/// Takes a coach out of a season that's being set up: their (empty) list goes, and the draft order
+/// closes the gap. A fixture already made included them, so it's cleared to be made again. The
+/// season's only admin stays, so nobody is locked out of setting it up.
+/// </summary>
+public sealed record RemoveCoach(string CoachId) : ISeasonCommand
+{
+    public CommandResult Apply(Season season)
+    {
+        Setup.Require(season);
+        var coach = season.Coaches.FirstOrDefault(c => c.Id == CoachId) ?? throw new CommandException("No such coach.");
+        if (coach.IsAdmin == true && !season.Coaches.Any(c => c.IsAdmin == true && c.Id != CoachId))
+        {
+            throw new CommandException($"{coach.Name} is the only admin of {season.Year}. Make someone else an admin first.");
+        }
+
+        var order = season.Coaches.Where(c => c.Id != CoachId).OrderBy(c => c.DraftPosition).Select(c => c.Id).ToList();
+        var hadFixture = season.Rounds.Count > 0;
+        return new(
+            season with
+            {
+                Coaches = [.. season.Coaches.Where(c => c.Id != CoachId).Select(c => c with { DraftPosition = order.IndexOf(c.Id) + 1 })],
+                Lists = season.Lists.Where(l => l.Key != CoachId).ToDictionary(l => l.Key, l => l.Value),
+                Rounds = hadFixture ? [] : season.Rounds,
+            },
+            AuditAction.Coaches,
+            $"{coach.Name} removed from {season.Year}{(hadFixture ? ". The fixture was cleared: make it again" : "")}");
+    }
+}
+
 /// <summary><paramref name="Order"/> is every coach id, first pick first.</summary>
 public sealed record SetDraftOrder(IReadOnlyList<string> Order) : ISeasonCommand
 {

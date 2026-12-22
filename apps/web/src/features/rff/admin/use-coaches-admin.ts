@@ -29,10 +29,12 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
   const now = useNow()
   const [linking, setLinking] = useState<Coach | null>(null)
   const [adding, setAdding] = useState(false)
+  const [removing, setRemoving] = useState<Coach | null>(null)
   const patch = useLeagueCommand((g, a: { year: number; id: string; patch: CoachPatch }) => g.updateCoach(a.year, a.id, a.patch))
   const order = useLeagueCommand((g, a: { year: number; ids: string[] }) => g.setDraftOrder(a.year, a.ids))
   const draw = useLeagueCommand((g, a: { year: number; ids: string[] }) => g.setDraftOrder(a.year, a.ids))
   const add = useLeagueCommand((g, a: { year: number; name: string }) => g.addCoach(a.year, a.name))
+  const remove = useLeagueCommand((g, a: { year: number; id: string }) => g.removeCoach(a.year, a.id))
   const season = query.data
   if (!season) return { ready: false as const, isLoading: query.isLoading, error: query.error }
 
@@ -85,6 +87,7 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
       canMoveDown: inSetup && i < coaches.length - 1,
       moveUp: () => swap(i, i - 1),
       moveDown: () => swap(i, i + 1),
+      remove: () => setRemoving(c),
     })),
     /** Sign-ins that aren't linked to a coach: perhaps a coach using another email. */
     unlinked: (visits.data?.unlinked ?? []).map((v) => ({ email: v.email, seen: seenLabel(v, now) })),
@@ -98,6 +101,27 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
         if (!linking || !(await update(linking, { email }, `${linking.name}'s sign-in is linked.`))) return
         void visits.refresh()
         setLinking(null)
+      },
+    },
+    removeDialog: {
+      open: removing !== null,
+      close: () => setRemoving(null),
+      title: removing ? `Remove ${removing.name} from ${year}?` : '',
+      confirmText: 'Remove coach',
+      description: removing
+        ? [
+            `${removing.name} comes out of the ${year} season, and the coaches after them move up the draft order.`,
+            season.rounds.length ? 'The fixture includes them, so it is cleared and needs making again.' : null,
+            'Their history in other seasons stays.',
+          ]
+            .filter(Boolean)
+            .join(' ')
+        : '',
+      saving: remove.isPending,
+      confirm: async () => {
+        if (!removing) return
+        const done = `${removing.name} removed from ${year}.${season.rounds.length ? ' Make the fixture again.' : ''}`
+        if (await saved(remove.mutateAsync({ year, id: removing.id }), done)) setRemoving(null)
       },
     },
     addDialog: {

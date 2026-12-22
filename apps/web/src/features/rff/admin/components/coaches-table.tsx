@@ -77,7 +77,7 @@ export function CoachesTable({ rows, inSetup, removeLabel }: Props) {
                     <ArrowDown /> Later draft pick
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem variant='destructive' disabled={!inSetup}>
+                  <DropdownMenuItem variant='destructive' disabled={!inSetup} onClick={r.remove}>
                     {removeLabel}
                   </DropdownMenuItem>
                 </DropdownMenuContent>

@@ -1,4 +1,5 @@
 import { Dices, UserPlus } from 'lucide-react'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { PageShell } from '../components/page-shell'
@@ -71,6 +72,16 @@ export function AdminCoachesPage() {
 
       <LinkSignInDialog dialog={vm.linkDialog} />
       <AddCoachDialog dialog={vm.addDialog} />
+      <ConfirmDialog
+        open={vm.removeDialog.open}
+        onOpenChange={vm.removeDialog.close}
+        title={vm.removeDialog.title}
+        desc={vm.removeDialog.description}
+        confirmText={vm.removeDialog.confirmText}
+        destructive
+        isLoading={vm.removeDialog.saving}
+        handleConfirm={vm.removeDialog.confirm}
+      />
     </PageShell>
   )
 }

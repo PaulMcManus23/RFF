@@ -1,7 +1,9 @@
 import { act } from 'react'
 import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
+import { demoSetupSeason } from '@/test-fixtures/demo-draft'
 import { createDemoGateway, demoSeason } from '@/test-fixtures/demo-season'
+import { makeFixture } from '@/lib/rff/fixture'
 import { renderWithLeague } from '@/test-utils/league'
 import { whenLabel } from '../format'
 import { useCoachesAdmin } from './use-coaches-admin'
@@ -61,6 +63,24 @@ describe('coaches admin', () => {
     await expect.poll(() => result.current.ready).toBe(true)
     await act(() => ready(result.current).drawOrder())
     expect(success).not.toHaveBeenCalled()
+  })
+
+  it('removes a coach once confirmed, warning that the fixture goes too', async () => {
+    const success = vi.spyOn(toast, 'success')
+    const season = makeFixture(demoSetupSeason(), 14).season
+    const { result } = await renderWithLeague(useCoachesAdmin, { season })
+    await expect.poll(() => result.current.ready).toBe(true)
+
+    const row = ready(result.current).rows[0]
+    act(() => row.remove())
+    const dialog = ready(result.current).removeDialog
+    expect(dialog.title).toBe(`Remove ${row.coach.name} from ${season.season}?`)
+    expect(dialog.description).toMatch(/fixture includes them, so it is cleared/)
+
+    await act(() => ready(result.current).removeDialog.confirm())
+    expect(success).toHaveBeenLastCalledWith(`${row.coach.name} removed from ${season.season}. Make the fixture again.`)
+    expect(ready(result.current).removeDialog.open).toBe(false)
+    expect(ready(result.current).rows.map((r) => r.coach.id)).not.toContain(row.coach.id)
   })
 
   it('still shows the coaches when visits are not available', async () => {

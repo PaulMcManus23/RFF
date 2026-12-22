@@ -94,6 +94,11 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/coaches")] HttpRequest request, int year, CancellationToken cancellationToken) =>
         Run<AddCoach>(request, year, coach => coach, cancellationToken);
 
+    [Function("RemoveCoach")]
+    public Task<IActionResult> RemoveCoachAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "seasons/{year:int}/coaches/{coachId}")] HttpRequest request, int year, string coachId, CancellationToken cancellationToken) =>
+        Handle(request, async user => ApiResults.Json(await league.RunAsync(year, user, new RemoveCoach(coachId), cancellationToken)));
+
     [Function("SetDraftOrder")]
     public Task<IActionResult> SetDraftOrderAsync(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/draft-order")] HttpRequest request, int year, CancellationToken cancellationToken) =>

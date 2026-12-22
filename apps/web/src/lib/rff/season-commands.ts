@@ -79,6 +79,35 @@ export function addCoach(season: Season, name: string): CommandResult {
   }
 }
 
+/**
+ * Takes a coach out of a season that's being set up: their (empty) list goes, and the draft order
+ * closes the gap. A fixture already made included them, so it's cleared to be made again. The
+ * season's only admin stays, so nobody is locked out of setting it up.
+ */
+export function removeCoach(season: Season, coachId: string): CommandResult {
+  requireSetup(season)
+  const coach = season.coaches.find((c) => c.id === coachId)
+  if (!coach) throw new CommandError('No such coach.')
+  if (coach.isAdmin && !season.coaches.some((c) => c.isAdmin && c.id !== coachId))
+    throw new CommandError(`${coach.name} is the only admin of ${season.season}. Make someone else an admin first.`)
+  const order = season.coaches
+    .filter((c) => c.id !== coachId)
+    .sort((a, b) => a.draftPosition - b.draftPosition)
+    .map((c) => c.id)
+  const { [coachId]: _, ...lists } = season.lists
+  const hadFixture = season.rounds.length > 0
+  return {
+    season: {
+      ...season,
+      coaches: season.coaches.filter((c) => c.id !== coachId).map((c) => ({ ...c, draftPosition: order.indexOf(c.id) + 1 })),
+      lists,
+      rounds: hadFixture ? [] : season.rounds,
+    },
+    action: 'coaches',
+    detail: `${coach.name} removed from ${season.season}${hadFixture ? '. The fixture was cleared: make it again' : ''}`,
+  }
+}
+
 /** `order` is every coach id, first pick first. */
 export function setDraftOrder(season: Season, order: string[]): CommandResult {
   requireSetup(season)
