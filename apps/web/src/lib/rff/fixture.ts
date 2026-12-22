@@ -2,7 +2,7 @@
 // finals are scheduled a week at a time once the ladder (or the week before) settles who plays.
 // Mirrors api/src/Rff.Domain/Fixtures/Fixtures.cs.
 import { CommandError, type CommandResult } from './command'
-import { matchResult } from './compute'
+import { resultOf } from './compute'
 import { finalsFormat } from './finals'
 import { isUnderWay } from './seasons'
 import type { Match, Round, Season, Stage } from './types'
@@ -90,7 +90,7 @@ export const defaultFinalName = (stage: Stage) => defaultFinalNames[stage] ?? st
 /** The first regular-season round that still has a game without a result, if any. */
 export function unfinishedRound(season: Season): Round | undefined {
   return season.rounds.find(
-    (r) => r.stage === 'regular' && r.matches.some((m) => !matchResult(m, season.settings.teamScoring).complete)
+    (r) => r.stage === 'regular' && r.matches.some((m) => !resultOf(season, m).complete)
   )
 }
 

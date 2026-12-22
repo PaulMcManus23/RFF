@@ -87,12 +87,16 @@ export type MatchResult = {
   complete: boolean
 }
 
-export function matchResult(match: Match, scoring: TeamScoring = 'emergencies'): MatchResult {
+/**
+ * A match's result. Until its round is locked (`final`), a side with no score yet leaves it
+ * incomplete; once an admin locks the round its scores are final, so it's over even at 0.
+ */
+export function matchResult(match: Match, scoring: TeamScoring = 'emergencies', final = false): MatchResult {
   const h = scoreLineup(match.homeLineup, scoring).total
   const a = scoreLineup(match.awayLineup, scoring).total
   // A bye has no away side: it's complete once its one team has a score, and nobody wins it.
   const bye = match.away === null
-  const complete = h > 0 && (bye || a > 0)
+  const complete = final || (h > 0 && (bye || a > 0))
   const draw = complete && !bye && h === a
   const decided = complete && !bye && !draw
   return {
@@ -105,6 +109,17 @@ export function matchResult(match: Match, scoring: TeamScoring = 'emergencies'):
     loser: decided ? (h > a ? match.away : match.home) : null,
   }
 }
+
+/** Whether an admin has locked `round`, making its scores final. */
+export const isFinal = (season: Season, round: Round) => season.lockedRounds.includes(round.round)
+
+/** A match's result in `season`: final once an admin locks its round. */
+export const resultOf = (season: Season, match: Match): MatchResult =>
+  matchResult(
+    match,
+    season.settings.teamScoring,
+    season.rounds.some((r) => isFinal(season, r) && r.matches.includes(match))
+  )
 
 export type LadderRow = {
   coach: Coach
@@ -122,9 +137,13 @@ export type LadderRow = {
 }
 
 /** Highest score of each regular round, a bye included; ties share the prize. */
-export function scoreOfTheWeek(round: Round, scoring: TeamScoring = 'emergencies'): { coach: string; score: number; share: number }[] {
+export function scoreOfTheWeek(
+  round: Round,
+  scoring: TeamScoring = 'emergencies',
+  final = false
+): { coach: string; score: number; share: number }[] {
   const scores = round.matches.flatMap((m) => {
-    const r = matchResult(m, scoring)
+    const r = matchResult(m, scoring, final)
     return r.complete
       ? [
           { coach: m.home, score: r.homeTotal },
@@ -161,7 +180,7 @@ export function ladder(season: Season): LadderRow[] {
   )
   for (const round of season.rounds.filter((r) => r.stage === 'regular')) {
     for (const m of round.matches) {
-      const r = matchResult(m, season.settings.teamScoring)
+      const r = matchResult(m, season.settings.teamScoring, isFinal(season, round))
       if (!r.complete) continue
       const h = rows.get(m.home)!
       if (m.away === null) {
@@ -193,7 +212,7 @@ export function ladder(season: Season): LadderRow[] {
         l.form.push('L')
       }
     }
-    for (const s of scoreOfTheWeek(round, season.settings.teamScoring)) rows.get(s.coach)!.sow += s.share
+    for (const s of scoreOfTheWeek(round, season.settings.teamScoring, isFinal(season, round))) rows.get(s.coach)!.sow += s.share
   }
   for (const r of rows.values()) {
     r.ladderPoints = r.won * pointsWin + r.drawn * pointsDraw + r.byes * pointsBye

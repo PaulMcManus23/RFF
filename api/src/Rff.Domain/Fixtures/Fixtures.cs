@@ -81,7 +81,7 @@ public static class Fixture
 
     /// <summary>The first regular-season round that still has a game without a result, if any.</summary>
     public static Round? UnfinishedRound(Season season) =>
-        season.Rounds.FirstOrDefault(r => r.Stage == Stage.Regular && r.Matches.Any(m => !Results.Of(m, season.Settings.TeamScoring).Complete));
+        season.Rounds.FirstOrDefault(r => r.Stage == Stage.Regular && r.Matches.Any(m => !Results.Of(season, m).Complete));
 
     /// <summary>Whether the fixture can no longer be remade: the season is under way and has rounds.</summary>
     public static bool IsFixed(Season season) => season.Status.IsUnderWay() && season.Rounds.Count > 0;

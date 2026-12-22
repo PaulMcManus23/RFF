@@ -28,7 +28,7 @@ public static class Ladder
         var scoring = season.Settings.TeamScoring;
         foreach (var round in season.RegularRounds)
         {
-            foreach (var result in round.Matches.Select(m => Results.Of(m, scoring)).Where(r => r.Complete))
+            foreach (var result in round.Matches.Select(m => Results.Of(m, scoring, Results.IsFinal(season, round))).Where(r => r.Complete))
             {
                 if (result.Match.Away is not { } away)
                 {
@@ -40,7 +40,7 @@ public static class Ladder
                 tally[away].Add(result.AwayTotal, result.HomeTotal);
             }
 
-            foreach (var share in Results.ScoreOfTheWeek(round, scoring))
+            foreach (var share in Results.ScoreOfTheWeek(round, scoring, Results.IsFinal(season, round)))
             {
                 tally[share.Coach].Sow += share.Share;
             }

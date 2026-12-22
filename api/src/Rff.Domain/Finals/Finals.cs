@@ -37,7 +37,7 @@ public static class FinalsFormats
     /// <summary>Who won a final, applying the season's drawn-final rule.</summary>
     public static string? WinnerOf(Season season, Match match)
     {
-        var result = Results.Of(match, season.Settings.TeamScoring);
+        var result = Results.Of(season, match);
         if (!result.Complete)
         {
             return null;

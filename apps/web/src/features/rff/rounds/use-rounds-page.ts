@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { scoreOfTheWeek } from '@/lib/rff/compute'
+import { isFinal, scoreOfTheWeek } from '@/lib/rff/compute'
 import { statusLabels } from '@/lib/rff/labels'
 import { useSeason } from '@/lib/league/hooks'
 import { roundText } from '@/lib/rff/share-text'
@@ -23,7 +23,7 @@ export function useRoundsPage() {
   const current = rounds.find((r) => r.round === wanted) ?? rounds[rounds.length - 1]
   const idx = rounds.indexOf(current)
   const go = (n: number) => void navigate({ to: '.', search: (prev) => ({ ...prev, round: n }) })
-  const sow = current.stage === 'regular' ? scoreOfTheWeek(current, season.settings.teamScoring) : []
+  const sow = current.stage === 'regular' ? scoreOfTheWeek(current, season.settings.teamScoring, isFinal(season, current)) : []
   const name = (id: string) => season.coaches.find((c) => c.id === id)?.name ?? id
 
   return {

@@ -1,4 +1,4 @@
-import { ladder, matchResult, scoreOfTheWeek } from './compute'
+import { isFinal, ladder, resultOf, scoreOfTheWeek } from './compute'
 import { qualifiers } from './finals'
 import type { Season } from './types'
 
@@ -15,7 +15,7 @@ const nameOf = (season: Season, id: string) => season.coaches.find((c) => c.id =
 export function ladderText(season: Season): string {
   const rows = ladder(season)
   const regular = season.rounds.filter((r) => r.stage === 'regular')
-  const played = regular.filter((r) => r.matches.some((m) => matchResult(m, season.settings.teamScoring).complete))
+  const played = regular.filter((r) => r.matches.some((m) => resultOf(season, m).complete))
   const after = played.length ? `after round ${played[played.length - 1].round}` : 'before round 1'
   const finalists = qualifiers[season.settings.finalsFormat] ?? 4
 
@@ -42,9 +42,10 @@ export function roundText(season: Season, round: number): string {
   const r = season.rounds.find((x) => x.round === round)
   if (!r) return ''
   const scoring = season.settings.teamScoring
-  const score = (n: number) => (n > 0 ? fmt(n) : '–')
+  // Until the round is locked, 0 means no score yet; once it's locked, 0 is the score.
+  const score = (n: number) => (n > 0 || isFinal(season, r) ? fmt(n) : '–')
   const games = r.matches.map((m) => {
-    const x = matchResult(m, scoring)
+    const x = resultOf(season, m)
     const home = `${nameOf(season, m.home)} ${score(x.homeTotal)}`
     if (m.away === null) return `${home} (bye)`
     const away = `${nameOf(season, m.away)} ${score(x.awayTotal)}`
@@ -52,7 +53,7 @@ export function roundText(season: Season, round: number): string {
     if (x.winner) return x.winner === m.home ? `${home} def ${away}` : `${away} def ${home}`
     return `${home} v ${away}`
   })
-  const sow = r.stage === 'regular' ? scoreOfTheWeek(r, scoring) : []
+  const sow = r.stage === 'regular' ? scoreOfTheWeek(r, scoring, isFinal(season, r)) : []
   return [
     `*${r.name}* · RFF ${season.season}`,
     ...games,

@@ -53,7 +53,7 @@ public sealed class RffTools(RffApi api)
         var text = new StringBuilder();
         foreach (var match in games.Matches)
         {
-            var result = Results.Of(match, season.Settings.TeamScoring);
+            var result = Results.Of(season, match);
             if (match.Away is not { } away)
             {
                 text.AppendLine(CultureInfo.InvariantCulture, $"{season.CoachName(match.Home)} {result.HomeTotal} (bye)");

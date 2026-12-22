@@ -43,6 +43,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 - **Fixtures** (`fixture.ts`, C# `Fixtures/Fixtures.cs`): a season started in the app has no rounds until an admin makes the fixture (Admin, Fixture).
   - `makeFixture` builds a round robin (circle method, same draw on both sides) and only works before the season starts (`fixtureFixed`: under way with rounds). A season can't start without one.
   - `scheduleFinals` adds the next finals week from the finals format (`finals.ts`, C# `Finals/Finals.cs`) once every regular game, or the week before, has a result. The first one moves the season to finals.
+  - A match is complete once every side has a score, or once an admin locks its round (`lockedRounds`, Enter scores): a locked round's scores are final, so a side on 0 has lost. Read results through `resultOf(season, match)` (C# `Results.Of(season, match)`), which knows the lock; bare `matchResult` doesn't.
   - A bye is a match with no away side (`away: null`, C# `Match.IsBye`). It counts as a game, earns `pointsBye`, and its score counts for points for and score of the week.
     `makeFixture` draws them for an odd number of coaches: an empty place in the circle, so one bye each per cycle, listed last in the round.
   - Slot `EA` is an emergency for any position (2020 only). It works in emergencies mode and never counts under best-of.

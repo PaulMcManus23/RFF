@@ -1,7 +1,7 @@
 // Finals series (strategies): who plays each finals week, and who finished where.
 // Mirrors api/src/Rff.Domain/Finals/Finals.cs.
 import { CommandError } from './command'
-import { ladder, matchResult } from './compute'
+import { ladder, resultOf } from './compute'
 import type { Match, Season, SeasonSettings, Stage } from './types'
 
 export type Pairing = { home: string; away: string }
@@ -19,7 +19,7 @@ const finalOf = (season: Season, stage: Stage): Match | undefined => season.roun
 
 /** Who won a final, applying the season's drawn-final rule. Undefined until both sides have a score. */
 export function winnerOf(season: Season, match: Match): string | undefined {
-  const r = matchResult(match, season.settings.teamScoring)
+  const r = resultOf(season, match)
   if (!r.complete) return undefined
   if (!r.draw) return r.winner!
   const table = ladder(season)

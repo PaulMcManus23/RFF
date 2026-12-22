@@ -39,6 +39,24 @@ public class LadderTests
     }
 
     [Fact]
+    public void Once_its_round_is_locked_a_side_that_scored_nothing_has_lost()
+    {
+        // Mirrored in compute.test.ts.
+        var round4 = TestSeason.Regular(4, new Match("alex", "billie", TestSeason.Scoring(10), TestSeason.Team()), TestSeason.Game("casey", 9, "drew", 9));
+        var open = season with { Rounds = [.. season.Rounds, round4] };
+        var locked = open with { LockedRounds = [4] };
+
+        Assert.Same(round4, Fixtures.Fixture.UnfinishedRound(open));
+        Assert.Null(Fixtures.Fixture.UnfinishedRound(locked));
+        var ladder = Ladder.Of(locked);
+        var alex = ladder.Single(r => r.Coach.Id == "alex");
+        var billie = ladder.Single(r => r.Coach.Id == "billie");
+        Assert.Equal((4, 352, FormResult.W), (alex.Played, alex.PointsFor, alex.Form[^1]));
+        Assert.Equal((4, 232, FormResult.L), (billie.Played, billie.PointsFor, billie.Form[^1]));
+        Assert.Equal(3, Ladder.Of(open).Single(r => r.Coach.Id == "billie").Played);
+    }
+
+    [Fact]
     public void A_bye_counts_as_a_game_worth_its_own_points_and_its_score_counts()
     {
         var bye = new Match("drew", null, TestSeason.Scoring(20), []);

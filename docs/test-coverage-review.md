@@ -320,6 +320,6 @@ Still open: test 8 (zero scores and ties), test 15 (MCP tool branches) and the l
 
 ## Questions for the owner
 
-- **A team that scores zero.** A match is complete only when both teams have a score above 0, so a team where nobody played leaves its match open for good. Should a locked round count as complete whatever the scores?
-- **A former coach's old id.** A coach who rejoins gets their old coach id back when it's free. Is that what you want, or should every season start fresh ids?
+- **A team that scores zero.** Answered: once an admin locks a round (the manual score lock), every match in it is complete, so a side on 0 has lost. Done on both sides, with tests.
+- **A former coach's old id.** Answered: a returning coach keeps their old id when it's free (as built).
 - **`slotsFrom` and `EA`.** Changing any position count on Season setup swaps a 2020-style `EA` slot for four positional emergencies.

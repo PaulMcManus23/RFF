@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown, Crown } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { matchResult } from '@/lib/rff/compute'
+import { resultOf } from '@/lib/rff/compute'
 import type { Match, Season } from '@/lib/rff/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -19,7 +19,7 @@ type Props = {
 
 export function MatchCard({ season, match, sow = [], defaultOpen = false, label }: Props) {
   const [open, setOpen] = useState(defaultOpen)
-  const r = matchResult(match, season.settings.teamScoring)
+  const r = resultOf(season, match)
   const coach = (id: string) => season.coaches.find((c) => c.id === id)!
   const side = (id: string, total: number, align: 'start' | 'end') => {
     const c = coach(id)
@@ -45,7 +45,7 @@ export function MatchCard({ season, match, sow = [], defaultOpen = false, label 
             !won && r.complete && !r.draw && 'text-muted-foreground'
           )}
         >
-          {total || '–'}
+          {r.complete ? total : total || '–'}
         </div>
       </div>
     )

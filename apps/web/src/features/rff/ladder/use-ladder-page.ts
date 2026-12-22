@@ -1,4 +1,4 @@
-import { ladder, matchResult, scoreOfTheWeek } from '@/lib/rff/compute'
+import { isFinal, ladder, resultOf, scoreOfTheWeek } from '@/lib/rff/compute'
 import { placings, qualifiers } from '@/lib/rff/finals'
 import { statusLabels } from '@/lib/rff/labels'
 import { useSeason } from '@/lib/league/hooks'
@@ -29,7 +29,7 @@ export function useLadderPage() {
   const name = (id?: string) => season.coaches.find((c) => c.id === id)?.name ?? '—'
   const allScores = regular.flatMap((r) =>
     r.matches.flatMap((m) => {
-      const x = matchResult(m, season.settings.teamScoring)
+      const x = resultOf(season, m)
       return [
         { coach: m.home, score: x.homeTotal, round: r.round },
         ...(m.away === null ? [] : [{ coach: m.away, score: x.awayTotal, round: r.round }]),
@@ -44,7 +44,7 @@ export function useLadderPage() {
   // have started); premiers once the grand final has a result.
   const regularDone =
     season.rounds.some((r) => r.stage !== 'regular') ||
-    regular.every((r) => r.matches.every((m) => matchResult(m, season.settings.teamScoring).complete))
+    regular.every((r) => r.matches.every((m) => resultOf(season, m).complete))
   const grand = season.rounds.find((r) => r.stage === 'grand')
 
   return {
@@ -88,7 +88,7 @@ export function useLadderPage() {
       heading: `Round ${lastRegular.round} results`,
       round: lastRegular.round,
       matches: lastRegular.matches,
-      sow: scoreOfTheWeek(lastRegular, season.settings.teamScoring).map((s) => s.coach),
+      sow: scoreOfTheWeek(lastRegular, season.settings.teamScoring, isFinal(season, lastRegular)).map((s) => s.coach),
     },
   }
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { demoSeason } from '@/test-fixtures/demo-season'
-import { ladder, matchResult, scoreLineup } from './compute'
-import type { Slot, SlotCode, TeamScoring } from './types'
+import { ladder, matchResult, resultOf, scoreLineup } from './compute'
+import { unfinishedRound } from './fixture'
+import { roundText } from './share-text'
+import type { Season, Slot, SlotCode, TeamScoring } from './types'
 import shared from '@/test-fixtures/scoring-cases.json'
 
 const team = (pts: (number | null)[]): Slot[] =>
@@ -63,6 +65,25 @@ describe('byes and emergencies for any position', () => {
     expect(after.form.slice(-1)).toEqual(['B'])
     expect(matchResult(bye)).toMatchObject({ complete: true, draw: false, winner: null, loser: null })
     expect(matchResult({ ...bye, homeLineup: [slot('F', null)] }).complete).toBe(false)
+  })
+
+  it('counts a side that scored nothing as beaten once the round is locked', () => {
+    // Mirrored in LadderTests.cs.
+    const base: Season = { ...demoSeason, rounds: demoSeason.rounds.slice(0, 1), lockedRounds: [] }
+    const [home, away] = [base.coaches[0].id, base.coaches[1].id]
+    const shutOut = { home, away, homeLineup: [slot('F', 50)], awayLineup: [slot('F', null)] }
+    const open = { ...base, rounds: [...base.rounds, { ...base.rounds[0], round: 2, matches: [shutOut] }] }
+    const locked = { ...open, lockedRounds: [2] }
+    const row = (s: Season, id: string) => ladder(s).find((r) => r.coach.id === id)!
+
+    expect(unfinishedRound(open)?.round).toBe(2)
+    expect(unfinishedRound(locked)).toBeUndefined()
+    expect(row(open, away).played).toBe(row(base, away).played)
+    expect(row(locked, away)).toMatchObject({ played: row(base, away).played + 1, lost: row(base, away).lost + 1 })
+    expect(row(locked, home).won).toBe(row(base, home).won + 1)
+    expect(resultOf(locked, shutOut)).toMatchObject({ complete: true, winner: home, awayTotal: 0 })
+    expect(roundText(locked, 2)).toContain(' 0')
+    expect(roundText(open, 2)).toContain('–')
   })
 })
 
