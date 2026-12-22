@@ -1,10 +1,14 @@
-import { Play, RotateCcw, Undo2 } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { MonitorPlay, Play, RotateCcw, Undo2, UserRound } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { PageShell } from '../components/page-shell'
 import { DraftBoard } from './components/draft-board'
 import { LiveBadge } from './components/live-badge'
 import { PickPanel } from './components/pick-panel'
+import { PlannedTeam } from './components/planned-team'
+import { WishList } from './components/wish-list'
 import { useDraftPage } from './use-draft-page'
 
 /** The draft: a live board while it runs, and the season's picks after. */
@@ -20,6 +24,20 @@ export function DraftPage() {
       actions={
         <div className='flex flex-wrap items-center gap-2'>
           <LiveBadge status={vm.live.status} label={vm.live.label} />
+          {vm.personal && (
+            <Button
+              variant={vm.personal.open ? 'secondary' : 'outline'}
+              onClick={vm.personal.toggle}
+              aria-pressed={vm.personal.open}
+            >
+              <UserRound /> Personal view
+            </Button>
+          )}
+          <Button variant='outline' asChild>
+            <Link to='/draft/spectate' target='_blank'>
+              <MonitorPlay /> Spectator view
+            </Link>
+          </Button>
           {vm.undo && (
             <Button variant='outline' onClick={() => vm.undo?.setOpen(true)}>
               <Undo2 /> {vm.undo.label}
@@ -44,13 +62,39 @@ export function DraftPage() {
             season={vm.season}
             heading={vm.clock.heading}
             note={vm.clock.note}
-            overall={vm.clock.overall}
-            round={vm.clock.round}
             canPick={vm.clock.canPick}
             onChoose={vm.confirm.choose}
+            wishes={vm.personal?.open ? vm.personal.wishes : undefined}
           />
         )}
-        <div className={vm.clock ? 'min-w-0' : 'min-w-0 xl:col-span-2'}>
+        {vm.browse && (
+          <PickPanel
+            season={vm.season}
+            heading={vm.browse.heading}
+            note={vm.browse.note}
+            canPick={false}
+            onChoose={vm.confirm.choose}
+            wishes={vm.personal?.wishes}
+          />
+        )}
+        <div
+          className={cn(
+            // Below xl everything stacks in one column, with the wish list first.
+            'min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 max-xl:contents xl:grid',
+            !vm.clock && !vm.browse && 'xl:col-span-2'
+          )}
+        >
+          {vm.personal?.open && (
+            <div className='gap-4 max-lg:contents lg:grid lg:grid-cols-2 lg:max-xl:order-first'>
+              <WishList
+                className='max-lg:order-first'
+                wishes={vm.personal.wishes}
+                canPick={vm.canPickWish}
+                onChoose={vm.confirm.choose}
+              />
+              <PlannedTeam positions={vm.personal.positions} />
+            </div>
+          )}
           <DraftBoard order={vm.order} rows={vm.rows} />
         </div>
       </div>

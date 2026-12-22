@@ -19,6 +19,9 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 - **Domain** (`src/lib/rff/`): pure functions with no React and no I/O.
   - The draft (`draft.ts`, C# `Draft/DraftRules.cs`) is derived from the lists: a coach's pick "3" is their round 3 pick.
     An admin can undo the last pick, or reset the draft (`resetDraft`): every list and named team cleared, back to setup, refused once a round has a score. It also closes an open draft with no picks (all undone).
+  - The draft's spectator view (`/draft/spectate`) is for sharing in a meeting: its hook reads nothing about the signed-in person. `staticData.fullScreen` on a route drops the sidebar and header.
+  - The draft's personal view is private to a coach and starts off on every visit. Never put any of it in the season, the activity log or the spectator view.
+    Planned positions (`planned-positions.ts`, C# `PlannedPositions.cs`) are kept by the API and only returned to that coach (`IPlannedPositions`). The wish list (`wish-list.ts`, `wish-list-store.ts`) stays in the browser's local storage.
   - A command takes a season and input and returns a `CommandResult {season, action, detail}`.
   - It throws a `CommandError` when the input breaks a rule.
 - **Gateway** (`src/lib/league/gateway.ts`): `LeagueGateway` is the only way views read or change league data.

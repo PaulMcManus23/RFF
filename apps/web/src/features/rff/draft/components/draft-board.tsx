@@ -1,18 +1,36 @@
+import { useEffect, useRef } from 'react'
 import type { Coach } from '@/lib/rff/types'
 import { cn } from '@/lib/utils'
 import { Card, CardContent } from '@/components/ui/card'
 import { CoachAvatar } from '../../components/coach-avatar'
 import { coachBorder } from '../../components/coach-colours'
-import type { BoardRow } from '../use-draft-page'
+import type { BoardRow } from '../board'
 
-type Props = { order: Coach[]; rows: BoardRow[] }
+type Props = {
+  order: Coach[]
+  rows: BoardRow[]
+  /** Fill the space left, and keep the pick on the clock in view as the draft moves on. */
+  follow?: boolean
+}
 
-export function DraftBoard({ order, rows }: Props) {
+export function DraftBoard({ order, rows, follow = false }: Props) {
+  const onClock = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (follow)
+      onClock.current?.scrollIntoView({ block: 'center', inline: 'center' })
+  }, [follow, rows])
   return (
-    <Card className='py-0'>
-      <CardContent className='overflow-x-auto p-0'>
+    <Card className={cn('py-0', follow && 'min-h-0 flex-1 overflow-hidden')}>
+      <CardContent
+        className={cn(
+          'p-0',
+          follow ? 'min-h-0 flex-1 overflow-auto' : 'overflow-x-auto'
+        )}
+      >
         <table className='w-full min-w-[56rem] border-collapse text-sm'>
-          <thead>
+          <thead
+            className={cn(follow && 'sticky top-0 z-10 bg-card shadow-sm')}
+          >
             <tr className='border-b'>
               <th className='w-12 p-2 text-start text-xs font-medium text-muted-foreground'>
                 Rd
@@ -53,9 +71,15 @@ export function DraftBoard({ order, rows }: Props) {
                           <span>{cell.pick.club}</span>
                           <span>#{cell.overall}</span>
                         </div>
+                        {cell.planned && (
+                          <div className='truncate text-[11px] font-medium text-primary'>
+                            {cell.planned}
+                          </div>
+                        )}
                       </div>
                     ) : cell.onClock ? (
                       <div
+                        ref={onClock}
                         className='rounded-md border-2 border-dashed border-primary px-2 py-1 text-primary'
                         aria-current='step'
                       >

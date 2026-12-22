@@ -3,11 +3,19 @@ import {
   createFileRoute,
   redirect,
   retainSearchParams,
+  useMatches,
 } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
 import { authProvider } from '@/lib/auth'
 import { SignedInLayout } from '@/components/layout/signed-in-layout'
+
+declare module '@tanstack/react-router' {
+  interface StaticDataRouteOption {
+    /** Shown without the sidebar and header, for sharing on a screen. */
+    fullScreen?: boolean
+  }
+}
 
 /** The stored session, or one the sign-in provider can restore (e.g. after an SSO redirect). */
 async function currentSession() {
@@ -35,6 +43,14 @@ export const Route = createFileRoute('/_authenticated')({
     }
   },
   component: function SignedIn() {
-    return <SignedInLayout season={Route.useSearch().season} />
+    const fullScreen = useMatches({
+      select: (matches) => matches.some((m) => m.staticData.fullScreen),
+    })
+    return (
+      <SignedInLayout
+        season={Route.useSearch().season}
+        fullScreen={fullScreen}
+      />
+    )
   },
 })

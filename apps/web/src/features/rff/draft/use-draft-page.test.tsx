@@ -3,6 +3,7 @@ import { createDemoGateway } from '@/test-fixtures/demo-season'
 import { renderWithLeague } from '@/test-utils/league'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useAuthStore } from '@/stores/auth-store'
+import { useWishListStore } from '@/stores/wish-list-store'
 import { availablePlayers } from '@/lib/rff/list-rules'
 import { useDraftPage } from './use-draft-page'
 
@@ -53,7 +54,7 @@ describe('useDraftPage', () => {
     expect(vm.clock).toMatchObject({
       heading: 'Waiting for Alex',
       canPick: false,
-      note: 'Your next pick is #3, in 2 picks.',
+      note: 'Pick 1, round 1. Your next pick is #3, in 2 picks.',
     })
     expect(vm.canOpen).toBe(false)
     expect(vm.undo).toBeNull()
@@ -94,7 +95,9 @@ describe('useDraftPage', () => {
   })
   it('lets an admin reset the draft back to setting up', async () => {
     const { result, act } = await render(demoDraftSeason(2, 3))
-    expect(ready(result.current).reset?.description).toMatch(/^Every pick is cleared \(2\)/)
+    expect(ready(result.current).reset?.description).toMatch(
+      /^Every pick is cleared \(2\)/
+    )
 
     await act(async () => {
       await ready(result.current).reset!.confirm()
@@ -108,7 +111,9 @@ describe('useDraftPage', () => {
   it('lets an admin close an open draft that has no picks', async () => {
     const { result, act } = await render(demoDraftSeason(0, 3))
     expect(ready(result.current).undo).toBeNull()
-    expect(ready(result.current).reset?.description).toMatch(/^No picks have been made\. The draft closes/)
+    expect(ready(result.current).reset?.description).toMatch(
+      /^No picks have been made\. The draft closes/
+    )
 
     await act(async () => {
       await ready(result.current).reset!.confirm()
@@ -118,9 +123,80 @@ describe('useDraftPage', () => {
     expect(ready(result.current).canOpen).toBe(true)
   })
 
-    it('offers no reset to a coach', async () => {
+  it('offers no reset to a coach', async () => {
     signIn('casey', false)
     const { result } = await render(demoDraftSeason(2, 3))
     expect(ready(result.current).reset).toBeNull()
+  })
+
+  describe('personal view', () => {
+    beforeEach(() => {
+      localStorage.removeItem('rff.wish-lists')
+      useWishListStore.setState({ lists: {} })
+    })
+
+    it('starts off, and is only for people coaching this season', async () => {
+      const { result } = await render()
+      expect(ready(result.current).personal?.open).toBe(false)
+      signIn('nobody', true)
+      await expect.poll(() => ready(result.current).personal).toBeNull()
+    })
+
+    it('saves a planned position, shown on the board only while it is on', async () => {
+      const { result, act, gateway } = await render(demoDraftSeason(2, 3))
+      const personal = () => ready(result.current).personal!
+      const cell = () => ready(result.current).rows[0].cells[0]
+      await act(() => personal().toggle())
+      await expect.poll(() => personal().positions.ready).toBe(true)
+      expect(personal().positions.players).toHaveLength(1)
+
+      await act(async () => {
+        await personal().positions.players[0].choose('F')
+      })
+
+      expect(cell().planned).toBe('Forward')
+      expect(personal().positions.coverage[0].label).toBe('F 1/3')
+      expect(await gateway.getPlan(2026)).toHaveLength(1)
+      expect(JSON.stringify(await gateway.getSeason(2026))).not.toContain(
+        'position'
+      )
+      await act(() => personal().toggle())
+      expect(cell().planned).toBeUndefined()
+    })
+
+    it('keeps a wish list in the browser and drafts from it', async () => {
+      const { result, act } = await render()
+      const wishes = () => ready(result.current).personal!.wishes
+      const [first, second] = availablePlayers(ready(result.current).season)
+      await act(() => wishes().toggle(first))
+      await act(() => wishes().toggle(second))
+      await act(() => wishes().available[1].moveUp!())
+      await act(() => wishes().available[0].setNote('Must have'))
+      expect(wishes().available.map((w) => w.player)).toEqual([
+        second.player,
+        first.player,
+      ])
+      expect(localStorage.getItem('rff.wish-lists')).toContain('Must have')
+      expect(ready(result.current).canPickWish).toBe(true)
+
+      await act(() =>
+        ready(result.current).confirm.choose(wishes().available[0].pick)
+      )
+      await act(async () => {
+        await ready(result.current).confirm.submit()
+      })
+
+      expect(wishes().available.map((w) => w.player)).toEqual([first.player])
+      expect(wishes().available[0]).toMatchObject({
+        rank: 1,
+        moveUp: null,
+        moveDown: null,
+      })
+      expect(wishes().taken[0].detail).toContain('On your list')
+      expect(wishes().taken[0].note).toBe('Must have')
+      expect(wishes().summary).toBe('1 of 2 still available.')
+      // Billie's pick now: an admin could make it, but not from their own wish list.
+      expect(ready(result.current).canPickWish).toBe(false)
+    })
   })
 })

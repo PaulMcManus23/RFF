@@ -28,6 +28,7 @@ import { Route as AuthenticatedHistoryIndexRouteImport } from './routes/_authent
 import { Route as AuthenticatedFinalsIndexRouteImport } from './routes/_authenticated/finals/index'
 import { Route as AuthenticatedDraftIndexRouteImport } from './routes/_authenticated/draft/index'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
+import { Route as AuthenticatedDraftSpectateRouteImport } from './routes/_authenticated/draft/spectate'
 import { Route as AuthenticatedAdminPlayersIndexRouteImport } from './routes/_authenticated/admin/players/index'
 import { Route as AuthenticatedAdminFixtureIndexRouteImport } from './routes/_authenticated/admin/fixture/index'
 import { Route as AuthenticatedAdminCoachesIndexRouteImport } from './routes/_authenticated/admin/coaches/index'
@@ -132,6 +133,12 @@ const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedAdminRouteRoute,
 } as any)
+const AuthenticatedDraftSpectateRoute =
+  AuthenticatedDraftSpectateRouteImport.update({
+    id: '/draft/spectate',
+    path: '/draft/spectate',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminPlayersIndexRoute =
   AuthenticatedAdminPlayersIndexRouteImport.update({
     id: '/players/',
@@ -166,6 +173,7 @@ export interface FileRoutesByFullPath {
   '/404': typeof errors404Route
   '/500': typeof errors500Route
   '/503': typeof errors503Route
+  '/draft/spectate': typeof AuthenticatedDraftSpectateRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/draft/': typeof AuthenticatedDraftIndexRoute
   '/finals/': typeof AuthenticatedFinalsIndexRoute
@@ -189,6 +197,7 @@ export interface FileRoutesByTo {
   '/500': typeof errors500Route
   '/503': typeof errors503Route
   '/': typeof AuthenticatedIndexRoute
+  '/draft/spectate': typeof AuthenticatedDraftSpectateRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/draft': typeof AuthenticatedDraftIndexRoute
   '/finals': typeof AuthenticatedFinalsIndexRoute
@@ -215,6 +224,7 @@ export interface FileRoutesById {
   '/(errors)/500': typeof errors500Route
   '/(errors)/503': typeof errors503Route
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/draft/spectate': typeof AuthenticatedDraftSpectateRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/draft/': typeof AuthenticatedDraftIndexRoute
   '/_authenticated/finals/': typeof AuthenticatedFinalsIndexRoute
@@ -241,6 +251,7 @@ export interface FileRouteTypes {
     | '/404'
     | '/500'
     | '/503'
+    | '/draft/spectate'
     | '/admin/'
     | '/draft/'
     | '/finals/'
@@ -264,6 +275,7 @@ export interface FileRouteTypes {
     | '/500'
     | '/503'
     | '/'
+    | '/draft/spectate'
     | '/admin'
     | '/draft'
     | '/finals'
@@ -289,6 +301,7 @@ export interface FileRouteTypes {
     | '/(errors)/500'
     | '/(errors)/503'
     | '/_authenticated/'
+    | '/_authenticated/draft/spectate'
     | '/_authenticated/admin/'
     | '/_authenticated/draft/'
     | '/_authenticated/finals/'
@@ -450,6 +463,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/draft/spectate': {
+      id: '/_authenticated/draft/spectate'
+      path: '/draft/spectate'
+      fullPath: '/draft/spectate'
+      preLoaderRoute: typeof AuthenticatedDraftSpectateRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/players/': {
       id: '/_authenticated/admin/players/'
       path: '/players'
@@ -506,6 +526,7 @@ const AuthenticatedAdminRouteRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRouteRoute: typeof AuthenticatedAdminRouteRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedDraftSpectateRoute: typeof AuthenticatedDraftSpectateRoute
   AuthenticatedDraftIndexRoute: typeof AuthenticatedDraftIndexRoute
   AuthenticatedFinalsIndexRoute: typeof AuthenticatedFinalsIndexRoute
   AuthenticatedHistoryIndexRoute: typeof AuthenticatedHistoryIndexRoute
@@ -520,6 +541,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRouteRoute: AuthenticatedAdminRouteRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedDraftSpectateRoute: AuthenticatedDraftSpectateRoute,
   AuthenticatedDraftIndexRoute: AuthenticatedDraftIndexRoute,
   AuthenticatedFinalsIndexRoute: AuthenticatedFinalsIndexRoute,
   AuthenticatedHistoryIndexRoute: AuthenticatedHistoryIndexRoute,

@@ -4,6 +4,7 @@ import * as draft from '@/lib/rff/draft'
 import * as fixture from '@/lib/rff/fixture'
 import { submitLineup } from '@/lib/rff/lineup-rules'
 import { leaguePeople, personNamed } from '@/lib/rff/people'
+import { planPosition, type PlannedPosition } from '@/lib/rff/planned-positions'
 import { applyListChange } from '@/lib/rff/list-rules'
 import * as commands from '@/lib/rff/season-commands'
 import type { Season } from '@/lib/rff/types'
@@ -33,6 +34,8 @@ export function createPreviewGateway({
   visits = { coaches: [], unlinked: [] },
 }: Options): LeagueGateway {
   const seasons = new Map<number, Season>()
+  const plans = new Map<string, PlannedPosition[]>()
+  const planKey = (year: number) => `${year}|${currentUser()}`
   const listeners = new Set<LiveListener>()
 
   const get = async (year: number) => {
@@ -106,6 +109,13 @@ export function createPreviewGateway({
     makePick: (y, pick) => run(y, (s) => draft.makePick(s, pick)),
     undoPick: (y) => run(y, draft.undoPick),
     resetDraft: (y) => run(y, draft.resetDraft),
+    getPlan: async (y) => plans.get(planKey(y)) ?? [],
+    savePlan: async (y, plan) => {
+      const key = planKey(y)
+      const next = planPosition(await get(y), plans.get(key) ?? [], plan)
+      plans.set(key, next)
+      return next
+    },
     // Everything happens in this tab, so changes are always "live".
     watch: (listener) => {
       listeners.add(listener)

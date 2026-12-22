@@ -1,6 +1,7 @@
-import { Timer, UserPlus } from 'lucide-react'
+import { Star, Timer, UserPlus } from 'lucide-react'
 import type { PoolPlayer } from '@/lib/rff/list-rules'
 import type { Season } from '@/lib/rff/types'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -18,25 +19,25 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useAvailablePlayers } from '../../lists/use-available-players'
+import type { PersonalView } from '../use-personal-view'
 
 type Props = {
   season: Season
   heading: string
-  note: string | null
-  overall: number
-  round: number
+  note: string
   canPick: boolean
   onChoose: (p: PoolPlayer) => void
+  /** The coach's wish list, while their personal view is on. */
+  wishes?: Pick<PersonalView['wishes'], 'isWished' | 'toggle'>
 }
 
 export function PickPanel({
   season,
   heading,
   note,
-  overall,
-  round,
   canPick,
   onChoose,
+  wishes,
 }: Props) {
   const vm = useAvailablePlayers(season)
   return (
@@ -46,8 +47,7 @@ export function PickPanel({
           <Timer className='size-5 text-primary' /> {heading}
         </CardTitle>
         <CardDescription>
-          Pick {overall}, round {round}. {vm.total} players left.
-          {note && ` ${note}`}
+          {note} {vm.total} players left.
         </CardDescription>
         <div className='flex gap-2 pt-2'>
           <Input
@@ -82,16 +82,34 @@ export function PickPanel({
                 <span className='block truncate font-medium'>{p.player}</span>
                 <span className='text-xs text-muted-foreground'>{p.club}</span>
               </span>
-              {canPick && (
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => onChoose(p)}
-                  aria-label={`Draft ${p.player}`}
-                >
-                  <UserPlus /> Draft
-                </Button>
-              )}
+              <span className='flex items-center gap-1'>
+                {wishes && (
+                  <Button
+                    variant='ghost'
+                    size='icon'
+                    className='size-8'
+                    onClick={() => wishes.toggle(p)}
+                    aria-pressed={wishes.isWished(p)}
+                    aria-label={`Wish list: ${p.player}`}
+                  >
+                    <Star
+                      className={cn(
+                        wishes.isWished(p) && 'fill-primary text-primary'
+                      )}
+                    />
+                  </Button>
+                )}
+                {canPick && (
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    onClick={() => onChoose(p)}
+                    aria-label={`Draft ${p.player}`}
+                  >
+                    <UserPlus /> Draft
+                  </Button>
+                )}
+              </span>
             </li>
           ))}
         </ul>

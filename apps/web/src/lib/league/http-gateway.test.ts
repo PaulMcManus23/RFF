@@ -50,6 +50,14 @@ describe('http gateway', () => {
     expect(send.mock.calls[0][0]).toBe('/api/seasons/2030/visits')
   })
 
+  it("reads and saves the coach's own plan, putting left-out nulls back", async () => {
+    const { send, gateway } = gatewayWith(ok([{ player: 'A', position: 'F' }]))
+
+    expect(await gateway.savePlan(2030, { player: 'A', club: null, position: 'F' })).toEqual([{ player: 'A', club: null, position: 'F' }])
+    expect(send.mock.calls[0][0]).toBe('/api/seasons/2030/draft/plan')
+    expect(send.mock.calls[0][1]?.method).toBe('PUT')
+  })
+
   it('sends commands as JSON to the matching endpoint', async () => {
     const { send, gateway } = gatewayWith(ok(demoSeason))
 

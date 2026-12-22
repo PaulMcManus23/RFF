@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Rff.Domain.Commands;
+using Rff.Domain.Draft;
 using Rff.Domain.Players;
 
 namespace Rff.Application;
@@ -28,11 +29,13 @@ public sealed record ImportPreview(ImportDiff Diff, IReadOnlyList<ImportError> E
 /// The API's one entry point to the league: checks who may do what, runs the pure season commands,
 /// stamps the activity log and saves.
 /// </summary>
-public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptions<LeagueOptions> options, ILiveUpdates? live = null, IVisitLog? visits = null)
+public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptions<LeagueOptions> options, ILiveUpdates? live = null, IVisitLog? visits = null, IPlannedPositions? plans = null)
 {
     private readonly ILiveUpdates live = live ?? NoLiveUpdates.Instance;
 
     private readonly IVisitLog visits = visits ?? new InMemoryVisitLog();
+
+    private readonly IPlannedPositions plans = plans ?? new InMemoryPlannedPositions();
 
     private LeagueOptions Options => options.Value;
 
@@ -106,6 +109,34 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
             [.. all.Where(v => !v.Linked && !Options.AdminEmails.Any(e => LeagueAccess.SameEmail(e, v.Email)))
                 .OrderByDescending(v => v.LastSeen)
                 .Select(v => new UnlinkedVisits(v.Email, v.LastSeen, v.Visits))]);
+    }
+
+    /// <summary>Where the caller plans to play their players. Nobody else sees it, admins included.</summary>
+    public async Task<IReadOnlyList<PlannedPosition>> PlannedPositionsAsync(int year, LeagueUser user, CancellationToken cancellationToken)
+    {
+        var (_, coachId) = await CoachingAsync(year, user, cancellationToken);
+        return await plans.ListAsync(year, coachId, cancellationToken);
+    }
+
+    /// <summary>
+    /// Saves where the caller plans to play a player and returns their whole plan. It's private, so it isn't in the
+    /// activity log and no other app hears about it.
+    /// </summary>
+    public async Task<IReadOnlyList<PlannedPosition>> SavePlannedPositionAsync(int year, LeagueUser user, PlannedPosition plan, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var (season, coachId) = await CoachingAsync(year, user, cancellationToken);
+        PlannedPositionRules.Check(season, plan);
+        await plans.SaveAsync(year, coachId, plan, cancellationToken);
+        return await plans.ListAsync(year, coachId, cancellationToken);
+    }
+
+    private async Task<(Season Season, string CoachId)> CoachingAsync(int year, LeagueUser user, CancellationToken cancellationToken)
+    {
+        await RequireMemberAsync(user, cancellationToken);
+        var season = (await LoadAsync(year, cancellationToken)).Season;
+        var coach = LeagueAccess.For(season, user, Options).Coach ?? throw new ForbiddenException($"You're not a coach in {year}.");
+        return (season, coach.Id);
     }
 
     /// <summary>Runs one command against a season and saves it.</summary>

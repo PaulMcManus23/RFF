@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { useLiveStore } from '@/stores/live-store'
-import type { LiveStatus } from '@/lib/league/gateway'
 import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
 import { useSeasonRole } from '@/lib/league/season-scope'
 import {
@@ -9,25 +8,12 @@ import {
   draftState,
   undoablePick,
   draftReset,
-  type DraftPick,
   type MakePick,
 } from '@/lib/rff/draft'
 import type { PoolPlayer } from '@/lib/rff/list-rules'
-import type { Coach, Season } from '@/lib/rff/types'
-
-export type BoardCell = {
-  key: string
-  overall: number
-  pick: DraftPick | null
-  onClock: boolean
-}
-export type BoardRow = { round: number; arrow: '→' | '←'; cells: BoardCell[] }
-
-const liveLabels: Record<LiveStatus, string> = {
-  connecting: 'Connecting…',
-  live: 'Live',
-  polling: 'Updating every few seconds',
-}
+import type { Season } from '@/lib/rff/types'
+import { board, liveLabels } from './board'
+import { usePersonalView } from './use-personal-view'
 
 const errorText = (e: unknown, fallback: string) =>
   e instanceof Error ? e.message : fallback
@@ -46,32 +32,6 @@ function picksUntil(
   return null
 }
 
-function board(
-  season: Season,
-  order: Coach[],
-  picks: DraftPick[],
-  onClock: number | null
-): BoardRow[] {
-  const byOverall = new Map(picks.map((p) => [p.overall, p]))
-  const n = order.length
-  return Array.from({ length: season.settings.draftRounds }, (_, i) => {
-    const round = i + 1
-    return {
-      round,
-      arrow: round % 2 ? '→' : '←',
-      cells: order.map((c, ci) => {
-        const overall = (round - 1) * n + (round % 2 ? ci + 1 : n - ci)
-        return {
-          key: c.id,
-          overall,
-          pick: byOverall.get(overall) ?? null,
-          onClock: overall === onClock,
-        }
-      }),
-    }
-  })
-}
-
 /** Draft page: the board, whose pick it is, and (for the coach on the clock or an admin) making it. */
 export function useDraftPage() {
   // The board must keep up with everyone else's picks: poll if changes can't arrive live.
@@ -88,6 +48,7 @@ export function useDraftPage() {
   const undo = useLeagueCommand((g, _: void) => g.undoPick(year))
   const reset = useLeagueCommand((g, _: void) => g.resetDraft(year))
   const [resetOpen, setResetOpen] = useState(false)
+  const personal = usePersonalView(query.data, role.coachId)
 
   const season = query.data
   if (!season)
@@ -159,8 +120,30 @@ export function useDraftPage() {
     description,
     live: { status: liveStatus, label: liveLabels[liveStatus] },
     order: state.order,
-    rows: board(season, state.order, state.picks, next?.overall ?? null),
+    rows: board(season, state.order, state.picks, next?.overall ?? null).map(
+      (row) => ({
+        ...row,
+        cells: row.cells.map((c) => ({
+          ...c,
+          planned:
+            c.pick && c.key === myId
+              ? personal?.plannedLabel(c.pick)
+              : undefined,
+        })),
+      })
+    ),
     progress: { made: state.picks.length, total: state.total },
+
+    /** The signed-in coach's own planning, or null when they don't coach this season. */
+    personal,
+    /** Whether the wish list can draft straight away: only for the coach's own pick. */
+    canPickWish: mine,
+
+    /** Before the draft opens, the pool to build a wish list from. */
+    browse:
+      !next && season.status === 'setup' && personal?.open
+        ? { heading: 'AFL players', note: 'Star players for your wish list.' }
+        : null,
 
     /** Shown while the draft is open. */
     clock: next
@@ -175,11 +158,13 @@ export function useDraftPage() {
             : canPick
               ? `Picking for ${onClockName}`
               : `Waiting for ${onClockName}`,
-          note: upcoming
-            ? upcoming.wait === 1
-              ? `You pick next, at #${upcoming.overall}.`
-              : `Your next pick is #${upcoming.overall}, in ${upcoming.wait} picks.`
-            : null,
+          note:
+            `Pick ${next.overall}, round ${next.round}.` +
+            (!upcoming
+              ? ''
+              : upcoming.wait === 1
+                ? ` You pick next, at #${upcoming.overall}.`
+                : ` Your next pick is #${upcoming.overall}, in ${upcoming.wait} picks.`),
         }
       : null,
 
@@ -220,15 +205,26 @@ export function useDraftPage() {
             description:
               (resettable.picks
                 ? `Every pick is cleared (${resettable.picks})` +
-                  (resettable.changes ? `, with ${resettable.changes} list change${resettable.changes === 1 ? '' : 's'}` : '') +
-                  (resettable.teams ? ` and ${resettable.teams} named team${resettable.teams === 1 ? '' : 's'}` : '') +
+                  (resettable.changes
+                    ? `, with ${resettable.changes} list change${resettable.changes === 1 ? '' : 's'}`
+                    : '') +
+                  (resettable.teams
+                    ? ` and ${resettable.teams} named team${resettable.teams === 1 ? '' : 's'}`
+                    : '') +
                   `, and ${season.season} goes back to setting up.`
                 : `No picks have been made. The draft closes and ${season.season} goes back to setting up.`) +
               " The coaches, draft order, AFL lists and fixture stay. This can't be undone.",
             open: resetOpen,
             setOpen: setResetOpen,
             confirm: async () => {
-              if (await run(() => reset.mutateAsync(), 'The draft has been reset.', 'Could not reset the draft.')) setResetOpen(false)
+              if (
+                await run(
+                  () => reset.mutateAsync(),
+                  'The draft has been reset.',
+                  'Could not reset the draft.'
+                )
+              )
+                setResetOpen(false)
             },
             busy: reset.isPending,
           }

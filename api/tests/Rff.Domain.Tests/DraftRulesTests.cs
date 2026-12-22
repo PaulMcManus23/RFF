@@ -180,4 +180,16 @@ public class DraftRulesTests
         Assert.Null(state.Next);
         Assert.Equal(new DraftPick(1, 1, "alex", "Player 1", "COL"), state.Picks[0]);
     }
+
+    [Fact]
+    public void A_planned_position_needs_a_player_in_the_pool_and_a_position_teams_have()
+    {
+        var season = TestSeason.Setup();
+        season = season with { Settings = season.Settings with { Slots = [SlotCode.F, SlotCode.M] } };
+        var player = season.Players[0];
+
+        PlannedPositionRules.Check(season, new PlannedPosition(player.Player, player.Club, SlotCode.F));
+        Assert.Throws<CommandException>(() => PlannedPositionRules.Check(season, new PlannedPosition("Nobody", player.Club, SlotCode.F)));
+        Assert.Throws<CommandException>(() => PlannedPositionRules.Check(season, new PlannedPosition(player.Player, player.Club, SlotCode.R)));
+    }
 }

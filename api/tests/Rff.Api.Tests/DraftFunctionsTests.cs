@@ -144,4 +144,25 @@ public class DraftFunctionsTests
 
     private static byte[] Base64Url(string s) =>
         Convert.FromBase64String(s.Replace('-', '+').Replace('_', '/') + new string('=', (4 - (s.Length % 4)) % 4));
+
+    [Fact]
+    public async Task Planned_positions_are_seen_only_by_the_coach_whose_plan_it_is()
+    {
+        var season = await service.GetSeasonAsync(2031, new LeagueUser(BillieEmail, "Billie"), Ct);
+        var player = season.Players[0];
+        var position = season.Settings.Slots[0];
+        var body = JsonSerializer.Serialize(new { player = player.Player, club = player.Club, position = position.ToString() });
+
+        var (status, saved) = Read(await functions.SavePlannedPositionAsync(Request(BillieEmail, body), 2031, Ct));
+
+        Assert.Equal(200, status);
+        Assert.Equal(player.Player, saved[0].GetProperty("player").GetString());
+        Assert.Equal(position.ToString(), saved[0].GetProperty("position").GetString());
+        Assert.Equal(1, Read(await functions.PlannedPositionsAsync(Request(BillieEmail), 2031, Ct)).Body.GetArrayLength());
+        // Alex is an admin, and still sees only their own.
+        Assert.Equal(0, Read(await functions.PlannedPositionsAsync(Request(AlexEmail), 2031, Ct)).Body.GetArrayLength());
+        Assert.Equal(403, Read(await functions.PlannedPositionsAsync(Request("stranger@example.com"), 2031, Ct)).Status);
+        Assert.Equal(401, Read(await functions.PlannedPositionsAsync(Request(null), 2031, Ct)).Status);
+        Assert.Equal(400, Read(await functions.SavePlannedPositionAsync(Request(BillieEmail, "{}"), 2031, Ct)).Status);
+    }
 }

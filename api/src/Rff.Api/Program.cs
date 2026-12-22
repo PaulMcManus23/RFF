@@ -39,6 +39,7 @@ else
         : [];
     builder.Services.AddSingleton<ISeasonStore>(new InMemorySeasonStore(seed));
     builder.Services.AddSingleton<IVisitLog, InMemoryVisitLog>();
+    builder.Services.AddSingleton<IPlannedPositions, InMemoryPlannedPositions>();
 }
 
 await builder.Build().RunAsync();

@@ -138,6 +138,21 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "seasons/{year:int}/draft/picks/last")] HttpRequest request, int year, CancellationToken cancellationToken) =>
         Handle(request, async user => ApiResults.Json(await league.RunAsync(year, user, new UndoPick(), cancellationToken)));
 
+    /// <summary>Where the caller plans to play their players: private to them.</summary>
+    [Function("PlannedPositions")]
+    public Task<IActionResult> PlannedPositionsAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "seasons/{year:int}/draft/plan")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Handle(request, async user => ApiResults.Json(await league.PlannedPositionsAsync(year, user, cancellationToken)));
+
+    [Function("SavePlannedPosition")]
+    public Task<IActionResult> SavePlannedPositionAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/draft/plan")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Handle(request, async user =>
+        {
+            var plan = await ApiResults.BodyAsync<PlannedPosition>(request, cancellationToken);
+            return ApiResults.Json(await league.SavePlannedPositionAsync(year, user, plan, cancellationToken));
+        });
+
     /// <summary>Admin: clears every draft pick and puts the season back to setting up.</summary>
     [Function("ResetDraft")]
     public Task<IActionResult> ResetDraftAsync(

@@ -99,4 +99,19 @@ public class DraftServiceTests
             return Task.CompletedTask;
         }
     }
+
+    [Fact]
+    public async Task A_planned_position_is_private_and_can_be_cleared()
+    {
+        var player = await FirstAvailableAsync();
+        var audited = (await service.GetSeasonAsync(2031, Alex, Ct)).Audit.Count;
+        var plan = new PlannedPosition(player.Player, player.Club, SlotCode.F);
+
+        Assert.Equal([plan], await service.SavePlannedPositionAsync(2031, Billie, plan, Ct));
+        Assert.Empty(live.Changed);
+        Assert.Equal(audited, (await service.GetSeasonAsync(2031, Alex, Ct)).Audit.Count);
+        Assert.Empty(await service.PlannedPositionsAsync(2031, Casey, Ct));
+        Assert.Empty(await service.SavePlannedPositionAsync(2031, Billie, plan with { Position = null }, Ct));
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.PlannedPositionsAsync(2031, new LeagueUser("", "Claude", IsAgent: true), Ct));
+    }
 }

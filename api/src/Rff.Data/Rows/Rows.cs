@@ -23,6 +23,22 @@ public sealed class VisitorRow
     public int Visits { get; set; }
 }
 
+/// <summary>Where a coach plans to play a player. Private to the coach.</summary>
+public sealed class PlannedPositionRow
+{
+    public int Id { get; set; }
+
+    public int Year { get; set; }
+
+    public required string CoachId { get; set; }
+
+    public required string Player { get; set; }
+
+    public required string Club { get; set; }
+
+    public required string Position { get; set; }
+}
+
 public sealed class SeasonRow
 {
     public int Year { get; set; }

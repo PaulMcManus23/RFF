@@ -9,6 +9,8 @@ public sealed class RffDbContext(DbContextOptions<RffDbContext> options) : DbCon
 
     public DbSet<VisitorRow> Visitors => Set<VisitorRow>();
 
+    public DbSet<PlannedPositionRow> PlannedPositions => Set<PlannedPositionRow>();
+
     public DbSet<SeasonRow> Seasons => Set<SeasonRow>();
 
     public DbSet<CoachRow> Coaches => Set<CoachRow>();
@@ -54,6 +56,18 @@ public sealed class RffDbContext(DbContextOptions<RffDbContext> options) : DbCon
             e.Property(s => s.Year).ValueGeneratedNever();
             e.Property(s => s.Status).HasMaxLength(20);
             e.Property(s => s.RowVersion).IsRowVersion();
+        });
+
+        // Tied to the season, not the coach's row: saving a season rewrites its coaches.
+        modelBuilder.Entity<PlannedPositionRow>(e =>
+        {
+            e.ToTable("PlannedPositions").HasKey(n => n.Id);
+            e.HasIndex(n => new { n.Year, n.CoachId, n.Player, n.Club }).IsUnique();
+            e.Property(n => n.CoachId).HasMaxLength(64);
+            e.Property(n => n.Player).HasMaxLength(100);
+            e.Property(n => n.Club).HasMaxLength(8);
+            e.Property(n => n.Position).HasMaxLength(2);
+            e.HasOne<SeasonRow>().WithMany().HasForeignKey(n => n.Year).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<CoachRow>(e =>

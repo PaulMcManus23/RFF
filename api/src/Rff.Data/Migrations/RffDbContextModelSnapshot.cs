@@ -216,6 +216,45 @@ namespace Rff.Data.Migrations
                     b.ToTable("People", (string)null);
                 });
 
+            modelBuilder.Entity("Rff.Data.Rows.PlannedPositionRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Club")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<string>("CoachId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Player")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Position")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("nvarchar(2)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Year", "CoachId", "Player", "Club")
+                        .IsUnique();
+
+                    b.ToTable("PlannedPositions", (string)null);
+                });
+
             modelBuilder.Entity("Rff.Data.Rows.PlayerRow", b =>
                 {
                     b.Property<int>("Year")
@@ -467,6 +506,15 @@ namespace Rff.Data.Migrations
                     b.HasOne("Rff.Data.Rows.RoundRow", null)
                         .WithMany()
                         .HasForeignKey("Year", "Round")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Rff.Data.Rows.PlannedPositionRow", b =>
+                {
+                    b.HasOne("Rff.Data.Rows.SeasonRow", null)
+                        .WithMany()
+                        .HasForeignKey("Year")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
