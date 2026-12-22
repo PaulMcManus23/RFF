@@ -34,6 +34,13 @@ describe('list changes', () => {
     expect(() => applyListChange(demoSeason, { coachId: 'alex', outPick: dead.pick, incoming: free()[0], fromRound: 21 })).toThrow(/already delisted/)
   })
 
+  it('refuses a round the season does not have', () => {
+    const change = { coachId: 'billie', outPick: '1', incoming: free()[0] }
+    expect(() => applyListChange(demoSeason, { ...change, fromRound: 0 })).toThrow('2026 has no round 0.')
+    expect(() => applyListChange(demoSeason, { ...change, fromRound: 99 })).toThrow('2026 has no round 99.')
+    expect(() => applyListChange({ ...demoSeason, lists: {} }, { ...change, fromRound: 0 })).toThrow(/no list/)
+  })
+
   it('stops at the season limit unless an admin overrides', () => {
     let s = demoSeason
     while (changesLeft(s, 'drew') > 0) {

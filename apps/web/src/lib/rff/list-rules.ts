@@ -55,6 +55,8 @@ export function applyListChange(season: Season, change: ListChange): CommandResu
   const out = list.find((p) => p.pick === change.outPick)
   if (!out) throw new ListChangeError('That player is not on the list.')
   if (out.delisted) throw new ListChangeError(`${out.player} is already delisted.`)
+  if (change.fromRound < 1 || (season.rounds.length > 0 && !season.rounds.some((r) => r.round === change.fromRound)))
+    throw new ListChangeError(`${season.season} has no round ${change.fromRound}.`)
   if (!change.override && changesLeft(season, change.coachId) === 0)
     throw new ListChangeError(`All ${season.settings.changesAllowed} changes have been used.`)
   const inKey = playerKey(change.incoming)

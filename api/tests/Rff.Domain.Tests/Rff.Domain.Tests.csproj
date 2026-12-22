@@ -13,4 +13,8 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Cases the web's compute.test.ts checks too. -->
+    <None Include="..\..\..\apps\web\src\test-fixtures\scoring-cases.json" Link="scoring-cases.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

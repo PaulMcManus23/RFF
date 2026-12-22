@@ -1,0 +1,69 @@
+{
+  "about": "Team scoring cases checked by both the web (compute.test.ts) and C# (SharedScoringCasesTests.cs) suites, so the two scorers can't drift apart. Made-up scores, no league data. replaced lists [starter index, emergency index] pairs.",
+  "cases": [
+    {
+      "name": "every starter plays, so no emergency counts",
+      "teamScoring": "emergencies",
+      "lineup": [{ "pos": "F", "points": 10 }, { "pos": "F", "points": 20 }, { "pos": "M", "points": 30 }, { "pos": "T", "points": 5 }, { "pos": "R", "points": 40 }, { "pos": "EF", "points": 50 }, { "pos": "EM", "points": 1 }, { "pos": "ET", "points": 1 }, { "pos": "ER", "points": 1 }],
+      "total": 105,
+      "counts": [true, true, true, true, true, false, false, false, false],
+      "replaced": []
+    },
+    {
+      "name": "best-of takes a better emergency over a starter who played",
+      "teamScoring": "best-of",
+      "lineup": [{ "pos": "F", "points": 10 }, { "pos": "F", "points": 20 }, { "pos": "M", "points": 30 }, { "pos": "T", "points": 5 }, { "pos": "R", "points": 40 }, { "pos": "EF", "points": 50 }, { "pos": "EM", "points": 1 }, { "pos": "ET", "points": 1 }, { "pos": "ER", "points": 1 }],
+      "total": 145,
+      "counts": [false, true, true, true, true, true, false, false, false],
+      "replaced": [[0, 5]]
+    },
+    {
+      "name": "emergencies cover a starter with no score and one ruled not to have played",
+      "teamScoring": "emergencies",
+      "lineup": [{ "pos": "F", "points": null }, { "pos": "F", "points": 20 }, { "pos": "M", "points": null }, { "pos": "T", "points": 30, "dnp": true }, { "pos": "R", "points": 40 }, { "pos": "EF", "points": 12 }, { "pos": "EM", "points": null }, { "pos": "ET", "points": 7 }, { "pos": "ER", "points": 3 }],
+      "total": 79,
+      "counts": [false, true, false, false, true, true, false, true, false],
+      "replaced": [[0, 5], [3, 7]]
+    },
+    {
+      "name": "an emergency for any position takes the first gap left, in slot order",
+      "teamScoring": "emergencies",
+      "lineup": [{ "pos": "F", "points": null }, { "pos": "F", "points": null }, { "pos": "M", "points": null }, { "pos": "T", "points": 5 }, { "pos": "R", "points": 40 }, { "pos": "EF", "points": 10 }, { "pos": "EA", "points": 25 }],
+      "total": 80,
+      "counts": [false, false, false, true, true, true, true],
+      "replaced": [[0, 5], [1, 6]]
+    },
+    {
+      "name": "best-of never counts an emergency for any position",
+      "teamScoring": "best-of",
+      "lineup": [{ "pos": "F", "points": null }, { "pos": "F", "points": null }, { "pos": "M", "points": null }, { "pos": "T", "points": 5 }, { "pos": "R", "points": 40 }, { "pos": "EF", "points": 10 }, { "pos": "EA", "points": 25 }],
+      "total": 55,
+      "counts": [false, false, false, true, true, true, false],
+      "replaced": [[0, 5]]
+    },
+    {
+      "name": "best-of ties go to the starter",
+      "teamScoring": "best-of",
+      "lineup": [{ "pos": "F", "points": 10 }, { "pos": "F", "points": 15 }, { "pos": "EF", "points": 10 }],
+      "total": 25,
+      "counts": [true, true, false],
+      "replaced": []
+    },
+    {
+      "name": "best-of: an emergency beats a lower starter, and another fills a gap",
+      "teamScoring": "best-of",
+      "lineup": [{ "pos": "F", "points": 10 }, { "pos": "F", "points": 15 }, { "pos": "EF", "points": 15 }, { "pos": "M", "points": null }, { "pos": "EM", "points": 8 }],
+      "total": 38,
+      "counts": [false, true, true, false, true],
+      "replaced": [[0, 2], [3, 4]]
+    },
+    {
+      "name": "nobody has a score yet",
+      "teamScoring": "emergencies",
+      "lineup": [{ "pos": "F", "points": null }, { "pos": "M", "points": null }, { "pos": "EF", "points": null }],
+      "total": 0,
+      "counts": [false, false, false],
+      "replaced": []
+    }
+  ]
+}

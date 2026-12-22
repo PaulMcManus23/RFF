@@ -105,10 +105,10 @@ public class LeagueServiceTests
     public async Task Coaches_change_their_own_list_and_admins_any()
     {
         var incoming = ListRules.AvailablePlayers(TestSeason.Build())[0];
-        await Assert.ThrowsAsync<ForbiddenException>(() => service.RunAsync(2030, Alex, new ChangeList("drew", "1", incoming, 4), Ct));
-        await Assert.ThrowsAsync<ForbiddenException>(() => service.RunAsync(2030, Alex, new ChangeList("alex", "1", incoming, 4, Override: true), Ct));
-        await service.RunAsync(2030, Alex, new ChangeList("alex", "1", incoming, 4), Ct);
-        await service.RunAsync(2030, Billie, new ChangeList("drew", "1", ListRules.AvailablePlayers(TestSeason.Build())[1], 4), Ct);
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.RunAsync(2030, Alex, new ChangeList("drew", "1", incoming, 3), Ct));
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.RunAsync(2030, Alex, new ChangeList("alex", "1", incoming, 3, Override: true), Ct));
+        await service.RunAsync(2030, Alex, new ChangeList("alex", "1", incoming, 3), Ct);
+        await service.RunAsync(2030, Billie, new ChangeList("drew", "1", ListRules.AvailablePlayers(TestSeason.Build())[1], 3), Ct);
     }
 
     [Fact]

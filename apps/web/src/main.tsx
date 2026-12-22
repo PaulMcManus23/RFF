@@ -1,14 +1,15 @@
 import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import {
   RouterProvider,
   createHashHistory,
   createRouter,
 } from '@tanstack/react-router'
-import { isSignInExpired, signInExpired, whenSignInExpires } from '@/lib/auth/expiry'
+import { whenSignInExpires } from '@/lib/auth/expiry'
 import { createAppGateway } from '@/lib/league/app-gateway'
 import { LeagueGatewayProvider } from '@/lib/league/gateway-context'
+import { createQueryClient } from '@/lib/league/query-client'
 import { DirectionProvider } from './context/direction-provider'
 import { FontProvider } from './context/font-provider'
 import { ThemeProvider } from './context/theme-provider'
@@ -17,23 +18,7 @@ import { routeTree } from './routeTree.gen'
 // Styles
 import './styles/index.css'
 
-/** A call the API turned away because the sign-in has gone: sign in again (see whenSignInExpires below). */
-const onError = (error: unknown) => {
-  if (isSignInExpired(error)) signInExpired()
-}
-
-const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError }),
-  mutationCache: new MutationCache({ onError }),
-  defaultOptions: {
-    queries: {
-      // Retrying won't bring back an expired sign-in.
-      retry: (failures, error) => import.meta.env.PROD && failures < 2 && !isSignInExpired(error),
-      refetchOnWindowFocus: import.meta.env.PROD,
-      staleTime: 10 * 1000,
-    },
-  },
-})
+const queryClient = createQueryClient({ production: import.meta.env.PROD })
 
 const gateway = createAppGateway()
 

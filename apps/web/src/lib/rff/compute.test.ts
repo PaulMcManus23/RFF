@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { demoSeason } from '@/test-fixtures/demo-season'
 import { ladder, matchResult, scoreLineup } from './compute'
-import type { Slot, SlotCode } from './types'
+import type { Slot, SlotCode, TeamScoring } from './types'
+import shared from '@/test-fixtures/scoring-cases.json'
 
 const team = (pts: (number | null)[]): Slot[] =>
   (['F', 'F', 'F', 'M', 'M', 'M', 'T', 'R', 'EF', 'EM', 'ET', 'ER'] as SlotCode[]).map((pos, i) => ({
@@ -62,5 +63,16 @@ describe('byes and emergencies for any position', () => {
     expect(after.form.slice(-1)).toEqual(['B'])
     expect(matchResult(bye)).toMatchObject({ complete: true, draw: false, winner: null, loser: null })
     expect(matchResult({ ...bye, homeLineup: [slot('F', null)] }).complete).toBe(false)
+  })
+})
+
+// The same cases run in C# (SharedScoringCasesTests.cs): the two scorers must agree.
+describe('shared scoring cases', () => {
+  it.each(shared.cases)('$name', (c) => {
+    const lineup: Slot[] = c.lineup.map((s, i) => ({ player: `Player ${i}`, club: null, ...s, pos: s.pos as SlotCode }))
+    const scored = scoreLineup(lineup, c.teamScoring as TeamScoring)
+    expect(scored.total).toBe(c.total)
+    expect(scored.slots.map((s) => s.counts)).toEqual(c.counts)
+    expect(scored.slots.flatMap((s, i) => (s.replacedBy === undefined ? [] : [[i, s.replacedBy]]))).toEqual(c.replaced)
   })
 })

@@ -176,7 +176,7 @@ public class LeagueFunctionsTests
     [Fact]
     public async Task A_list_change_goes_through_the_lists_rules()
     {
-        var change = """{"coachId":"alex","outPick":"5","incoming":{"player":"Player 99","club":"SYD"},"fromRound":4}""";
+        var change = """{"coachId":"alex","outPick":"5","incoming":{"player":"Player 99","club":"SYD"},"fromRound":3}""";
 
         var (status, body) = Read(await functions.ChangeListAsync(Request(AlexEmail, change), 2030, Ct));
 

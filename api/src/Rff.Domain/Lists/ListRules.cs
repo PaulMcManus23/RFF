@@ -78,6 +78,11 @@ public sealed record ChangeList(string CoachId, string OutPick, PoolPlayer Incom
             throw new ListChangeException($"{outgoing.Player} is already delisted.");
         }
 
+        if (FromRound < 1 || (season.Rounds.Count > 0 && !season.Rounds.Any(r => r.Number == FromRound)))
+        {
+            throw new ListChangeException($"{season.Year} has no round {FromRound}.");
+        }
+
         if (!Override && ListRules.ChangesLeft(season, CoachId) == 0)
         {
             throw new ListChangeException($"All {season.Settings.ChangesAllowed} changes have been used.");

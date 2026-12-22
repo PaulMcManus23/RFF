@@ -1,0 +1,50 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { whenSignInExpires } from '@/lib/auth/expiry'
+import { useAuthStore } from '@/stores/auth-store'
+import { GatewayError } from './http-gateway'
+import { createQueryClient } from './query-client'
+
+describe('the app query client', () => {
+  const expired = vi.fn()
+  beforeEach(() => {
+    expired.mockReset()
+    whenSignInExpires(expired)
+    useAuthStore.getState().signIn({ coachId: 'alex', name: 'Alex', isAdmin: false, token: '' })
+  })
+
+  it('sends people to sign in again when a query gets a 401, without retrying it', async () => {
+    const client = createQueryClient({ production: true })
+    const fetch = vi.fn().mockRejectedValue(new GatewayError(401, 'Sign in first.'))
+
+    await expect(client.fetchQuery({ queryKey: ['season', 2030], queryFn: fetch })).rejects.toThrow('Sign in first.')
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(expired).toHaveBeenCalledTimes(1)
+    expect(useAuthStore.getState().session).toBeNull()
+  })
+
+  it('does the same when a save gets a 401', async () => {
+    const client = createQueryClient({ production: true })
+    const save = client.getMutationCache().build(client, {
+      mutationFn: () => Promise.reject(new GatewayError(401, 'Sign in first.')),
+    })
+
+    await expect(save.execute(undefined)).rejects.toThrow()
+
+    expect(expired).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the sign-in alone for other errors, and retries them in production', async () => {
+    const client = createQueryClient({ production: true })
+    const fetch = vi.fn().mockRejectedValue(new GatewayError(403, 'Not yours.'))
+    vi.useFakeTimers()
+    const done = client.fetchQuery({ queryKey: ['visits'], queryFn: fetch, retryDelay: 0 }).catch((e: unknown) => e)
+    await vi.runAllTimersAsync()
+    vi.useRealTimers()
+
+    expect(await done).toMatchObject({ status: 403 })
+    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(expired).not.toHaveBeenCalled()
+    expect(useAuthStore.getState().session).not.toBeNull()
+  })
+})
