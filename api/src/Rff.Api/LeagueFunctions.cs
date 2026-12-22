@@ -38,6 +38,12 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "seasons/{year:int}")] HttpRequest request, int year, CancellationToken cancellationToken) =>
         endpoint.SeasonAsync(request, year, cancellationToken);
 
+    /// <summary>Who has opened the app, for admins.</summary>
+    [Function("Visits")]
+    public Task<IActionResult> VisitsAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "seasons/{year:int}/visits")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Handle(request, async user => ApiResults.Json(await league.VisitsAsync(year, user, cancellationToken)));
+
     [Function("ChangeList")]
     public Task<IActionResult> ChangeListAsync(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/list-changes")] HttpRequest request, int year, CancellationToken cancellationToken) =>

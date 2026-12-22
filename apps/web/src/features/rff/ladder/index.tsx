@@ -20,7 +20,7 @@ export function LadderPage() {
         <NotStarted message={vm.message} />
       </PageShell>
     )
-  const { season, stats, rows, chart, latest } = vm
+  const { season, stats, rows, chart, chartFrom, latest } = vm
 
   return (
     <PageShell
@@ -101,7 +101,7 @@ export function LadderPage() {
             <ResponsiveContainer width='100%' height='100%'>
               <BarChart data={chart} layout='vertical' margin={{ left: 8, right: 16 }}>
                 <CartesianGrid horizontal={false} strokeDasharray='3 3' className='stroke-border' />
-                <XAxis type='number' domain={[150, 'dataMax']} tickLine={false} axisLine={false} fontSize={12} />
+                <XAxis type='number' domain={[chartFrom, 'dataMax']} tickLine={false} axisLine={false} fontSize={12} />
                 <YAxis type='category' dataKey='name' width={64} tickLine={false} axisLine={false} fontSize={12} />
                 <Tooltip cursor={{ className: 'fill-muted' }} contentStyle={{ borderRadius: 8 }} />
                 <Bar dataKey='avg' name='Average' radius={[0, 4, 4, 0]} className='fill-primary' />

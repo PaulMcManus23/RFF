@@ -179,7 +179,6 @@ namespace Rff.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Away")
-                        .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
@@ -402,6 +401,23 @@ namespace Rff.Data.Migrations
                     b.HasIndex("CoachId", "Year");
 
                     b.ToTable("LineupSlots", (string)null);
+                });
+
+            modelBuilder.Entity("Rff.Data.Rows.VisitorRow", b =>
+                {
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTimeOffset>("LastSeen")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Visits")
+                        .HasColumnType("int");
+
+                    b.HasKey("Email");
+
+                    b.ToTable("Visitors", (string)null);
                 });
 
             modelBuilder.Entity("Rff.Data.Rows.AuditRow", b =>

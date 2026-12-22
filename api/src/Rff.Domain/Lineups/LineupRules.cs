@@ -87,7 +87,7 @@ public static class LineupRules
 
         var carried = new List<string>();
         var result = season;
-        foreach (var coach in r.Matches.SelectMany(m => new[] { m.Home, m.Away }).Where(c => !IsNamed(LineupOf(r, c))))
+        foreach (var coach in r.Matches.SelectMany(m => m.Coaches).Where(c => !IsNamed(LineupOf(r, c))))
         {
             var team = DefaultLineup(season, round, coach).Slots;
             if (IsNamed(team))

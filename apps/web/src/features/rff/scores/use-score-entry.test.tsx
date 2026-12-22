@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { act } from 'react'
-import { demoStatsSeason } from '@/test-fixtures/demo-season'
+import { demoByeSeason, demoStatsSeason } from '@/test-fixtures/demo-season'
 import { renderWithLeague } from '@/test-utils/league'
 import { useScoreEntry } from './use-score-entry'
 
@@ -35,5 +35,20 @@ describe('entering stats', () => {
     const saved = await gateway.getSeason(2026)
     const slot = saved.rounds.find((r) => r.round === 21)!.matches[mi].homeLineup[0]
     expect(slot).toMatchObject({ points: 20, stats: { goals: 3, behinds: 2 } })
+  })
+})
+
+describe('a bye', () => {
+  it('has one team to score', async () => {
+    const { result, gateway } = await renderWithLeague(useScoreEntry, { season: demoByeSeason() })
+    await expect.poll(() => result.current.ready).toBe(true)
+    const mi = ready(result.current).matches.findIndex((m) => m.away === null && !m.home.carriedNote)
+    expect(mi).toBeGreaterThanOrEqual(0)
+
+    act(() => ready(result.current).matches[mi].home.slots[0].setPoints('17'))
+    await act(() => ready(result.current).save())
+    const match = (await gateway.getSeason(2026)).rounds.find((r) => r.round === 21)!.matches[mi]
+    expect(match).toMatchObject({ away: null, awayLineup: [] })
+    expect(match.homeLineup[0].points).toBe(17)
   })
 })

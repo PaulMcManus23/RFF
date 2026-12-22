@@ -54,4 +54,19 @@ public class LineupScoringTests
         Assert.Equal(12 + 30 + 20, LineupScorers.Score(twoOut, TeamScoring.Emergencies).Total);
         Assert.Equal(12 + 30 + 20, LineupScorers.Score(twoOut, TeamScoring.BestOf).Total);
     }
+
+    [Fact]
+    public void An_emergency_for_any_position_covers_the_first_starter_who_did_not_play()
+    {
+        Slot Named(SlotCode pos, int? points) => new(pos, "P", "COL", points);
+        Slot[] lineup = [Named(SlotCode.F, 10), Named(SlotCode.M, null), Named(SlotCode.R, null), Named(SlotCode.EA, 7), Named(SlotCode.EA, 5)];
+
+        var scored = LineupScorers.Score(lineup, TeamScoring.Emergencies);
+        Assert.Equal(22, scored.Total);
+        Assert.Equal((1, 2), (scored.Slots[3].Replaces, scored.Slots[4].Replaces));
+
+        lineup[1] = Named(SlotCode.M, 1);
+        lineup[2] = Named(SlotCode.R, 1);
+        Assert.Equal(12, LineupScorers.Score(lineup, TeamScoring.Emergencies).Total);
+    }
 }

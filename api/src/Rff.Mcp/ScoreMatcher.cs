@@ -88,7 +88,7 @@ internal static class ScoreMatcher
 
     private static IEnumerable<(int Match, MatchSide Side, int Index, Slot Slot, string Coach)> Seats(Match match, int index) =>
         match.HomeLineup.Select((s, i) => (index, MatchSide.Home, i, s, match.Home))
-            .Concat(match.AwayLineup.Select((s, i) => (index, MatchSide.Away, i, s, match.Away)))
+            .Concat(match.AwayLineup.Select((s, i) => (index, MatchSide.Away, i, s, match.Away ?? "")))
             .Where(seat => seat.Item4.Player.Length > 0);
 
     private static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);

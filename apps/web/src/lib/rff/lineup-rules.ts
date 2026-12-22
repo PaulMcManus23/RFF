@@ -1,3 +1,4 @@
+import { coachesIn } from './compute'
 // Naming a team for a round (rule 2.6). A coach picks from their own active list; a coach who
 // doesn't name a team plays the last team they named, which is also where picking starts.
 // Mirrors api/src/Rff.Domain/Lineups; the API enforces the same rules.
@@ -88,7 +89,7 @@ const setLineup = (season: Season, round: number, coachId: string, slots: Slot[]
 export function carryOverLineups(season: Season, round: number): { season: Season; coaches: string[] } {
   const r = season.rounds.find((x) => x.round === round)
   if (!r) return { season, coaches: [] }
-  const coaches = r.matches.flatMap((m) => [m.home, m.away]).filter((id) => !isNamed(lineupOf(r, id)))
+  const coaches = r.matches.flatMap(coachesIn).filter((id) => !isNamed(lineupOf(r, id)))
   const carried = coaches.reduce((s, id) => setLineup(s, round, id, defaultLineup(season, round, id).slots), season)
   return { season: carried, coaches: coaches.filter((id) => isNamed(lineupOf(carried.rounds.find((x) => x.round === round)!, id))) }
 }

@@ -29,6 +29,18 @@ describe('fixture admin', () => {
     expect(ready(result.current).draw[0].games[0].label).toMatch(/^\w+ v \w+$/)
   })
 
+  it('draws a bye each round for an odd number of coaches', async () => {
+    const { result } = await renderWithLeague(useFixtureAdmin, {
+      season: { status: 'setup', rounds: [], lockedRounds: [], coaches: demoSeason.coaches.slice(0, 7) },
+    })
+    await expect.poll(() => result.current.ready).toBe(true)
+    expect(ready(result.current).regular).toMatchObject({ summary: 'Everyone plays everyone 3 times, with 3 byes each.', canMake: true })
+
+    await act(() => ready(result.current).regular.make())
+    await expect.poll(() => ready(result.current).draw.length).toBe(21)
+    expect(ready(result.current).draw[0].games[3].label).toMatch(/^\w+ \(bye\)$/)
+  })
+
   it('keeps the fixture once the season has started, and waits for the last round before the finals', async () => {
     const regular = demoSeason.rounds.filter((r) => r.stage === 'regular')
     const { result } = await renderWithLeague(useFixtureAdmin, { season: { rounds: regular } })

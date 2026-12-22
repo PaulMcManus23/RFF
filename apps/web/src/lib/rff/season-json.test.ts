@@ -35,4 +35,11 @@ describe('fromJson', () => {
       expect(s.points === undefined || s.club === undefined).toBe(false)
     for (const h of season.honourRoll) expect(h.runnerUp).not.toBeUndefined()
   })
+
+  it('restores the missing away side of a bye', () => {
+    const [round, ...rest] = demoSeason.rounds
+    const bye = { ...round.matches[0], away: null, awayLineup: [] }
+    const season = { ...demoSeason, rounds: [{ ...round, matches: [bye] }, ...rest] }
+    expect(fromJson(asSent(season)).rounds[0].matches[0].away).toBeNull()
+  })
 })

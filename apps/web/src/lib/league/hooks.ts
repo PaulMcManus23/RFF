@@ -8,6 +8,8 @@ import { SEASONS_KEY, useSeasonYear } from './season-scope'
 
 export const seasonKey = (year: number) => ['season', year] as const
 
+const visitsKey = (year: number) => ['visits', year] as const
+
 /** How often a page that needs to stay current (the draft) refetches when changes aren't live. */
 export const POLL_MS = 5_000
 
@@ -45,6 +47,22 @@ export function useSeason(
     data: query.data,
     isLoading: query.isLoading || (waitingForList && shown.isLoading),
     error: query.error ?? (waitingForList ? shown.error : null),
+  }
+}
+
+/** Who has opened the app, for a season's admins. Undefined until it's known (or if they may not see it). */
+export function useVisits(year: number | undefined) {
+  const gateway = useLeagueGateway()
+  const qc = useQueryClient()
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps
+  const query = useQuery({
+    queryKey: visitsKey(year ?? 0),
+    queryFn: year === undefined ? skipToken : () => gateway.getVisits(year),
+  })
+  return {
+    data: query.data,
+    /** Fetch again: linking a sign-in moves its visits to the coach. */
+    refresh: () => qc.invalidateQueries({ queryKey: ['visits'] }),
   }
 }
 

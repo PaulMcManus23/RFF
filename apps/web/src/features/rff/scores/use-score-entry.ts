@@ -119,7 +119,8 @@ export function useScoreEntry() {
     matches: round.matches.map((m, mi) => ({
       key: mi,
       home: sideVm(mi, 'home', m.home, effectiveLineup(season, round, m.home), !isNamed(m.homeLineup)),
-      away: sideVm(mi, 'away', m.away, effectiveLineup(season, round, m.away), !isNamed(m.awayLineup)),
+      // Null for a bye: there's only one team to score.
+      away: m.away === null ? null : sideVm(mi, 'away', m.away, effectiveLineup(season, round, m.away), !isNamed(m.awayLineup)),
     })),
     saveLabel: changed ? `Save ${changed}` : 'Save',
     canSave: changed > 0 && !locked && !save.isPending,

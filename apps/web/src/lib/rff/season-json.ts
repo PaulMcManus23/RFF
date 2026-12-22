@@ -12,6 +12,7 @@ export function fromJson(season: Season): Season {
       ...round,
       matches: round.matches.map((match) => ({
         ...match,
+        away: match.away ?? null,
         homeLineup: match.homeLineup.map((s) => ({
           ...s,
           club: s.club ?? null,

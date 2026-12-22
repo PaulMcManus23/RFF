@@ -18,7 +18,7 @@ function LinkForm({ name, dialog }: { name: string; dialog: CoachesAdminVm['link
     <DialogContent className='sm:max-w-md'>
       <DialogHeader>
         <DialogTitle>Link {name}'s sign-in</DialogTitle>
-        <DialogDescription>The email they use with Microsoft, Google or the email-code sign-in.</DialogDescription>
+        <DialogDescription>The email of the Microsoft account they sign in with.</DialogDescription>
       </DialogHeader>
       <div className='grid gap-1.5'>
         <Label htmlFor='link-email'>Email</Label>

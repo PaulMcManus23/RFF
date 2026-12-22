@@ -1,5 +1,6 @@
 export type Position = 'F' | 'M' | 'T' | 'R'
-export type SlotCode = Position | 'EF' | 'EM' | 'ET' | 'ER'
+/** EA is an emergency for any position (the 2020 rules had two). */
+export type SlotCode = Position | 'EF' | 'EM' | 'ET' | 'ER' | 'EA'
 
 /** A stat a player records in a game. Each season sets what one is worth at each position. */
 export type Stat = 'goals' | 'behinds' | 'disposals' | 'tackles' | 'hitouts' | 'marks'
@@ -32,7 +33,8 @@ export type Slot = {
 
 export type Match = {
   home: string
-  away: string
+  /** Null for a bye: an odd number of coaches leaves one without an opponent. */
+  away: string | null
   homeLineup: Slot[]
   awayLineup: Slot[]
 }

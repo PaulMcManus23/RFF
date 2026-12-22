@@ -15,9 +15,9 @@ public static class StatScoring
             [Position.R] = new Dictionary<Stat, int> { [Stat.Hitouts] = 1, [Stat.Marks] = 2 },
         };
 
-    /// <summary>What each stat is worth in a slot (an emergency scores as its position).</summary>
+    /// <summary>What each stat is worth in a slot (an emergency scores as its position; one for any position has none).</summary>
     public static IReadOnlyDictionary<Stat, int> For(SeasonSettings settings, SlotCode slot) =>
-        settings.StatPoints.GetValueOrDefault(slot.Position()) ?? new Dictionary<Stat, int>();
+        (slot.Position() is { } position ? settings.StatPoints.GetValueOrDefault(position) : null) ?? new Dictionary<Stat, int>();
 
     /// <summary>The stats that score in a slot: the ones to ask for.</summary>
     public static IReadOnlyList<Stat> Counted(SeasonSettings settings, SlotCode slot) =>

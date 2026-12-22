@@ -13,7 +13,7 @@ const played = (s: Slot) => s.points !== null && !s.dnp
 type ScoredLineup = { total: number; slots: ScoredSlot[] }
 type LineupScorer = (slots: Slot[]) => ScoredLineup
 
-/** Emergencies mode: starters score; an emergency replaces the first starter in its position who did not play. */
+/** Emergencies mode: starters score; an emergency replaces the first starter in its position (any, for EA) who did not play. */
 const withEmergencies: LineupScorer = (slots) => {
   const out: ScoredSlot[] = slots.map((s) => ({ ...s, counts: false }))
   let total = 0
@@ -24,7 +24,7 @@ const withEmergencies: LineupScorer = (slots) => {
     }
   out.forEach((e, ei) => {
     if (e.pos.length !== 2 || !played(e)) return
-    const idx = out.findIndex((s) => s.pos === e.pos.slice(1) && !played(s) && s.replacedBy === undefined)
+    const idx = out.findIndex((s) => s.pos.length === 1 && (e.pos === 'EA' || s.pos === e.pos.slice(1)) && !played(s) && s.replacedBy === undefined)
     if (idx >= 0) {
       out[idx].replacedBy = ei
       e.replaces = idx
@@ -37,7 +37,8 @@ const withEmergencies: LineupScorer = (slots) => {
 
 /**
  * Best-scores mode: at each position the top N scores count, where N is the number of starters
- * there, from the starters plus that position's emergency. Ties go to the starter.
+ * there, from the starters plus that position's emergency. Ties go to the starter. An emergency for
+ * any position (EA) has no pool to be best of, so it never counts here.
  */
 const bestOf: LineupScorer = (slots) => {
   const out: ScoredSlot[] = slots.map((s) => ({ ...s, counts: false }))
@@ -73,6 +74,9 @@ export function scoreLineup(slots: Slot[], scoring: TeamScoring = 'emergencies')
   return scorers[scoring](slots)
 }
 
+/** The coaches with a team in a match: one for a bye. */
+export const coachesIn = (m: Match): string[] => (m.away === null ? [m.home] : [m.home, m.away])
+
 export type MatchResult = {
   match: Match
   homeTotal: number
@@ -86,16 +90,19 @@ export type MatchResult = {
 export function matchResult(match: Match, scoring: TeamScoring = 'emergencies'): MatchResult {
   const h = scoreLineup(match.homeLineup, scoring).total
   const a = scoreLineup(match.awayLineup, scoring).total
-  const complete = h > 0 && a > 0
-  const draw = complete && h === a
+  // A bye has no away side: it's complete once its one team has a score, and nobody wins it.
+  const bye = match.away === null
+  const complete = h > 0 && (bye || a > 0)
+  const draw = complete && !bye && h === a
+  const decided = complete && !bye && !draw
   return {
     match,
     homeTotal: h,
     awayTotal: a,
     complete,
     draw,
-    winner: complete && !draw ? (h > a ? match.home : match.away) : null,
-    loser: complete && !draw ? (h > a ? match.away : match.home) : null,
+    winner: decided ? (h > a ? match.home : match.away) : null,
+    loser: decided ? (h > a ? match.away : match.home) : null,
   }
 }
 
@@ -105,22 +112,23 @@ export type LadderRow = {
   won: number
   lost: number
   drawn: number
+  byes: number
   pointsFor: number
   pointsAgainst: number
   ladderPoints: number
   average: number
   sow: number
-  form: ('W' | 'L' | 'D')[]
+  form: ('W' | 'L' | 'D' | 'B')[]
 }
 
-/** Highest score of each regular round; ties share the prize. */
+/** Highest score of each regular round, a bye included; ties share the prize. */
 export function scoreOfTheWeek(round: Round, scoring: TeamScoring = 'emergencies'): { coach: string; score: number; share: number }[] {
   const scores = round.matches.flatMap((m) => {
     const r = matchResult(m, scoring)
     return r.complete
       ? [
           { coach: m.home, score: r.homeTotal },
-          { coach: m.away, score: r.awayTotal },
+          ...(m.away === null ? [] : [{ coach: m.away, score: r.awayTotal }]),
         ]
       : []
   })
@@ -131,7 +139,7 @@ export function scoreOfTheWeek(round: Round, scoring: TeamScoring = 'emergencies
 }
 
 export function ladder(season: Season): LadderRow[] {
-  const { pointsWin, pointsDraw } = season.settings
+  const { pointsWin, pointsDraw, pointsBye } = season.settings
   const rows = new Map<string, LadderRow>(
     season.coaches.map((c) => [
       c.id,
@@ -141,6 +149,7 @@ export function ladder(season: Season): LadderRow[] {
         won: 0,
         lost: 0,
         drawn: 0,
+        byes: 0,
         pointsFor: 0,
         pointsAgainst: 0,
         ladderPoints: 0,
@@ -155,6 +164,14 @@ export function ladder(season: Season): LadderRow[] {
       const r = matchResult(m, season.settings.teamScoring)
       if (!r.complete) continue
       const h = rows.get(m.home)!
+      if (m.away === null) {
+        // A bye counts as a game: its own ladder points, and the score goes to points for.
+        h.played++
+        h.byes++
+        h.pointsFor += r.homeTotal
+        h.form.push('B')
+        continue
+      }
       const a = rows.get(m.away)!
       h.played++
       a.played++
@@ -179,13 +196,17 @@ export function ladder(season: Season): LadderRow[] {
     for (const s of scoreOfTheWeek(round, season.settings.teamScoring)) rows.get(s.coach)!.sow += s.share
   }
   for (const r of rows.values()) {
-    r.ladderPoints = r.won * pointsWin + r.drawn * pointsDraw
+    r.ladderPoints = r.won * pointsWin + r.drawn * pointsDraw + r.byes * pointsBye
     r.average = r.played ? r.pointsFor / r.played : 0
   }
   return [...rows.values()].sort(
     (x, y) => y.ladderPoints - x.ladderPoints || y.pointsFor - x.pointsFor
   )
 }
+
+/** "Alex v Billie", or "Alex (bye)". */
+export const matchLabel = (season: Season, m: Match) =>
+  m.away === null ? `${coachName(season, m.home)} (bye)` : `${coachName(season, m.home)} v ${coachName(season, m.away)}`
 
 export const coachName = (season: Season, id: string) =>
   season.coaches.find((c) => c.id === id)?.name ?? id
@@ -199,6 +220,7 @@ export const positionLabel: Record<string, string> = {
   EM: 'Emergency midfield',
   ET: 'Emergency tackler',
   ER: 'Emergency ruck',
+  EA: 'Emergency, any position',
 }
 
 

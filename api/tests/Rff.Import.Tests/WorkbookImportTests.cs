@@ -1,3 +1,4 @@
+using ClosedXML.Excel;
 using Rff.Domain.Commands;
 using Rff.Domain.Scoring;
 
@@ -43,6 +44,81 @@ public sealed class WorkbookImportTests : IDisposable
         finally
         {
             File.Delete(path2024);
+        }
+    }
+
+    [Fact]
+    public void Reads_the_quirks_of_the_older_workbooks()
+    {
+        var older = TestWorkbook.Save2024();
+        try
+        {
+            using (var workbook = new XLWorkbook(older))
+            {
+                var players = workbook.Worksheet("Players");
+                players.Clear();
+                players.Cell(1, 3).Value = "Team";
+                players.Cell(2, 1).Value = "Sam Solo (vc)";
+                players.Cell(2, 2).Value = "1 Sam Solo";
+                players.Cell(2, 3).Value = "Dees";
+
+                var round = workbook.Worksheet("R1");
+                round.Cell("A3").Value = "";
+                round.Cell("B3").Value = "Rookie One (Tigers) r";
+                round.Cell("B4").Value = "Captain Two (c) (Syd";
+                round.Cell("B5").Value = "sam solo";
+
+                workbook.Worksheet("Lists").Cell(29, 1).Value = "Sup";
+                workbook.Worksheet("Lists").Cell(29, 2).Value = "Geelong";
+
+                // Alex, top of the ladder, is in the sheet's second game.
+                var week2 = workbook.Worksheet("Final wk2");
+                (week2.Cell("B2").Value, week2.Cell("I2").Value) = ("Casey", "Alex");
+                workbook.Save();
+            }
+
+            var season = WorkbookImport.Read(older, 2023).Season;
+            var slots = season.Rounds[0].Matches[0].HomeLineup;
+            Assert.Equal((SlotCode.F, "Rookie One", "RIC"), (slots[0].Pos, slots[0].Player, slots[0].Club));
+            Assert.Equal(("Captain Two", "SYD"), (slots[1].Player, slots[1].Club));
+            Assert.Equal("MEL", slots[2].Club);
+            Assert.Equal([new PoolPlayer("Sam Solo", "MEL")], season.Players);
+            Assert.DoesNotContain(season.Lists["alex"], e => e.Player == "Geelong");
+            Assert.Equal("alex", season.Rounds.Single(r => r.Stage == Stage.Finals2).Matches[0].Home);
+        }
+        finally
+        {
+            File.Delete(older);
+        }
+    }
+
+    [Fact]
+    public void Reads_the_2020_layout_of_byes_and_emergencies_for_any_position()
+    {
+        var path2020 = TestWorkbook.Save2020();
+        try
+        {
+            var result2020 = WorkbookImport.Read(path2020, 2020);
+            var season = result2020.Season;
+            Assert.Equal([Stage.Regular, Stage.Regular, Stage.Finals1, Stage.Finals2, Stage.Prelim, Stage.Grand], season.Rounds.Select(r => r.Stage));
+            Assert.Equal("Enchilada Bowl XX", season.Rounds[^1].Name);
+            Assert.Equal(11, season.Coaches.Count);
+            Assert.Equal([5, 5], season.Rounds.Take(2).Select(r => r.Matches.Count(m => !m.IsBye)));
+            Assert.Equal(["kit", "alex"], season.Rounds.Take(2).Select(r => r.Matches.Single(m => m.IsBye).Home));
+
+            var bye = Results.Of(season.Rounds[0].Matches[^1], season.Settings.TeamScoring);
+            Assert.Equal((TeamScoring.Emergencies, 75, true), (season.Settings.TeamScoring, bye.HomeTotal, bye.Complete));
+            Assert.Equal([SlotCode.EA, SlotCode.EA], season.Settings.Slots.Skip(8));
+
+            Assert.Equal([0m, 100m, 0m], season.Coaches.Take(3).Select(c => c.Owed));
+            Assert.Equal(-99, result2020.Expected.Ladder[1].Balance);
+            Assert.Equal([1m, 0m], result2020.Expected.Ladder.Take(2).Select(r => r.SowByResults));
+            Assert.Equal(("Alex Pick 1", true), (season.Lists["alex"][0].Player, season.Lists["alex"][0].Delisted));
+            Assert.Null(season.Lists["billie"][0].Delisted);
+        }
+        finally
+        {
+            File.Delete(path2020);
         }
     }
 

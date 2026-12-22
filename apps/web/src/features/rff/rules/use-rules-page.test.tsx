@@ -1,4 +1,4 @@
-import { createDemoGateway, demoSeason } from '@/test-fixtures/demo-season'
+import { createDemoGateway, demoByeSeason, demoSeason } from '@/test-fixtures/demo-season'
 import { renderWithLeague } from '@/test-utils/league'
 import { describe, expect, it } from 'vitest'
 import type { SeasonSettings } from '@/lib/rff/types'
@@ -26,6 +26,17 @@ describe('rules page', () => {
   it("explains the season's team scoring", async () => {
     expect((await rules({ teamScoring: 'best-of' }))['Team score']).toMatch(/highest scores count/)
     expect((await rules({ teamScoring: 'emergencies' })).Emergencies).toMatch(/only if a starter/)
+  })
+
+  it('explains emergencies for any position, and byes when there are some', async () => {
+    const any = await rules({ slots: ['F', 'M', 'T', 'R', 'EA', 'EA'], teamScoring: 'emergencies' })
+    expect(any.Lineup).toBe('1 forward, 1 midfielder, 1 tackler, 1 ruck, plus 2 emergencies for any position')
+    expect(any.Emergencies).toMatch(/any position/)
+    expect(any.Ladder).not.toMatch(/bye/)
+
+    const r = await renderWithLeague(useRulesPage, { season: demoByeSeason() })
+    await expect.poll(() => r.result.current.ready).toBe(true)
+    expect(Object.fromEntries(ready(r.result.current).items).Ladder).toMatch(/^Win 4, draw 2, bye 4\./)
   })
 
   it("names the season's finals format and drawn-final rule", async () => {

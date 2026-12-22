@@ -208,4 +208,19 @@ public class LeagueFunctionsTests
         Assert.Equal(AlexEmail, season.Coaches[0].Email);
         Assert.Equal(409, Read(await functions.CreateSeasonAsync(Request(OwnerEmail, body), 2030, Ct)).Status);
     }
+
+    [Fact]
+    public async Task Opening_the_app_shows_up_in_the_admins_visits()
+    {
+        await functions.MeAsync(Request(AlexEmail), Ct);
+        await functions.MeAsync(Request("stranger@example.com"), Ct);
+
+        Assert.Equal(403, Read(await functions.VisitsAsync(Request(AlexEmail), 2030, Ct)).Status);
+        var (status, body) = Read(await functions.VisitsAsync(Request(OwnerEmail), 2030, Ct));
+        Assert.Equal(200, status);
+        Assert.Equal("alex", body.GetProperty("coaches")[0].GetProperty("coachId").GetString());
+        Assert.Equal(1, body.GetProperty("coaches")[0].GetProperty("visits").GetInt32());
+        Assert.Equal("stranger@example.com", body.GetProperty("unlinked")[0].GetProperty("email").GetString());
+        Assert.Equal(new DateTimeOffset(2030, 4, 1, 9, 0, 0, TimeSpan.Zero), body.GetProperty("unlinked")[0].GetProperty("lastSeen").GetDateTimeOffset());
+    }
 }

@@ -38,6 +38,7 @@ else
         ? Directory.GetFiles(folder, "season-*.json").Where(f => !f.EndsWith(".expected.json", StringComparison.Ordinal)).Select(f => SeasonJson.Read(File.ReadAllText(f)))
         : [];
     builder.Services.AddSingleton<ISeasonStore>(new InMemorySeasonStore(seed));
+    builder.Services.AddSingleton<IVisitLog, InMemoryVisitLog>();
 }
 
 await builder.Build().RunAsync();

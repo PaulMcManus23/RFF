@@ -7,6 +7,8 @@ public sealed class RffDbContext(DbContextOptions<RffDbContext> options) : DbCon
 {
     public DbSet<PersonRow> People => Set<PersonRow>();
 
+    public DbSet<VisitorRow> Visitors => Set<VisitorRow>();
+
     public DbSet<SeasonRow> Seasons => Set<SeasonRow>();
 
     public DbSet<CoachRow> Coaches => Set<CoachRow>();
@@ -38,6 +40,12 @@ public sealed class RffDbContext(DbContextOptions<RffDbContext> options) : DbCon
             e.Property(p => p.Name).HasMaxLength(100);
             e.Property(p => p.Email).HasMaxLength(256);
             e.HasIndex(p => p.Email).IsUnique().HasFilter("[Email] IS NOT NULL");
+        });
+
+        modelBuilder.Entity<VisitorRow>(e =>
+        {
+            e.ToTable("Visitors").HasKey(v => v.Email);
+            e.Property(v => v.Email).HasMaxLength(256);
         });
 
         modelBuilder.Entity<SeasonRow>(e =>

@@ -17,7 +17,7 @@ public class LineupRulesTests
     {
         Rounds = [.. season.Rounds.Select(r => r with
         {
-            Matches = [.. r.Matches.Select(m => m with { HomeLineup = FromList(season, m.Home, m.HomeLineup), AwayLineup = FromList(season, m.Away, m.AwayLineup) })],
+            Matches = [.. r.Matches.Select(m => m with { HomeLineup = FromList(season, m.Home, m.HomeLineup), AwayLineup = FromList(season, m.Away!, m.AwayLineup) })],
         })],
     };
 

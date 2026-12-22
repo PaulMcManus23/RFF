@@ -39,8 +39,9 @@ internal sealed class LineupSheet(IReadOnlyList<Slot> slots)
         Total += Slots[index].Points ?? 0;
     }
 
-    public bool IsStarterAt(int index, Position position) =>
-        !Slots[index].Pos.IsEmergency() && Slots[index].Pos.Position() == position;
+    /// <summary>Whether the slot is a starter at the position, or any starter when it's null.</summary>
+    public bool IsStarterAt(int index, Position? position) =>
+        !Slots[index].Pos.IsEmergency() && (position is null || Slots[index].Pos.Position() == position);
 
     /// <summary>Records that an emergency stands in for the first starter at its position matching <paramref name="isOut"/>.</summary>
     public bool StandIn(int emergency, Func<int, bool> isOut)
@@ -66,7 +67,10 @@ internal sealed class LineupSheet(IReadOnlyList<Slot> slots)
         [.. Slots.Select((s, i) => new ScoredSlot(s, Counts[i], ReplacedBy[i], Replaces[i]))]);
 }
 
-/// <summary>Starters score; an emergency replaces the first starter in its position who did not play.</summary>
+/// <summary>
+/// Starters score; an emergency replaces the first starter in its position who did not play (or the
+/// first in any position, for <see cref="SlotCode.EA"/>).
+/// </summary>
 public sealed class EmergenciesScorer : ILineupScorer
 {
     public ScoredLineup Score(IReadOnlyList<Slot> slots)
@@ -94,7 +98,8 @@ public sealed class EmergenciesScorer : ILineupScorer
 
 /// <summary>
 /// At each position the top N scores count, where N is the number of starters there,
-/// from the starters plus that position's emergency. Ties go to the starter.
+/// from the starters plus that position's emergency. Ties go to the starter. An emergency for any
+/// position (<see cref="SlotCode.EA"/>) has no pool to be best of, so it never counts here.
 /// </summary>
 public sealed class BestOfScorer : ILineupScorer
 {

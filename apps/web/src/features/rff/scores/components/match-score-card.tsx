@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { CoachAvatar } from '../../components/coach-avatar'
 import type { MatchSideVm } from '../use-score-entry'
 
-type Props = { home: MatchSideVm; away: MatchSideVm; locked: boolean; isAdmin: boolean; entersStats: boolean }
+type Props = { home: MatchSideVm; away: MatchSideVm | null; locked: boolean; isAdmin: boolean; entersStats: boolean }
 type SlotVm = MatchSideVm['slots'][number]
 
 export function MatchScoreCard({ home, away, locked, isAdmin, entersStats }: Props) {
@@ -14,12 +14,12 @@ export function MatchScoreCard({ home, away, locked, isAdmin, entersStats }: Pro
     <Card className='gap-0 py-0'>
       <CardHeader className='flex flex-row items-center gap-3 border-b py-3'>
         <SideHeader side={home} />
-        <span className='text-xs text-muted-foreground'>v</span>
-        <SideHeader side={away} reverse />
+        <span className='text-xs text-muted-foreground'>{away ? 'v' : 'Bye'}</span>
+        {away && <SideHeader side={away} reverse />}
       </CardHeader>
       <CardContent className='grid gap-x-6 gap-y-4 p-4 sm:grid-cols-2 sm:[&>*]:min-w-0'>
         <SlotList side={home} locked={locked} isAdmin={isAdmin} entersStats={entersStats} />
-        <SlotList side={away} locked={locked} isAdmin={isAdmin} entersStats={entersStats} />
+        {away && <SlotList side={away} locked={locked} isAdmin={isAdmin} entersStats={entersStats} />}
       </CardContent>
     </Card>
   )

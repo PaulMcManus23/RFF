@@ -23,14 +23,17 @@ public enum SlotCode
     [JsonStringEnumMemberName("EM")] EM,
     [JsonStringEnumMemberName("ET")] ET,
     [JsonStringEnumMemberName("ER")] ER,
+
+    /// <summary>An emergency for any position (the 2020 rules had two).</summary>
+    [JsonStringEnumMemberName("EA")] EA,
 }
 
 public static class SlotCodes
 {
     public static bool IsEmergency(this SlotCode code) => code >= SlotCode.EF;
 
-    /// <summary>The position a slot plays: an emergency forward plays forward.</summary>
-    public static Position Position(this SlotCode code) => (Position)((int)code % 4);
+    /// <summary>The position a slot plays: an emergency forward plays forward. Null when it can cover any.</summary>
+    public static Position? Position(this SlotCode code) => code == SlotCode.EA ? null : (Position)((int)code % 4);
 }
 
 /// <summary>A stat a player records in a game. Each season sets what one is worth at each position.</summary>
@@ -88,7 +91,19 @@ public sealed record Slot(SlotCode Pos, string Player, string? Club, int? Points
     public bool Played => Points is not null && Dnp != true;
 }
 
-public sealed record Match(string Home, string Away, IReadOnlyList<Slot> HomeLineup, IReadOnlyList<Slot> AwayLineup);
+/// <summary>
+/// A game, or a bye when there is no away side: an odd number of coaches leaves one without an
+/// opponent. Their team still scores, for points for and score of the week.
+/// </summary>
+public sealed record Match(string Home, string? Away, IReadOnlyList<Slot> HomeLineup, IReadOnlyList<Slot> AwayLineup)
+{
+    [JsonIgnore]
+    public bool IsBye => Away is null;
+
+    /// <summary>The coaches with a team in it: one for a bye.</summary>
+    [JsonIgnore]
+    public IEnumerable<string> Coaches => Away is null ? [Home] : [Home, Away];
+}
 
 public sealed record Round([property: JsonPropertyName("round")] int Number, Stage Stage, string Name, IReadOnlyList<Match> Matches)
 {

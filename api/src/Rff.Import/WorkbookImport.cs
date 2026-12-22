@@ -27,22 +27,17 @@ public sealed record WorkbookSeason(Season Season, WorkbookFigures Expected, IRe
 /// <summary>
 /// Reads one season's league workbook (sheets R1 to the last round, finals sheets, Lists, Ladder,
 /// Results, Players, HONOUR ROLL and Highest Scores) into a completed season. From 2025: 21 rounds,
-/// 8 coaches and a top 4. In 2024: 18 rounds, 10 coaches and a top 5 with a "Final wk2" sheet.
+/// 8 coaches and a top 4. From 2021 to 2024: 18 rounds, 10 coaches and a top 5 with a "Final wk2" sheet.
+/// 2020: 12 rounds, 11 coaches with a bye each week, and two emergencies for any position.
 /// </summary>
 public static partial class WorkbookImport
 {
-    private const int SlotsPerTeam = 12;
     private const string RedFill = "FFFF0000";
 
-    /// <summary>Each match on a round sheet: the header row, the name column and the score column of each side.</summary>
-    private static readonly (Side Home, Side Away)[] Blocks =
-    [
-        (new(2, "B", "C"), new(2, "E", "F")),
-        (new(2, "I", "J"), new(2, "L", "M")),
-        (new(2, "P", "Q"), new(2, "S", "T")),
-        (new(17, "B", "C"), new(17, "E", "F")),
-        (new(17, "I", "J"), new(17, "L", "M")),
-    ];
+    private const string Bye = "Bye";
+
+    /// <summary>The Ladder sheet's stand-in for the bye.</summary>
+    private const string ByeOnLadder = "??";
 
     /// <param name="people">
     /// Coach names that belong to a person under another id, when a name is spelt differently from
@@ -56,8 +51,26 @@ public static partial class WorkbookImport
 
     private sealed record Side(int Row, string NameColumn, string ScoreColumn);
 
-    [GeneratedRegex(@"^(.*?)\s*\(([^)]+)\)$")]
+    /// <summary>The slots of a team, in the order every sheet lists them.</summary>
+    private static readonly SlotCode[] PositionEmergencies =
+    [
+        SlotCode.F, SlotCode.F, SlotCode.F, SlotCode.M, SlotCode.M, SlotCode.M,
+        SlotCode.T, SlotCode.R, SlotCode.EF, SlotCode.EM, SlotCode.ET, SlotCode.ER,
+    ];
+
+    /// <summary>The same in 2020, whose E1 and E2 cover any position.</summary>
+    private static readonly SlotCode[] AnyEmergencies = [.. PositionEmergencies[..8], SlotCode.EA, SlotCode.EA];
+
+    /// <summary>"Name (Club)", with an R or B after it for a rookie. The closing bracket is sometimes missing.</summary>
+    [GeneratedRegex(@"^(.*?)\s*\(([^()]+)(?:\)\s*[RB]?)?$", RegexOptions.IgnoreCase)]
     private static partial Regex PlayerAndClub();
+
+    [GeneratedRegex(@"\s*\(v?c\)", RegexOptions.IgnoreCase)]
+    private static partial Regex Captain();
+
+    /// <summary>A list row that holds a player: a pick number, or D1, D2… for a change.</summary>
+    [GeneratedRegex(@"^D?\d+$")]
+    private static partial Regex PickLabel();
 
     [GeneratedRegex(@"^R\d+$")]
     private static partial Regex RoundSheet();
@@ -70,14 +83,36 @@ public static partial class WorkbookImport
         private int emergenciesAgree;
         private int sides;
         private decimal? entryFee;
+        private readonly List<PoolPlayer> pool = Pool(workbook);
+        private readonly SlotCode[] slotOrder = Text(workbook.Worksheet("R1").Cell("A11")) == "E1" ? AnyEmergencies : PositionEmergencies;
 
-        private int RegularRounds => workbook.Worksheets.Count(s => RoundSheet().IsMatch(s.Name));
+        /// <summary>Each match on a round sheet: the header row, the name column and the score column of each side.</summary>
+        private (Side Home, Side Away)[] Blocks
+        {
+            get
+            {
+                // The second row of matches starts after the first's slots, its totals and a gap.
+                var second = 2 + slotOrder.Length + 3;
+                return
+                [
+                    (new(2, "B", "C"), new(2, "E", "F")),
+                    (new(2, "I", "J"), new(2, "L", "M")),
+                    (new(2, "P", "Q"), new(2, "S", "T")),
+                    (new(second, "B", "C"), new(second, "E", "F")),
+                    (new(second, "I", "J"), new(second, "L", "M")),
+                    (new(second, "P", "Q"), new(second, "S", "T")),
+                ];
+            }
+        }
+
+        /// <summary>The rounds played: 2020 has sheets for a full season but stopped at 12.</summary>
+        private int RegularRounds => workbook.Worksheets.Count(s => RoundSheet().IsMatch(s.Name) && Blocks.Any(b => Total(s, b.Home) > 0 || Total(s, b.Away) > 0));
 
         private bool TopFive => workbook.Worksheets.Contains("Final wk2");
 
         public WorkbookSeason Read()
         {
-            var games = LadderNames().Count() / 2;
+            var games = (LadderNames().Count() + 1) / 2;
             if (games > Blocks.Length)
             {
                 throw new InvalidOperationException($"A round sheet holds at most {Blocks.Length} matches; the ladder has {games * 2} coaches.");
@@ -105,12 +140,13 @@ public static partial class WorkbookImport
                     TeamScoring = scoring,
                     ScoreEntry = ScoreEntry.Points,
                     FinalsFormat = TopFive ? FinalsFormat.Top5 : FinalsFormat.Top4,
+                    Slots = slotOrder,
                     EntryFee = entryFee ?? CreateSeason.DefaultSettings.EntryFee,
                 },
                 coaches,
                 rounds,
                 lists,
-                Players(),
+                pool,
                 HonourRoll(),
                 Records(),
                 []);
@@ -119,36 +155,60 @@ public static partial class WorkbookImport
 
         private IEnumerable<Round> Finals()
         {
-            var grand = workbook.Worksheets.First(s => s.Name.StartsWith("GF", StringComparison.Ordinal));
-            var grandName = grand.Name.Split(" - ", 2) is [_, var name] ? $"{name.Trim()} {Roman(year - 2000)}" : "Grand final";
+            var grand = workbook.Worksheets.FirstOrDefault(s => s.Name.StartsWith("GF", StringComparison.Ordinal)) ?? workbook.Worksheet("Enchilada Bowl");
+            var grandName = grand.Name == "GF" ? "Grand final" : $"{grand.Name.Split(" - ", 2)[^1].Trim()} {Roman(year - 2000)}";
+            var prelim = workbook.Worksheet(workbook.Worksheets.Contains("Prelim Final") ? "Prelim Final" : "Final wk3");
             var round = RegularRounds;
             yield return new Round(++round, Stage.Finals1, "Finals week 1", Matches(workbook.Worksheet("Final wk1"), round, Blocks[..2]));
             if (TopFive)
             {
-                yield return new Round(++round, Stage.Finals2, "Finals week 2", Matches(workbook.Worksheet("Final wk2"), round, Blocks[..2]));
+                yield return new Round(++round, Stage.Finals2, "Finals week 2", Matches(workbook.Worksheet("Final wk2"), round, WeekTwoBlocks()));
             }
 
-            yield return new Round(++round, Stage.Prelim, "Preliminary final", Matches(workbook.Worksheet("Prelim Final"), round, Blocks[..1]));
+            yield return new Round(++round, Stage.Prelim, "Preliminary final", Matches(prelim, round, Blocks[..1]));
             yield return new Round(++round, Stage.Grand, grandName, Matches(grand, round, Blocks[..1]));
+        }
+
+        /// <summary>The top side's game first, whichever way round the sheet has them (2023 has it second).</summary>
+        private IEnumerable<(Side Home, Side Away)> WeekTwoBlocks()
+        {
+            var sheet = workbook.Worksheet("Final wk2");
+            var top = CoachId(LadderNames().First());
+            bool HasTop((Side Home, Side Away) b) =>
+                new[] { b.Home, b.Away }.Any(side => CoachId(Text(sheet.Cell($"{side.NameColumn}{side.Row}"))) == top);
+            return Blocks[..2].OrderByDescending(HasTop);
         }
 
         private List<Match> Matches(IXLWorksheet sheet, int round, IEnumerable<(Side Home, Side Away)> blocks) =>
             [.. blocks.Select((b, i) =>
             {
+                if (IsBye(sheet, b.Home) || IsBye(sheet, b.Away))
+                {
+                    var (coach, slots, total) = Team(sheet, IsBye(sheet, b.Home) ? b.Away : b.Home, round, i, "bye");
+                    matches.Add(new MatchFigures(round, i, total, 0));
+                    return new Match(coach, null, slots, []);
+                }
+
                 var (home, homeSlots, homeTotal) = Team(sheet, b.Home, round, i, "home");
                 var (away, awaySlots, awayTotal) = Team(sheet, b.Away, round, i, "away");
                 matches.Add(new MatchFigures(round, i, homeTotal, awayTotal));
                 return new Match(home, away, homeSlots, awaySlots);
             })];
 
+        /// <summary>A side with no coach: "Bye", or in one 2020 round a lookup that found nothing.</summary>
+        private static bool IsBye(IXLWorksheet sheet, Side side) =>
+            Text(sheet.Cell($"{side.NameColumn}{side.Row}")) is Bye or "#N/A";
+
+        private int Total(IXLWorksheet sheet, Side side) => (int)Number(sheet.Cell($"{side.ScoreColumn}{side.Row + slotOrder.Length + 1}"));
+
         private (string Coach, List<Slot> Slots, int Total) Team(IXLWorksheet sheet, Side side, int round, int match, string label)
         {
             var coach = CoachId(Text(sheet.Cell($"{side.NameColumn}{side.Row}")));
             var posColumn = XLHelper.GetColumnNumberFromLetter(side.NameColumn) - 1;
-            var slots = Enumerable.Range(side.Row + 1, SlotsPerTeam).Select(r =>
+            var slots = Enumerable.Range(side.Row + 1, slotOrder.Length).Select(r =>
             {
                 var (player, club) = Player(Text(sheet.Cell($"{side.NameColumn}{r}")));
-                var pos = Enum.Parse<SlotCode>(Text(sheet.Cell(r, posColumn)));
+                var pos = Text(sheet.Cell(r, posColumn)) is { Length: > 0 } code && code is not ("E1" or "E2") ? Enum.Parse<SlotCode>(code) : slotOrder[r - side.Row - 1];
                 var score = sheet.Cell($"{side.ScoreColumn}{r}").CachedValue;
                 return score.IsNumber
                     ? new Slot(pos, player, club, (int)score.GetNumber())
@@ -156,7 +216,7 @@ public static partial class WorkbookImport
                         ? new Slot(pos, player, club, null) { Dnp = true, Note = note }
                         : new Slot(pos, player, club, null);
             }).ToList();
-            var total = (int)Number(sheet.Cell($"{side.ScoreColumn}{side.Row + SlotsPerTeam + 1}"));
+            var total = Total(sheet, side);
 
             var bestOf = LineupScorers.Score(slots, TeamScoring.BestOf).Total == total;
             var emergencies = LineupScorers.Score(slots, TeamScoring.Emergencies).Total == total;
@@ -176,17 +236,24 @@ public static partial class WorkbookImport
             var sheet = workbook.Worksheet("Ladder");
             for (var r = 3; !sheet.Cell(r, 2).IsEmpty(); r++)
             {
-                yield return Text(sheet.Cell(r, 2));
+                if (Text(sheet.Cell(r, 2)) is var name and not ByeOnLadder)
+                {
+                    yield return name;
+                }
             }
         }
 
-        /// <summary>Each coach's list is a column headed with their name (other columns are the sheet's own notes).</summary>
+        /// <summary>
+        /// Each coach's list is a column headed with their name (other columns are the sheet's own
+        /// notes). In 2020 each has a second column, with a Y beside a delisted player.
+        /// </summary>
         private (Dictionary<string, IReadOnlyList<ListEntry>> Lists, List<string> Order) Lists(HashSet<string> coachIds)
         {
             var sheet = workbook.Worksheet("Lists");
             var lists = new Dictionary<string, IReadOnlyList<ListEntry>>();
             var order = new List<string>();
-            for (var c = 2; !sheet.Cell(2, c).IsEmpty(); c++)
+            var paired = Text(sheet.Cell(3, 3)) == "Delisted";
+            for (var c = 2; !sheet.Cell(2, c).IsEmpty(); c += paired ? 2 : 1)
             {
                 var name = Text(sheet.Cell(2, c));
                 if (!coachIds.Contains(CoachId(name)))
@@ -204,9 +271,14 @@ public static partial class WorkbookImport
                         continue;
                     }
 
-                    var (player, club) = Player(text);
                     var label = sheet.Cell(r, 1).CachedValue;
-                    var delisted = cell.Style.Fill.BackgroundColor is { ColorType: XLColorType.Color } fill && fill.Color.ToArgb().ToString("X8", CultureInfo.InvariantCulture) == RedFill;
+                    if (!PickLabel().IsMatch(label.ToString(CultureInfo.InvariantCulture).Trim()))
+                    {
+                        continue; // the 2021 and 2022 sheets list supplementary clubs under the players
+                    }
+
+                    var (player, club) = Player(text);
+                    var delisted = paired ? Text(sheet.Cell(r, c + 1)) == "Y" : cell.Style.Fill.BackgroundColor is { ColorType: XLColorType.Color } fill && fill.Color.ToArgb().ToString("X8", CultureInfo.InvariantCulture) == RedFill;
                     picks.Add(new ListEntry(label.IsNumber ? ((int)label.GetNumber()).ToString(CultureInfo.InvariantCulture) : label.ToString(CultureInfo.InvariantCulture).Trim(), player, club, label.IsText)
                     {
                         Delisted = delisted ? true : null,
@@ -224,21 +296,33 @@ public static partial class WorkbookImport
             var sheet = workbook.Worksheet("Ladder");
             var byResults = SowByResults();
             var hasDraftColumn = Text(sheet.Cell(2, 1)) == "Draft position";
+            var balanceColumn = Text(sheet.Cell(2, 18)) == "Balance" ? 18 : 19;
             var coaches = new List<Coach>();
             var ladder = new List<LadderFigures>();
             for (var r = 3; !sheet.Cell(r, 2).IsEmpty(); r++)
             {
                 decimal Get(int column) => (decimal)Number(sheet.Cell(r, column));
                 var name = Text(sheet.Cell(r, 2));
+                if (name == ByeOnLadder)
+                {
+                    continue;
+                }
+
                 var id = CoachId(name);
                 var draft = hasDraftColumn ? (int)Get(1) : listOrder.IndexOf(name) + 1;
-                coaches.Add(new Coach(id, id, name, draft, Get(14), Text(sheet.Cell(r, 20)) == "YES"));
-                if (entryFee is null && sheet.Cell(r, 15).CachedValue.IsNumber)
+                var owed = Get(14);
+                if (sheet.Cell(r, 15).CachedValue.IsNumber)
                 {
-                    entryFee = Get(15); // "This season": the entry fee ($100 in 2024, $125 from 2025)
+                    // "This season": the entry fee ($100 in 2024, $125 from 2025). A coach charged less
+                    // than the fee had already paid the rest, so that's carried over to them.
+                    entryFee ??= Get(15);
+                    owed += entryFee.Value - Get(15);
                 }
+
+                coaches.Add(new Coach(id, id, name, draft, owed, Text(sheet.Cell(r, 20)) == "YES"));
+
                 var sowByResults = Math.Round(byResults.GetValueOrDefault(id), 6);
-                var row = new LadderFigures(id, (int)Get(3), (int)Get(4), (int)Get(5), (int)Get(6), (int)Get(8), (int)Get(9), Get(11), Get(16), Get(17), Get(19), sowByResults);
+                var row = new LadderFigures(id, (int)Get(3), (int)Get(4), (int)Get(5), (int)Get(6), (int)Get(8), (int)Get(9), Get(11), Get(16), Get(17), Get(balanceColumn), sowByResults);
                 if (Math.Abs(sowByResults - row.Sow) > 0.000001m)
                 {
                     row = row with { Disputed = $"Ladder pays {row.Sow:0.0#} SOW, Results sheet awards {sowByResults:0.##}" };
@@ -251,17 +335,24 @@ public static partial class WorkbookImport
             return ([.. coaches.OrderBy(c => c.DraftPosition)], ladder);
         }
 
-        /// <summary>Score of the week as the Results sheet awards it (a tie splits it).</summary>
+        /// <summary>
+        /// Score of the week as the Results sheet awards it (a tie splits it). The 2020 sheet names no
+        /// winners, so there it's whoever has the sheet's highest score each round.
+        /// </summary>
         private Dictionary<string, decimal> SowByResults()
         {
             var sheet = workbook.Worksheet("Results");
-            var winners = sheet.RowsUsed().Skip(1)
-                .Where(row => !row.Cell(1).IsEmpty() && Text(row.Cell(10)) is { Length: > 0 })
-                .GroupBy(row => (int)Number(row.Cell(1)), row => CoachId(Text(row.Cell(10))));
+            var rows = sheet.RowsUsed().Skip(1).Where(row => !row.Cell(1).IsEmpty()).ToList();
+            var named = rows.Where(row => Text(row.Cell(10)).Length > 0).ToList();
+            var winners = named.Count > 0
+                ? named.GroupBy(row => Text(row.Cell(1)), row => CoachId(Text(row.Cell(10)))).Select(g => g.ToList())
+                : rows.SelectMany(row => new[] { (3, 11), (4, 12) }, (row, c) => (Round: Text(row.Cell(1)), Score: Number(row.Cell(c.Item1)), Coach: Text(row.Cell(c.Item2))))
+                    .Where(s => s.Score > 0)
+                    .GroupBy(s => s.Round)
+                    .Select(g => g.Where(s => s.Score == g.Max(x => x.Score)).Select(s => CoachId(s.Coach)).ToList());
             var shares = new Dictionary<string, decimal>();
-            foreach (var round in winners)
+            foreach (var names in winners)
             {
-                var names = round.ToList();
                 foreach (var name in names)
                 {
                     shares[name] = shares.GetValueOrDefault(name) + (1m / names.Count);
@@ -271,10 +362,15 @@ public static partial class WorkbookImport
             return shares;
         }
 
-        private List<PoolPlayer> Players() =>
-            [.. workbook.Worksheet("Players").RowsUsed().Skip(1)
-                .Where(row => Text(row.Cell(1)).Length > 0 && Text(row.Cell(2)).Length > 0)
-                .Select(row => new PoolPlayer(Text(row.Cell(1)), Club(Text(row.Cell(2)))))];
+        /// <summary>The Players sheet. The club is in the column headed Team (column 2 or 3).</summary>
+        private static List<PoolPlayer> Pool(XLWorkbook workbook)
+        {
+            var sheet = workbook.Worksheet("Players");
+            var team = Text(sheet.Cell(1, 3)) == "Team" ? 3 : 2;
+            return [.. sheet.RowsUsed().Skip(1)
+                .Where(row => Text(row.Cell(1)).Length > 0 && Text(row.Cell(team)).Length > 0)
+                .Select(row => new PoolPlayer(WithoutCaptaincy(Text(row.Cell(1))), Club(Text(row.Cell(team)))))];
+        }
 
         private List<HonourRollEntry> HonourRoll()
         {
@@ -316,8 +412,17 @@ public static partial class WorkbookImport
 
         private string CoachId(string name) => people.TryGetValue(name.Trim(), out var id) ? id : Setup.CoachIdFor(name);
 
-        private static (string Player, string? Club) Player(string text) =>
-            PlayerAndClub().Match(text) is { Success: true } m ? (m.Groups[1].Value.Trim(), Club(m.Groups[2].Value)) : (text, null);
+        private (string Player, string? Club) Player(string text)
+        {
+            var name = WithoutCaptaincy(text);
+            return PlayerAndClub().Match(name) is { Success: true } m ? (m.Groups[1].Value.Trim(), Club(m.Groups[2].Value)) : (name, OnlyClubOf(name));
+        }
+
+        /// <summary>A player typed without a club takes the pool's, when just one player has the name.</summary>
+        private string? OnlyClubOf(string player) =>
+            pool.Where(p => string.Equals(p.Player, player, StringComparison.OrdinalIgnoreCase)).ToList() is [var only] ? only.Club : null;
+
+        private static string WithoutCaptaincy(string text) => Captain().Replace(text, "").Trim();
 
         private static string Club(string raw) =>
             AflImport.ClubCode(raw) ?? throw new FormatException($"Unknown club '{raw}'.");

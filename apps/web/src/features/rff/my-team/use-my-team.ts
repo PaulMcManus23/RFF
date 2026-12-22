@@ -37,7 +37,7 @@ const groups: { title: string; codes: SlotCode[]; wide: boolean; description: st
   { title: 'Starting eight', codes: ['F', 'M', 'T', 'R'], wide: true, description: 'Three forwards, three mids, a tackler and a ruck.' },
   {
     title: 'Emergencies',
-    codes: ['EF', 'EM', 'ET', 'ER'],
+    codes: ['EF', 'EM', 'ET', 'ER', 'EA'],
     wide: false,
     description: 'Optional. They cover a starter in the same position.',
   },

@@ -2,14 +2,16 @@ namespace Rff.Domain.Scoring;
 
 public sealed record MatchResult(Match Match, int HomeTotal, int AwayTotal)
 {
-    /// <summary>Both teams have a score. A side with no scores yet makes the match incomplete.</summary>
-    public bool Complete => HomeTotal > 0 && AwayTotal > 0;
+    /// <summary>Every team in it has a score. A side with no scores yet makes the match incomplete.</summary>
+    public bool Complete => HomeTotal > 0 && (Match.IsBye || AwayTotal > 0);
 
-    public bool Draw => Complete && HomeTotal == AwayTotal;
+    public bool Draw => Complete && !Match.IsBye && HomeTotal == AwayTotal;
 
-    public string? Winner => Complete && !Draw ? (HomeTotal > AwayTotal ? Match.Home : Match.Away) : null;
+    public string? Winner => Decided ? (HomeTotal > AwayTotal ? Match.Home : Match.Away) : null;
 
-    public string? Loser => Complete && !Draw ? (HomeTotal > AwayTotal ? Match.Away : Match.Home) : null;
+    public string? Loser => Decided ? (HomeTotal > AwayTotal ? Match.Away : Match.Home) : null;
+
+    private bool Decided => Complete && !Draw && !Match.IsBye;
 }
 
 /// <summary>A share of one round's score-of-the-week prize. Ties split it.</summary>
@@ -22,13 +24,13 @@ public static class Results
         LineupScorers.Score(match.HomeLineup, scoring).Total,
         LineupScorers.Score(match.AwayLineup, scoring).Total);
 
-    /// <summary>Highest score of the round, from every team. Ties share the prize.</summary>
+    /// <summary>Highest score of the round, from every team, a bye included. Ties share the prize.</summary>
     public static IReadOnlyList<SowShare> ScoreOfTheWeek(Round round, TeamScoring scoring)
     {
         var scores = round.Matches
             .Select(m => Of(m, scoring))
             .Where(r => r.Complete)
-            .SelectMany(r => new[] { (Coach: r.Match.Home, Score: r.HomeTotal), (Coach: r.Match.Away, Score: r.AwayTotal) })
+            .SelectMany(r => r.Match.Coaches.Zip([r.HomeTotal, r.AwayTotal], (coach, score) => (Coach: coach, Score: score)))
             .ToList();
         if (scores.Count == 0)
         {

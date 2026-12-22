@@ -13,15 +13,26 @@ public sealed record MySeason(int Year, SeasonStatus Status, string? CoachId, bo
 /// <summary>A season in the list the app's season switcher shows.</summary>
 public sealed record SeasonSummary(int Year, SeasonStatus Status);
 
+/// <summary>When a coach last opened the app, and how many times they have.</summary>
+public sealed record CoachVisits(string CoachId, DateTimeOffset LastSeen, int Visits);
+
+/// <summary>Someone who signed in but isn't linked to a coach: perhaps a coach using another email.</summary>
+public sealed record UnlinkedVisits(string Email, DateTimeOffset LastSeen, int Visits);
+
+/// <summary>Who has opened the app: a season's coaches, and sign-ins that aren't linked to anyone.</summary>
+public sealed record SeasonVisits(IReadOnlyList<CoachVisits> Coaches, IReadOnlyList<UnlinkedVisits> Unlinked);
+
 public sealed record ImportPreview(ImportDiff Diff, IReadOnlyList<ImportError> Errors, IReadOnlyList<PoolPlayer> Rows);
 
 /// <summary>
 /// The API's one entry point to the league: checks who may do what, runs the pure season commands,
 /// stamps the activity log and saves.
 /// </summary>
-public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptions<LeagueOptions> options, ILiveUpdates? live = null)
+public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptions<LeagueOptions> options, ILiveUpdates? live = null, IVisitLog? visits = null)
 {
     private readonly ILiveUpdates live = live ?? NoLiveUpdates.Instance;
+
+    private readonly IVisitLog visits = visits ?? new InMemoryVisitLog();
 
     private LeagueOptions Options => options.Value;
 
@@ -33,9 +44,15 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
         return await live.ConnectAsync(user, cancellationToken) ?? throw new NotFoundException("Live updates aren't set up.");
     }
 
+    /// <summary>Who the person is in each season. The app asks once each time it opens, so this is also a visit.</summary>
     public async Task<Profile> ProfileAsync(LeagueUser user, CancellationToken cancellationToken)
     {
         var member = await IsMemberAsync(user, cancellationToken);
+        if (!user.IsAgent)
+        {
+            await visits.RecordAsync(user.Email, member, clock.GetUtcNow(), cancellationToken);
+        }
+
         var seasons = new List<MySeason>();
         if (member)
         {
@@ -71,6 +88,24 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
         await RequireMemberAsync(user, cancellationToken);
         var stored = await LoadAsync(year, cancellationToken);
         return LeagueAccess.For(stored.Season, user, Options).Visible();
+    }
+
+    /// <summary>Who has opened the app, for the season's admins (it shows sign-in emails, so not for assistants).</summary>
+    public async Task<SeasonVisits> VisitsAsync(int year, LeagueUser user, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var season = (await LoadAsync(year, cancellationToken)).Season;
+        if (user.IsAgent || !LeagueAccess.For(season, user, Options).IsAdmin)
+        {
+            throw new ForbiddenException("Only an admin can do that.");
+        }
+
+        var all = await visits.ListAsync(cancellationToken);
+        return new SeasonVisits(
+            [.. season.Coaches.SelectMany(c => all.Where(v => LeagueAccess.SameEmail(v.Email, c.Email)).Select(v => new CoachVisits(c.Id, v.LastSeen, v.Visits)))],
+            [.. all.Where(v => !v.Linked && !Options.AdminEmails.Any(e => LeagueAccess.SameEmail(e, v.Email)))
+                .OrderByDescending(v => v.LastSeen)
+                .Select(v => new UnlinkedVisits(v.Email, v.LastSeen, v.Visits))]);
     }
 
     /// <summary>Runs one command against a season and saves it.</summary>

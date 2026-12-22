@@ -85,6 +85,20 @@ public static partial class AflImport
         ["WB"] = "WBD",
         ["FOOTSCRAY"] = "WBD",
 
+        // Nicknames (the 2021 workbook)
+        ["BLUES"] = "CAR",
+        ["MAGPIES"] = "COL",
+        ["PIES"] = "COL",
+        ["BOMBERS"] = "ESS",
+        ["DOCKERS"] = "FRE",
+        ["CATS"] = "GEE",
+        ["HAWKS"] = "HAW",
+        ["DEES"] = "MEL",
+        ["DEMONS"] = "MEL",
+        ["KANGAS"] = "NTH",
+        ["POWER"] = "PTA",
+        ["TIGERS"] = "RIC",
+        ["SAINTS"] = "STK",
         // Short names (the 2024 workbook).
         ["ADEL"] = "ADE",
         ["BRIS"] = "BRI",

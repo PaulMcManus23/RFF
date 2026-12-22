@@ -31,12 +31,33 @@ export function AdminCoachesPage() {
       </Card>
 
       <div className='mt-4 grid gap-4 md:grid-cols-2'>
+        {vm.unlinked.length > 0 && (
+          <Card className='md:col-span-2'>
+            <CardHeader>
+              <CardTitle>Signed in, not linked</CardTitle>
+              <CardDescription>
+                These people signed in but aren't linked to a coach, so they can't see the league. If one is a coach, link
+                this email to them.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ul className='grid gap-2 text-sm'>
+                {vm.unlinked.map((u) => (
+                  <li key={u.email} className='flex flex-wrap justify-between gap-x-4'>
+                    <span className='font-medium break-all'>{u.email}</span>
+                    <span className='text-muted-foreground'>{u.seen}</span>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        )}
         <Card>
           <CardHeader>
             <CardTitle>Signing in</CardTitle>
             <CardDescription>
-              Coaches sign in with Microsoft, Google or an email code. Linking an email here ties that sign-in to the
-              coach. Emails stay in Azure, never in the code repo.
+              Coaches sign in with a Microsoft account. Linking its email here ties that sign-in to the coach in
+              every season. Emails stay in Azure, never in the code repo.
             </CardDescription>
           </CardHeader>
         </Card>

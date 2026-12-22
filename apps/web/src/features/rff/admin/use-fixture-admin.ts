@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
 import { CommandError } from '@/lib/rff/command'
-import { coachName } from '@/lib/rff/compute'
+import { matchLabel } from '@/lib/rff/compute'
 import { finalsFormat } from '@/lib/rff/finals'
 import { aflRoundOf, defaultFinalName, fixtureFixed, fixtureSummary, type Lockout, MAX_ROUNDS, nextFinalsStage, unfinishedRound } from '@/lib/rff/fixture'
 import { isUnderWay } from '@/lib/rff/seasons'
@@ -47,7 +47,6 @@ export function toLocalInput(iso: string | undefined): string {
 /** A datetime-local value (the admin's own time zone) as an ISO time; empty clears it. */
 export const fromLocalInput = (value: string): string | null => (value ? new Date(value).toISOString() : null)
 
-const WEEK = 7 * 24 * 60 * 60 * 1000
 
 type RoundTimes = { aflRound: number; locksAt: string }
 
@@ -56,15 +55,16 @@ type RoundTimes = { aflRound: number; locksAt: string }
  * has one. AFL rounds don't all start on the same night, so the admin checks and adjusts.
  */
 export function fillWeekly(times: RoundTimes[]): RoundTimes[] {
-  let last: number | null = null
+  let last: Date | null = null
   return times.map((t) => {
     if (t.locksAt) {
-      last = new Date(t.locksAt).getTime()
+      last = new Date(t.locksAt)
       return t
     }
     if (last === null) return t
-    last += WEEK
-    return { ...t, locksAt: toLocalInput(new Date(last).toISOString()) }
+    // Calendar days, not hours: the lockout keeps its local time when daylight saving changes.
+    last.setDate(last.getDate() + 7)
+    return { ...t, locksAt: toLocalInput(last.toISOString()) }
   })
 }
 
@@ -86,10 +86,9 @@ export function useFixtureAdmin() {
   const count = rounds ?? (regular.length || DEFAULT_ROUNDS)
   const coaches = season.coaches.length
   const fixed = fixtureFixed(season)
-  const evenCoaches = coaches >= 2 && coaches % 2 === 0
   const next = nextFinal(season)
   const name = finalName ?? (next.stage ? defaultFinalName(next.stage) : '')
-  const games = (r: Round) => r.matches.map((m, i) => ({ key: i, label: `${coachName(season, m.home)} v ${coachName(season, m.away)}` }))
+  const games = (r: Round) => r.matches.map((m, i) => ({ key: i, label: matchLabel(season, m) }))
   const saved = (r: Round): RoundTimes => ({ aflRound: aflRoundOf(r), locksAt: toLocalInput(r.locksAt) })
   const timesOf = (r: Round) => times[r.round] ?? saved(r)
   const setTime = (r: Round, patch: Partial<RoundTimes>) => setTimes({ ...times, [r.round]: { ...timesOf(r), ...patch } })
@@ -121,7 +120,7 @@ export function useFixtureAdmin() {
         : regular.length
           ? 'Remaking the fixture replaces the draw, and any teams already named for it.'
           : 'Everyone plays everyone in turn. You can remake it until the season starts.',
-      canMake: !fixed && evenCoaches && !make.isPending,
+      canMake: !fixed && coaches >= 2 && !make.isPending,
       makeLabel: regular.length ? 'Remake fixture' : 'Make fixture',
       make: async () => {
         try {

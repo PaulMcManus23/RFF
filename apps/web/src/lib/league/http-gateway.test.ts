@@ -32,6 +32,14 @@ describe('http gateway', () => {
     expect(init?.headers).toMatchObject({ 'x-test': '1' })
   })
 
+  it('reads who has opened the app', async () => {
+    const visits = { coaches: [{ coachId: 'alex', lastSeen: '2030-04-01T09:00:00+00:00', visits: 2 }], unlinked: [] }
+    const { send, gateway } = gatewayWith(ok(visits))
+
+    expect(await gateway.getVisits(2030)).toEqual(visits)
+    expect(send.mock.calls[0][0]).toBe('/api/seasons/2030/visits')
+  })
+
   it('sends commands as JSON to the matching endpoint', async () => {
     const { send, gateway } = gatewayWith(ok(demoSeason))
 

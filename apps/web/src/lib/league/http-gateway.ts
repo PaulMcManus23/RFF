@@ -1,7 +1,7 @@
 import { fromJson } from '@/lib/rff/season-json'
 import type { SeasonSummary } from '@/lib/rff/seasons'
 import type { Season } from '@/lib/rff/types'
-import type { LeagueGateway } from './gateway'
+import type { LeagueGateway, SeasonVisits } from './gateway'
 import { watchSeasons } from './live-connection'
 
 /** What the API said went wrong, with its HTTP status (400 broken rule, 403 not allowed, 409 conflict...). */
@@ -67,13 +67,14 @@ export function createHttpGateway({
     return (await res.json()) as T
   }
   const season = (year: number, path = '') => `/seasons/${year}${path}`
-  // Every call but listSeasons returns a season, sent with its nulls left out.
+  // Every call but listSeasons and getVisits returns a season, sent with its nulls left out.
   const seasonCall = async (method: string, path: string, body?: unknown) =>
     fromJson(await call<Season>(method, path, body))
 
   return {
     listSeasons: () => call<SeasonSummary[]>('GET', '/seasons'),
     getSeason: (y) => seasonCall('GET', season(y)),
+    getVisits: (y) => call<SeasonVisits>('GET', season(y, '/visits')),
     changeList: (y, change) =>
       seasonCall('POST', season(y, '/list-changes'), change),
     submitLineup: (y, lineup) =>
