@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Link2, MoreHorizontal } from 'lucide-react'
+import { ArrowDown, ArrowUp, Link2, MoreHorizontal, Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -67,6 +67,9 @@ export function CoachesTable({ rows, inSetup, removeLabel }: Props) {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align='end'>
+                  <DropdownMenuItem onClick={r.rename}>
+                    <Pencil /> Rename
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={r.link}>
                     <Link2 /> {r.linkLabel}
                   </DropdownMenuItem>

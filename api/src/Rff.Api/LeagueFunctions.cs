@@ -94,6 +94,15 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/coaches")] HttpRequest request, int year, CancellationToken cancellationToken) =>
         Run<AddCoach>(request, year, coach => coach, cancellationToken);
 
+    [Function("RenameCoach")]
+    public Task<IActionResult> RenameCoachAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/coaches/{coachId}/name")] HttpRequest request, int year, string coachId, CancellationToken cancellationToken) =>
+        Handle(request, async user =>
+        {
+            var body = await ApiResults.BodyAsync<RenameBody>(request, cancellationToken);
+            return ApiResults.Json(await league.RenameCoachAsync(year, user, coachId, body.Name, cancellationToken));
+        });
+
     [Function("RemoveCoach")]
     public Task<IActionResult> RemoveCoachAsync(
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "seasons/{year:int}/coaches/{coachId}")] HttpRequest request, int year, string coachId, CancellationToken cancellationToken) =>
@@ -152,3 +161,6 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
     private Task<IActionResult> Handle(HttpRequest request, Func<LeagueUser, Task<IActionResult>> work) =>
         endpoint.HandleAsync(request, work);
 }
+
+/// <summary>The body of a coach rename.</summary>
+public sealed record RenameBody(string Name);

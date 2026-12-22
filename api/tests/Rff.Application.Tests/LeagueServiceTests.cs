@@ -35,6 +35,49 @@ public class LeagueServiceTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    /// <summary>The 2030 season and a later one, with Alex in the history of both.</summary>
+    private static InMemorySeasonStore TwoSeasons()
+    {
+        var first = TestSeason.Build() with { HonourRoll = [new(2029, "Alex", "Billie")] };
+        first = first with { Coaches = [.. first.Coaches.Select(c => c.Id == "billie" ? c with { IsAdmin = true } : c)] };
+        var second = TestSeason.Setup() with { HonourRoll = [new(2029, "Alex", "Billie"), new(2030, "Billie", "Alex")], Records = [new("5", 2030, "Alex", 260)] };
+        return new InMemorySeasonStore([first, second]);
+    }
+
+    [Fact]
+    public async Task A_rename_reaches_every_season_and_its_history()
+    {
+        var seasons = TwoSeasons();
+        var league = new LeagueService(seasons, clock, Options.Create(new LeagueOptions { AdminEmails = [Owner.Email] }));
+
+        var viewed = await league.RenameCoachAsync(2030, Owner, "alex", "Alexander", Ct);
+
+        Assert.Equal("Alexander", viewed.Coaches.Single(c => c.Id == "alex").Name);
+        Assert.Equal(new AuditEntry(clock.GetUtcNow(), "Owner", AuditAction.Coaches, "Alex renamed Alexander"), viewed.Audit[0]);
+        var later = (await seasons.GetAsync(2031, Ct))!.Season;
+        Assert.Equal("Alexander", later.Coaches.Single(c => c.Id == "alex").Name);
+        Assert.Equal(["Alexander", "Billie"], later.HonourRoll.Select(h => h.Winner));
+        Assert.Equal("Alexander", later.HonourRoll[1].RunnerUp);
+        Assert.Equal("Alexander", later.Records[0].Coach);
+    }
+
+    [Fact]
+    public async Task A_rename_saves_nothing_unless_every_season_takes_it()
+    {
+        var seasons = TwoSeasons();
+        var league = new LeagueService(seasons, clock, Options.Create(new LeagueOptions()));
+        var billie = new LeagueUser(Billie.Email, "Billie");
+        var first = (await seasons.GetAsync(2030, Ct))!.Season;
+        await seasons.SaveAsync((await seasons.GetAsync(2030, Ct))!, first with { Coaches = [.. first.Coaches.Select(c => c.Id == "billie" ? c with { Email = Billie.Email } : c)] }, Ct);
+
+        // Billie is an admin of 2030 only, and Alex is in 2031 too.
+        var refused = await Assert.ThrowsAsync<ForbiddenException>(() => league.RenameCoachAsync(2030, billie, "alex", "Alexander", Ct));
+        Assert.Contains("2031", refused.Message, StringComparison.Ordinal);
+        await Assert.ThrowsAsync<CommandException>(() => league.RenameCoachAsync(2030, billie, "alex", "Casey", Ct));
+
+        Assert.Equal("Alex", (await seasons.GetAsync(2030, Ct))!.Season.Coaches.Single(c => c.Id == "alex").Name);
+    }
+
     [Fact]
     public async Task Only_league_members_can_read()
     {

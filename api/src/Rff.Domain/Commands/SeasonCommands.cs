@@ -138,6 +138,46 @@ public sealed record RemoveCoach(string CoachId) : ISeasonCommand
     }
 }
 
+/// <summary>
+/// A person's new name, in one season: their coach, and the honour roll and records, which keep
+/// names as text. <paramref name="OldNames"/> is every name the person has had in any season. A
+/// rename runs on every season (<c>LeagueService.RenameCoachAsync</c>); parts with nothing to
+/// change stay the same objects, so <see cref="Touches"/> says whether a season changed at all.
+/// </summary>
+public sealed record RenameCoach(string PersonId, string Name, IReadOnlyList<string> OldNames) : ISeasonCommand
+{
+    public CommandResult Apply(Season season)
+    {
+        var name = Name.Trim();
+        if (name.Length == 0)
+        {
+            throw new CommandException("A coach needs a name.");
+        }
+
+        if (season.Coaches.Any(c => c.PersonId != PersonId && string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new CommandException($"{name} is already a coach in {season.Year}.");
+        }
+
+        bool Old(string? n) => n is not null && n != name && OldNames.Contains(n);
+        var coaches = season.Coaches.Any(c => c.PersonId == PersonId && c.Name != name)
+            ? [.. season.Coaches.Select(c => c.PersonId == PersonId ? c with { Name = name } : c)]
+            : season.Coaches;
+        var honourRoll = season.HonourRoll.Any(h => Old(h.Winner) || Old(h.RunnerUp))
+            ? [.. season.HonourRoll.Select(h => h with { Winner = Old(h.Winner) ? name : h.Winner, RunnerUp = Old(h.RunnerUp) ? name : h.RunnerUp })]
+            : season.HonourRoll;
+        var records = season.Records.Any(r => Old(r.Coach))
+            ? [.. season.Records.Select(r => Old(r.Coach) ? r with { Coach = name } : r)]
+            : season.Records;
+        var was = season.Coaches.FirstOrDefault(c => c.PersonId == PersonId)?.Name ?? OldNames.FirstOrDefault(n => n != name) ?? name;
+        return new(season with { Coaches = coaches, HonourRoll = honourRoll, Records = records }, AuditAction.Coaches, $"{was} renamed {name}");
+    }
+
+    /// <summary>Whether the rename changed anything in this season.</summary>
+    public static bool Touches(Season before, Season after) =>
+        !ReferenceEquals(before.Coaches, after.Coaches) || !ReferenceEquals(before.HonourRoll, after.HonourRoll) || !ReferenceEquals(before.Records, after.Records);
+}
+
 /// <summary><paramref name="Order"/> is every coach id, first pick first.</summary>
 public sealed record SetDraftOrder(IReadOnlyList<string> Order) : ISeasonCommand
 {

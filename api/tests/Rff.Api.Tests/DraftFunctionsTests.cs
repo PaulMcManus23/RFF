@@ -95,6 +95,16 @@ public class DraftFunctionsTests
     }
 
     [Fact]
+    public async Task An_admin_renames_a_coach()
+    {
+        var rename = JsonSerializer.Serialize(new { name = "Billie Jean" });
+        Assert.Equal(403, Read(await functions.RenameCoachAsync(Request(BillieEmail, rename), 2031, "billie", Ct)).Status);
+        var (status, body) = Read(await functions.RenameCoachAsync(Request(AlexEmail, rename), 2031, "billie", Ct));
+        Assert.Equal(200, status);
+        Assert.Contains(body.GetProperty("coaches").EnumerateArray(), c => c.GetProperty("name").GetString() == "Billie Jean");
+    }
+
+    [Fact]
     public async Task Negotiate_says_when_live_updates_are_not_set_up()
     {
         var live = new LiveFunctions(service, new StaticWebAppsSignIn());

@@ -203,6 +203,16 @@ export const AdminCoaches: Story = {
   name: 'Admin coaches',
   render: () => <AdminCoachesPage />,
 }
+export const AdminCoachesRenameDialog: Story = {
+  name: 'Admin coaches rename dialog',
+  parameters: { path: '/admin/coaches' },
+  render: () => <AdminCoachesPage />,
+  play: async ({ canvas, userEvent }) => {
+    const [first] = await canvas.findAllByRole('button', { name: /^Actions for / })
+    await userEvent.click(first)
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }))
+  },
+}
 export const AdminCoachesRemoveDialog: Story = {
   name: 'Admin coaches remove dialog',
   // While the season is set up, after the fixture was made: removing a coach clears it.

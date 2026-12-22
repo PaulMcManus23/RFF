@@ -38,10 +38,13 @@ export function createPreviewGateway({
     if (!seasons.has(year)) seasons.set(year, await load(year))
     return seasons.get(year)!
   }
+  const allYears = async () => [...new Set([...(await years()), ...seasons.keys()])].sort((a, b) => a - b)
   // Like the API: the command runs at one moment, which is also when the log says it happened.
   const run = async (year: number, command: (s: Season, at: Date) => CommandResult) => {
     const at = now()
-    const { season, action, detail } = command(await get(year), at)
+    return save(command(await get(year), at), at)
+  }
+  const save = ({ season, action, detail }: CommandResult, at: Date) => {
     const saved: Season = {
       ...season,
       audit: [
@@ -56,8 +59,7 @@ export function createPreviewGateway({
 
   return {
     listSeasons: async () => {
-      const all = [...new Set([...(await years()), ...seasons.keys()])].sort((a, b) => a - b)
-      return Promise.all(all.map(async (year) => ({ year, status: (await get(year)).status })))
+      return Promise.all((await allYears()).map(async (year) => ({ year, status: (await get(year)).status })))
     },
     getSeason: get,
     getVisits: async () => visits,
@@ -75,6 +77,19 @@ export function createPreviewGateway({
     updateCoach: (y, id, patch) =>
       run(y, (s) => commands.updateCoach(s, id, patch)),
     addCoach: (y, name) => run(y, (s) => commands.addCoach(s, name)),
+    // Like the API: every season is checked before any changes.
+    renameCoach: async (y, id, name) => {
+      const coach = (await get(y)).coaches.find((c) => c.id === id)
+      if (!coach) throw new commands.CommandError('No such coach.')
+      const all = await Promise.all((await allYears()).map(get))
+      const oldNames = [...new Set(all.flatMap((s) => s.coaches).filter((c) => c.personId === coach.personId).map((c) => c.name))]
+      const at = now()
+      const changed = all
+        .map((s) => ({ before: s, result: commands.renameCoach(s, coach.personId, name, oldNames) }))
+        .filter(({ before, result }) => commands.renameTouches(before, result.season))
+      changed.forEach(({ result }) => save(result, at))
+      return get(y)
+    },
     removeCoach: (y, id) => run(y, (s) => commands.removeCoach(s, id)),
     setDraftOrder: (y, order) =>
       run(y, (s) => commands.setDraftOrder(s, order)),

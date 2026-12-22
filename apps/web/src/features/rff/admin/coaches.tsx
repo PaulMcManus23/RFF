@@ -3,7 +3,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { PageShell } from '../components/page-shell'
-import { AddCoachDialog, LinkSignInDialog } from './components/coach-dialogs'
+import { AddCoachDialog, LinkSignInDialog, RenameCoachDialog } from './components/coach-dialogs'
 import { CoachesTable } from './components/coaches-table'
 import { useCoachesAdmin } from './use-coaches-admin'
 
@@ -72,6 +72,7 @@ export function AdminCoachesPage() {
 
       <LinkSignInDialog dialog={vm.linkDialog} />
       <AddCoachDialog dialog={vm.addDialog} />
+      <RenameCoachDialog dialog={vm.renameDialog} />
       <ConfirmDialog
         open={vm.removeDialog.open}
         onOpenChange={vm.removeDialog.close}

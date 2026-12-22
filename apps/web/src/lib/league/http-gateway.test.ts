@@ -96,6 +96,14 @@ describe('http gateway', () => {
       { paid: true },
     ],
     [
+      'renameCoach',
+      (g: ReturnType<typeof createHttpGateway>) =>
+        g.renameCoach(2030, 'a b', 'Alexander'),
+      'PUT',
+      '/api/seasons/2030/coaches/a%20b/name',
+      { name: 'Alexander' },
+    ],
+    [
       'createSeason',
       (g: ReturnType<typeof createHttpGateway>) =>
         g.createSeason(2030, {

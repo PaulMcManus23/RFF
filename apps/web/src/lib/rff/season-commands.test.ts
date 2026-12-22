@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { demoSeason } from '@/test-fixtures/demo-season'
 import { demoSetupSeason } from '@/test-fixtures/demo-draft'
-import { addCoach, CommandError, createSeason, removeCoach, saveScores, saveSettings, setDraftOrder, setRoundLock, updateCoach } from './season-commands'
+import { addCoach, CommandError, createSeason, removeCoach, renameCoach, renameTouches, saveScores, saveSettings, setDraftOrder, setRoundLock, updateCoach } from './season-commands'
 
 const setup = { ...demoSeason, status: 'setup' as const }
 
@@ -44,6 +44,27 @@ describe('season commands', () => {
     expect(() => removeCoach(admin, 'alex')).toThrow(/only admin/)
     const two = { ...admin, coaches: admin.coaches.map((c) => ({ ...c, isAdmin: c.isAdmin || c.id === 'billie' })) }
     expect(removeCoach(two, 'alex').season.coaches).toHaveLength(before.coaches.length - 1)
+  })
+
+  it('renames a coach, and their name in the honour roll and records', () => {
+    const before = {
+      ...demoSeason,
+      honourRoll: [{ year: 2028, winner: 'Alex', runnerUp: 'Billie' }, { year: 2029, winner: 'Al', runnerUp: null }],
+      records: [{ round: '3', year: 2028, coach: 'Al', score: 250 }, { round: '4', year: 2029, coach: 'Casey', score: 240 }],
+    }
+    const { season, detail } = renameCoach(before, 'alex', ' Alexander ', ['Alex', 'Al'])
+    expect(season.coaches.find((c) => c.id === 'alex')?.name).toBe('Alexander')
+    expect(season.honourRoll.map((h) => [h.winner, h.runnerUp])).toEqual([['Alexander', 'Billie'], ['Alexander', null]])
+    expect(season.records.map((r) => r.coach)).toEqual(['Alexander', 'Casey'])
+    expect(season.records[1]).toBe(before.records[1])
+    expect(detail).toBe('Alex renamed Alexander')
+    expect(renameTouches(before, season)).toBe(true)
+  })
+
+  it('leaves a season the person is not in untouched, and needs a name free in each', () => {
+    expect(renameTouches(demoSeason, renameCoach(demoSeason, 'someone-else', 'Sam', ['Samuel']).season)).toBe(false)
+    expect(() => renameCoach(demoSeason, 'alex', 'billie', ['Alex'])).toThrow(/already a coach/)
+    expect(() => renameCoach(demoSeason, 'alex', ' ', ['Alex'])).toThrow(CommandError)
   })
 
   it('sets a full draft order', () => {

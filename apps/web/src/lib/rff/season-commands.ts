@@ -108,6 +108,35 @@ export function removeCoach(season: Season, coachId: string): CommandResult {
   }
 }
 
+/**
+ * A person's new name, in one season: their coach, and the honour roll and records, which keep
+ * names as text. `oldNames` is every name the person has had in any season. A rename runs on every
+ * season (the gateway does that); parts with nothing to change stay the same objects, so
+ * `renameTouches` says whether a season changed at all.
+ */
+export function renameCoach(season: Season, personId: string, name: string, oldNames: string[]): CommandResult {
+  const next = name.trim()
+  if (!next) throw new CommandError('A coach needs a name.')
+  if (season.coaches.some((c) => c.personId !== personId && c.name.toLowerCase() === next.toLowerCase()))
+    throw new CommandError(`${next} is already a coach in ${season.season}.`)
+  const old = (n: string | null) => n !== null && n !== next && oldNames.includes(n)
+  const coaches = season.coaches.some((c) => c.personId === personId && c.name !== next)
+    ? season.coaches.map((c) => (c.personId === personId ? { ...c, name: next } : c))
+    : season.coaches
+  const honourRoll = season.honourRoll.some((h) => old(h.winner) || old(h.runnerUp))
+    ? season.honourRoll.map((h) => ({ ...h, winner: old(h.winner) ? next : h.winner, runnerUp: old(h.runnerUp) ? next : h.runnerUp }))
+    : season.honourRoll
+  const records = season.records.some((r) => old(r.coach))
+    ? season.records.map((r) => (old(r.coach) ? { ...r, coach: next } : r))
+    : season.records
+  const was = season.coaches.find((c) => c.personId === personId)?.name ?? oldNames.find((n) => n !== next) ?? next
+  return { season: { ...season, coaches, honourRoll, records }, action: 'coaches', detail: `${was} renamed ${next}` }
+}
+
+/** Whether a rename changed anything in this season. */
+export const renameTouches = (before: Season, after: Season) =>
+  before.coaches !== after.coaches || before.honourRoll !== after.honourRoll || before.records !== after.records
+
 /** `order` is every coach id, first pick first. */
 export function setDraftOrder(season: Season, order: string[]): CommandResult {
   requireSetup(season)

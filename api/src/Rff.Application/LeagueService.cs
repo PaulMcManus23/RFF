@@ -120,6 +120,56 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
         return LeagueAccess.For(saved.Season, user, Options).Visible();
     }
 
+    /// <summary>
+    /// Renames a coach in every season they're in, and in every season's honour roll and records,
+    /// from the season being looked at. Every season is checked before any is saved: the name must
+    /// be free in each, and the caller an admin of each one that changes.
+    /// </summary>
+    public async Task<Season> RenameCoachAsync(int year, LeagueUser user, string coachId, string name, CancellationToken cancellationToken)
+    {
+        var viewed = await LoadAsync(year, cancellationToken);
+        var coach = viewed.Season.Coaches.FirstOrDefault(c => c.Id == coachId) ?? throw new CommandException("No such coach.");
+        var all = new List<StoredSeason>();
+        foreach (var y in await store.YearsAsync(cancellationToken))
+        {
+            all.Add(y == year ? viewed : await LoadAsync(y, cancellationToken));
+        }
+
+        var oldNames = all.SelectMany(s => s.Season.Coaches).Where(c => c.PersonId == coach.PersonId).Select(c => c.Name).Distinct().ToList();
+        var command = new RenameCoach(coach.PersonId, name, oldNames);
+        var at = clock.GetUtcNow();
+        var changes = new List<(StoredSeason Stored, Season Next)>();
+        foreach (var stored in all)
+        {
+            var access = LeagueAccess.For(stored.Season, user, Options);
+            var next = SeasonCommandRunner.Run(stored.Season, command, access.DisplayName(user), at);
+            if (!RenameCoach.Touches(stored.Season, next))
+            {
+                continue;
+            }
+
+            if (!access.IsAdmin)
+            {
+                throw new ForbiddenException($"Only an admin of {stored.Season.Year} can rename a coach in it.");
+            }
+
+            changes.Add((stored, next));
+        }
+
+        var result = viewed.Season;
+        foreach (var (stored, next) in changes)
+        {
+            var saved = await store.SaveAsync(stored, next, cancellationToken);
+            await live.SeasonChangedAsync(saved.Season.Year, cancellationToken);
+            if (saved.Season.Year == year)
+            {
+                result = saved.Season;
+            }
+        }
+
+        return LeagueAccess.For(result, user, Options).Visible();
+    }
+
     /// <summary>Starts a new season from <paramref name="fromYear"/>.</summary>
     public async Task<Season> CreateSeasonAsync(int fromYear, LeagueUser user, CreateSeason command, CancellationToken cancellationToken)
     {

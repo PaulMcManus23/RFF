@@ -48,6 +48,8 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - Slot `EA` is an emergency for any position (2020 only). It works in emergencies mode and never counts under best-of.
   - Each round has an AFL round (`aflRound`, its own number when left out) and a lockout (`locksAt`, the AFL round's first bounce), set by `setLockouts` on the Fixture page or Claude's `set_lockouts`.
   - Teams lock at `locksAt` (`isOpenForTeams(season, round, now)`); an admin's `override` still gets in. Rules that need the time are handed it, never read the clock: on the web the gateway passes `now`, in C# `SeasonCommandRunner` gives an `IClockedSeasonCommand` the time it stamps in the log. Views use `useNow()`.
+- **Coaches**: each season keeps its own copy of a coach (`personId` ties them together). Adding and removing (`removeCoach`, which clears a fixture already made) only work in setup.
+  - A rename (`renameCoach`) is the one change across seasons: the gateway (C# `LeagueService.RenameCoachAsync`) runs it on every season, checking every season before saving any, and saves only those it `renameTouches`. The honour roll and records keep names as text, so it renames them there too, with every name the person has had.
 - Rule variants are strategy maps, for example `scorers: Record<TeamScoring, LineupScorer>`, not `if` chains.
 - Rules are per-season settings (`season.settings`). Never hard-code them.
 

@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import type { Visit } from '@/lib/league/gateway'
@@ -30,10 +31,13 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
   const [linking, setLinking] = useState<Coach | null>(null)
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<Coach | null>(null)
+  const [renaming, setRenaming] = useState<Coach | null>(null)
+  const queryClient = useQueryClient()
   const patch = useLeagueCommand((g, a: { year: number; id: string; patch: CoachPatch }) => g.updateCoach(a.year, a.id, a.patch))
   const order = useLeagueCommand((g, a: { year: number; ids: string[] }) => g.setDraftOrder(a.year, a.ids))
   const draw = useLeagueCommand((g, a: { year: number; ids: string[] }) => g.setDraftOrder(a.year, a.ids))
   const add = useLeagueCommand((g, a: { year: number; name: string }) => g.addCoach(a.year, a.name))
+  const rename = useLeagueCommand((g, a: { year: number; id: string; name: string }) => g.renameCoach(a.year, a.id, a.name))
   const remove = useLeagueCommand((g, a: { year: number; id: string }) => g.removeCoach(a.year, a.id))
   const season = query.data
   if (!season) return { ready: false as const, isLoading: query.isLoading, error: query.error }
@@ -60,6 +64,9 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
     const visit = visits.data.coaches.find((v) => v.coachId === c.id)
     return visit ? seenLabel(visit, now) : c.email ? 'Not seen yet' : null
   }
+  /** Another coach in this season goes by `name` (`except` is the one being renamed). */
+  const nameTaken = (name: string, except?: string) =>
+    coaches.some((c) => c.id !== except && c.name.toLowerCase() === name.trim().toLowerCase())
   const swap = (i: number, j: number) => {
     const ids = coaches.map((c) => c.id)
     ;[ids[i], ids[j]] = [ids[j], ids[i]]
@@ -88,6 +95,7 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
       moveUp: () => swap(i, i - 1),
       moveDown: () => swap(i, i + 1),
       remove: () => setRemoving(c),
+      rename: () => setRenaming(c),
     })),
     /** Sign-ins that aren't linked to a coach: perhaps a coach using another email. */
     unlinked: (visits.data?.unlinked ?? []).map((v) => ({ email: v.email, seen: seenLabel(v, now) })),
@@ -101,6 +109,23 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
         if (!linking || !(await update(linking, { email }, `${linking.name}'s sign-in is linked.`))) return
         void visits.refresh()
         setLinking(null)
+      },
+    },
+    renameDialog: {
+      coach: renaming,
+      close: () => setRenaming(null),
+      description: "Their name changes in every season they've played, and on the honour roll and records.",
+      error: (name: string) => (renaming && nameTaken(name, renaming.id) ? `Already a coach in ${year}.` : null),
+      canSave: (name: string) =>
+        !!renaming && name.trim().length > 0 && name.trim() !== renaming.name && !nameTaken(name, renaming.id),
+      saving: rename.isPending,
+      save: async (name: string) => {
+        if (!renaming) return
+        if (await saved(rename.mutateAsync({ year, id: renaming.id, name }), `${renaming.name} is now ${name.trim()}, in every season.`)) {
+          setRenaming(null)
+          // Other seasons changed too.
+          void queryClient.invalidateQueries({ queryKey: ['season'] })
+        }
       },
     },
     removeDialog: {
@@ -129,7 +154,7 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
       openDialog: () => setAdding(true),
       close: () => setAdding(false),
       year,
-      taken: (name: string) => coaches.some((c) => c.name.toLowerCase() === name.trim().toLowerCase()),
+      taken: (name: string) => nameTaken(name),
       saving: add.isPending,
       save: async (name: string) => {
         if (await saved(add.mutateAsync({ year, name }), `${name.trim()} added to ${year}.`)) setAdding(false)
@@ -141,8 +166,8 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
 export type CoachesAdminVm = Extract<ReturnType<typeof useCoachesAdmin>, { ready: true }>
 
 /** Small form state for the two coach dialogs. */
-export function useTextField(validate: (v: string) => string | null) {
-  const [value, setValue] = useState('')
+export function useTextField(validate: (v: string) => string | null, initial = '') {
+  const [value, setValue] = useState(initial)
   const error = value ? validate(value) : null
   return { value, setValue, error, valid: value.trim().length > 0 && !error, reset: () => setValue('') }
 }

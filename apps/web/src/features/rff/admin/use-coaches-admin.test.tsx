@@ -83,6 +83,26 @@ describe('coaches admin', () => {
     expect(ready(result.current).rows.map((r) => r.coach.id)).not.toContain(row.coach.id)
   })
 
+  it('renames a coach in every season, from the Coaches page', async () => {
+    const success = vi.spyOn(toast, 'success')
+    const gateway = createDemoGateway({}, { years: [2025, 2026] })
+    const { result } = await renderWithLeague(useCoachesAdmin, { gateway })
+    await expect.poll(() => result.current.ready).toBe(true)
+
+    const alex = ready(result.current).rows.find((r) => r.coach.id === 'alex')!
+    act(() => alex.rename())
+    const dialog = ready(result.current).renameDialog
+    expect(dialog.canSave('Alex')).toBe(false)
+    expect(dialog.error('billie')).toBe('Already a coach in 2026.')
+    expect(dialog.canSave('Billie')).toBe(false)
+    expect(dialog.canSave('Alexander')).toBe(true)
+
+    await act(() => ready(result.current).renameDialog.save('Alexander'))
+    expect(success).toHaveBeenLastCalledWith('Alex is now Alexander, in every season.')
+    expect(ready(result.current).renameDialog.coach).toBeNull()
+    expect((await gateway.getSeason(2025)).coaches.find((c) => c.id === 'alex')?.name).toBe('Alexander')
+  })
+
   it('still shows the coaches when visits are not available', async () => {
     const gateway = createDemoGateway()
     vi.spyOn(gateway, 'getVisits').mockRejectedValue(new Error('no'))

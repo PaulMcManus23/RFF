@@ -197,6 +197,27 @@ public class SqlSeasonStoreTests(SqlDatabase database) : IClassFixture<SqlDataba
     }
 
     [Fact]
+    public async Task A_rename_is_stored_in_the_coaches_honour_roll_and_records()
+    {
+        SqlDatabase.SkipWithoutServer();
+        var season = Fresh();
+        season = season with
+        {
+            Coaches = [season.Coaches[0] with { Email = $"alex{season.Year}@example.com" }, .. season.Coaches.Skip(1)],
+            HonourRoll = [new(2001, "Alex", "Billie")],
+            Records = [new("3", 2001, "Alex", 250)],
+        };
+        var stored = await store.AddAsync(season, Token);
+
+        stored = await store.SaveAsync(stored, SeasonCommandRunner.Run(stored.Season, new RenameCoach("alex", "Alexander", ["Alex"]), "Alex", At), Token);
+
+        var read = (await store.GetAsync(stored.Season.Year, Token))!.Season;
+        SameSeason.Equal(stored.Season, read);
+        Assert.Equal("Alexander", read.Coaches.Single(c => c.Id == "alex").Name);
+        Assert.Equal(("Alexander", "Alexander"), (read.HonourRoll[0].Winner, read.Records[0].Coach));
+    }
+
+    [Fact]
     public async Task Removing_a_coach_drops_them_their_list_and_the_fixture()
     {
         SqlDatabase.SkipWithoutServer();

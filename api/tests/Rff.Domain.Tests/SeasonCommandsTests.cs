@@ -61,6 +61,40 @@ public class SeasonCommandsTests
     }
 
     [Fact]
+    public void Renames_a_coach_and_their_name_in_the_honour_roll_and_records()
+    {
+        var before = season with
+        {
+            HonourRoll = [new(2028, "Alex", "Billie"), new(2029, "Al", null)],
+            Records = [new("3", 2028, "Al", 250), new("4", 2029, "Casey", 240)],
+        };
+
+        var result = new RenameCoach("alex", " Alexander ", ["Alex", "Al"]).Apply(before);
+
+        Assert.Equal("Alexander", result.Season.Coaches.Single(c => c.Id == "alex").Name);
+        Assert.Equal(["Alexander", "Alexander"], result.Season.HonourRoll.Select(h => h.Winner));
+        Assert.Equal("Billie", result.Season.HonourRoll[0].RunnerUp);
+        Assert.Equal(["Alexander", "Casey"], result.Season.Records.Select(r => r.Coach));
+        Assert.Equal("Alex renamed Alexander", result.Detail);
+        Assert.True(RenameCoach.Touches(before, result.Season));
+        Assert.Same(before.Records[1], result.Season.Records[1]);
+    }
+
+    [Fact]
+    public void A_rename_leaves_a_season_without_the_coach_untouched()
+    {
+        var other = new RenameCoach("someone-else", "Sam", ["Samuel"]).Apply(season).Season;
+        Assert.False(RenameCoach.Touches(season, other));
+    }
+
+    [Fact]
+    public void A_rename_needs_a_name_free_in_the_season()
+    {
+        Assert.Contains("already a coach", Assert.Throws<CommandException>(() => new RenameCoach("alex", "billie", ["Alex"]).Apply(season)).Message, StringComparison.Ordinal);
+        Assert.Throws<CommandException>(() => new RenameCoach("alex", " ", ["Alex"]).Apply(season));
+    }
+
+    [Fact]
     public void Sets_a_full_draft_order()
     {
         var order = Setup.Coaches.Select(c => c.Id).Reverse().ToList();

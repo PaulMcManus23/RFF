@@ -37,6 +37,39 @@ function LinkForm({ name, dialog }: { name: string; dialog: CoachesAdminVm['link
   )
 }
 
+export function RenameCoachDialog({ dialog }: { dialog: CoachesAdminVm['renameDialog'] }) {
+  return (
+    <Dialog open={!!dialog.coach} onOpenChange={dialog.close}>
+      {dialog.coach && <RenameForm name={dialog.coach.name} dialog={dialog} />}
+    </Dialog>
+  )
+}
+
+function RenameForm({ name, dialog }: { name: string; dialog: CoachesAdminVm['renameDialog'] }) {
+  const field = useTextField(dialog.error, name)
+  return (
+    <DialogContent className='sm:max-w-md'>
+      <DialogHeader>
+        <DialogTitle>Rename {name}</DialogTitle>
+        <DialogDescription>{dialog.description}</DialogDescription>
+      </DialogHeader>
+      <div className='grid gap-1.5'>
+        <Label htmlFor='coach-rename'>Name</Label>
+        <Input id='coach-rename' value={field.value} onChange={(e) => field.setValue(e.target.value)} />
+        {field.error && <p className='text-xs text-destructive'>{field.error}</p>}
+      </div>
+      <DialogFooter>
+        <Button variant='outline' onClick={dialog.close}>
+          Cancel
+        </Button>
+        <Button disabled={!dialog.canSave(field.value)} loading={dialog.saving} onClick={() => dialog.save(field.value)}>
+          Rename
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  )
+}
+
 export function AddCoachDialog({ dialog }: { dialog: CoachesAdminVm['addDialog'] }) {
   return (
     <Dialog open={dialog.open} onOpenChange={dialog.close}>
