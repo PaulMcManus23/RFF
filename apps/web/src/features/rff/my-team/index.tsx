@@ -11,7 +11,12 @@ import { useMyTeam, type MyTeamVm } from './use-my-team'
 export function MyTeamPage() {
   const vm = useMyTeam()
   if (!vm.ready) return <PageShell title='My team' loading={vm.isLoading} error={vm.error} />
-  if (!vm.open) return <PageShell title='My team' description={vm.message} />
+  if (!vm.open)
+    return (
+      <PageShell title={vm.title} description={vm.message}>
+        <TeamPickers coach={vm.coachPicker} round={null} />
+      </PageShell>
+    )
   return (
     <PageShell
       title={vm.title}
@@ -30,6 +35,7 @@ export function MyTeamPage() {
         </div>
       }
     >
+      <TeamPickers coach={vm.coachPicker} round={vm.roundPicker} />
       <Alert className='mb-4'>
         <Info />
         <AlertDescription>{vm.status}</AlertDescription>
@@ -40,9 +46,42 @@ export function MyTeamPage() {
         ))}
       </div>
       <p className='mt-4 flex items-center gap-1.5 text-xs text-muted-foreground'>
-        <Lock className='size-3.5' /> Other coaches can't see your team until the round locks.
+        <Lock className='size-3.5' /> {vm.privacy}
       </p>
     </PageShell>
+  )
+}
+
+type Picker = { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void } | null
+
+/** An admin's choice of whose team, and which round. */
+function TeamPickers({ coach, round }: { coach: Picker; round: Picker }) {
+  if (!coach && !round) return null
+  return (
+    <div className='mb-4 flex flex-wrap gap-3'>
+      {coach && <PickerField id='team-coach' label='Coach' picker={coach} />}
+      {round && <PickerField id='team-round' label='Round' picker={round} />}
+    </div>
+  )
+}
+
+function PickerField({ id, label, picker }: { id: string; label: string; picker: NonNullable<Picker> }) {
+  return (
+    <label className='grid gap-1.5 text-xs text-muted-foreground' htmlFor={id}>
+      {label}
+      <Select value={picker.value} onValueChange={picker.onChange}>
+        <SelectTrigger id={id} className='min-w-48'>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {picker.options.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </label>
   )
 }
 

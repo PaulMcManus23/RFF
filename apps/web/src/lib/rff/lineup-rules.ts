@@ -37,11 +37,27 @@ export function eligiblePlayers(season: Season, coachId: string, round: number):
 /** Teams lock at the round's lockout time (the AFL round's first bounce), if it has one. */
 export const isPastLockout = (round: Round, now: Date) => !!round.locksAt && now.getTime() >= Date.parse(round.locksAt)
 
+/** A round with any score in. */
+const hasScores = (r: Round) => r.matches.some((m) => [...m.homeLineup, ...m.awayLineup].some((s) => s.points !== null))
+
 /** Teams can be named until the round's lockout time, until it's locked, or until its first score is in. */
 export function isOpenForTeams(season: Season, round: number, now: Date) {
   const r = season.rounds.find((x) => x.round === round)
   if (!r || season.lockedRounds.includes(round) || isPastLockout(r, now)) return false
-  return !r.matches.some((m) => [...m.homeLineup, ...m.awayLineup].some((s) => s.points !== null))
+  return !hasScores(r)
+}
+
+/**
+ * The rounds a coach's team can be named for, first first. A coach names theirs while a round is
+ * open. An admin can also name one after its lockout (`override`), until the round is locked or
+ * its scores go in: naming a team clears its scores, so a scored round is never offered.
+ */
+export function teamRounds(season: Season, coachId: string, now: Date, admin: boolean): { round: Round; override: boolean }[] {
+  return [...season.rounds]
+    .sort((a, b) => a.round - b.round)
+    .filter((r) => seatOf(r, coachId) !== null && !season.lockedRounds.includes(r.round) && !hasScores(r))
+    .map((r) => ({ round: r, override: !isOpenForTeams(season, r.round, now) }))
+    .filter((r) => admin || !r.override)
 }
 
 /**

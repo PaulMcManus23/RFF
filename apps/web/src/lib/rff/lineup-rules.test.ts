@@ -9,6 +9,7 @@ import {
   isOpenForTeams,
   lineupOf,
   submitLineup,
+  teamRounds,
 } from './lineup-rules'
 import { applyListChange, availablePlayers } from './list-rules'
 import { saveScores } from './season-commands'
@@ -22,6 +23,20 @@ describe('naming a team (rule 2.6)', () => {
   it('is open until the round locks or scores come in', () => {
     expect(isOpenForTeams(demoSeason, 21, now)).toBe(true)
     expect(isOpenForTeams(demoSeason, 20, now)).toBe(false)
+  })
+
+  it('offers a coach the open rounds, and an admin locked ones too until scores go in', () => {
+    const locksAt = '2026-08-21T09:20:00.000Z'
+    const season = { ...demoSeason, rounds: demoSeason.rounds.map((r) => (r.round === 21 ? { ...r, locksAt } : r)) }
+    const late = new Date('2026-08-21T10:00:00Z')
+    const rounds = (admin: boolean, s = season) => teamRounds(s, 'alex', late, admin).map((r) => [r.round.round, r.override])
+
+    expect(teamRounds(season, 'alex', now, false).map((r) => r.round.round)).toEqual([21])
+    expect(rounds(false)).toEqual([])
+    expect(rounds(true)).toEqual([[21, true]])
+    // Never a round with scores (naming a team clears them), nor one an admin locked.
+    expect(rounds(true, { ...season, lockedRounds: [21] })).toEqual([])
+    expect(rounds(true).some(([round]) => round === 20)).toBe(false)
   })
 
   it('locks at the round’s lockout time, the AFL round’s first bounce', () => {

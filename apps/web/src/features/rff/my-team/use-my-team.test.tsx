@@ -60,4 +60,60 @@ describe('useMyTeam', () => {
     expect(saved.audit[0]).toMatchObject({ action: 'lineup', detail: 'Alex: team named for round 21' })
     expect(open(result.current).status).toMatch(/is in/)
   })
+
+  describe('for an admin', () => {
+    beforeEach(() => useAuthStore.getState().signIn({ coachId: 'alex', name: 'Alex', isAdmin: true, token: 'preview' }))
+
+    it('names another coach’s team', async () => {
+      const { result, act, gateway } = await renderWithLeague(() => useMyTeam())
+      await expect.poll(() => result.current.ready).toBe(true)
+      const picker = open(result.current).coachPicker!
+      expect(picker.value).toBe('alex')
+      expect(picker.options.find((o) => o.value === 'alex')?.label).toBe('Alex (you)')
+
+      await act(() => picker.onChange('billie'))
+      const vm = open(result.current)
+      expect(vm.title).toBe("Billie's team")
+      expect(vm.status).toBe("Billie's team for Round 21 is in. It can be changed until the round starts.")
+      // A player named before leaving Billie's list starts blank, rather than breaking the save.
+      for (const slot of vm.groups.flatMap((g) => g.slots)) expect(['', ...slot.options.map((o) => o.value)]).toContain(slot.value)
+      for (const slot of vm.groups[0].slots) {
+        const current = open(result.current).groups[0].slots[slot.key]
+        if (!current.value) await act(() => current.onChange(current.options.find((o) => !o.disabled)!.value))
+      }
+      const emergency = open(result.current).groups[1].slots[0]
+      await act(() => emergency.onChange(emergency.options.find((o) => !o.disabled && o.value !== emergency.value)!.value))
+      await act(async () => {
+        await open(result.current).save()
+      })
+      const saved = await gateway.getSeason(2026)
+      expect(isNamed(lineupOf(saved.rounds.find((r) => r.round === 21)!, 'billie'))).toBe(true)
+      expect(saved.audit[0]).toMatchObject({ action: 'lineup', detail: 'Billie: team named for round 21' })
+    })
+
+    it('can still name a team after the lockout, as an override', async () => {
+      const { result, act, gateway } = await renderWithLeague(() => useMyTeam(), { season: withLockout('2000-03-12T08:40:00.000Z') })
+      await expect.poll(() => result.current.ready).toBe(true)
+      const vm = open(result.current)
+      expect(vm.override).toBe(true)
+      expect(vm.status).toMatch(/has locked\. As an admin you can still change this team until its scores go in\.$/)
+
+      const emergency = vm.groups[1].slots[0]
+      await act(() => emergency.onChange(emergency.options.find((o) => !o.disabled && o.value !== emergency.value)!.value))
+      for (const slot of open(result.current).groups[0].slots) {
+        const current = open(result.current).groups[0].slots[slot.key]
+        if (!current.value) await act(() => current.onChange(current.options.find((o) => !o.disabled)!.value))
+      }
+      await act(async () => {
+        await open(result.current).save()
+      })
+      expect((await gateway.getSeason(2026)).audit[0].detail).toBe('Alex: team named for round 21 (admin override)')
+    })
+  })
+
+  it('gives a coach no choice of coach or round', async () => {
+    const { result } = await renderWithLeague(() => useMyTeam())
+    await expect.poll(() => result.current.ready).toBe(true)
+    expect(open(result.current)).toMatchObject({ coachPicker: null, roundPicker: null })
+  })
 })
