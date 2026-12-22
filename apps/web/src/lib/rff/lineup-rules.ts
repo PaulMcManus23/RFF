@@ -43,8 +43,17 @@ const hasScores = (r: Round) => r.matches.some((m) => [...m.homeLineup, ...m.awa
 /** Teams can be named until the round's lockout time, until it's locked, or until its first score is in. */
 export function isOpenForTeams(season: Season, round: number, now: Date) {
   const r = season.rounds.find((x) => x.round === round)
-  if (!r || season.lockedRounds.includes(round) || isPastLockout(r, now)) return false
-  return !hasScores(r)
+  return !!r && !isPastLockout(r, now) && whyClosed(season, r) === null
+}
+
+/**
+ * Why no team can be named for a round, even by an admin's override: an admin locked it, or its
+ * scores are in (naming a team clears them). Null when only the lockout time stands in the way.
+ */
+function whyClosed(season: Season, r: Round): string | null {
+  if (season.lockedRounds.includes(r.round)) return `Teams for ${roundName(r)} can't change: the round is locked.`
+  if (hasScores(r)) return `Teams for ${roundName(r)} can't change: its scores are in, and naming a team would clear them.`
+  return null
 }
 
 /**
@@ -55,7 +64,7 @@ export function isOpenForTeams(season: Season, round: number, now: Date) {
 export function teamRounds(season: Season, coachId: string, now: Date, admin: boolean): { round: Round; override: boolean }[] {
   return [...season.rounds]
     .sort((a, b) => a.round - b.round)
-    .filter((r) => seatOf(r, coachId) !== null && !season.lockedRounds.includes(r.round) && !hasScores(r))
+    .filter((r) => seatOf(r, coachId) !== null && whyClosed(season, r) === null)
     .map((r) => ({ round: r, override: !isOpenForTeams(season, r.round, now) }))
     .filter((r) => admin || !r.override)
 }
@@ -126,7 +135,12 @@ export function submitLineup(season: Season, input: SubmitLineup, now: Date): Co
   const r = season.rounds.find((x) => x.round === input.round)
   if (!r) throw new CommandError('No such round.')
   if (!seatOf(r, input.coachId)) throw new CommandError(`${coachLabel(season, input.coachId)} has no game in ${roundName(r)}.`)
-  if (!input.override && !isOpenForTeams(season, input.round, now)) throw new CommandError(`Teams for ${roundName(r)} are locked.`)
+  if (!isOpenForTeams(season, input.round, now)) {
+    // An admin's override gets past the lockout time, never into a locked or scored round.
+    if (!input.override) throw new CommandError(`Teams for ${roundName(r)} are locked.`)
+    const closed = whyClosed(season, r)
+    if (closed) throw new CommandError(closed)
+  }
   const slots = season.settings.slots
   if (input.picks.length !== slots.length) throw new CommandError(`A team has ${slots.length} slots.`)
   const eligible = new Set(eligiblePlayers(season, input.coachId, input.round).map(key))

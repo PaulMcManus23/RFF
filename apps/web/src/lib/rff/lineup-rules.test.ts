@@ -88,6 +88,19 @@ describe('naming a team (rule 2.6)', () => {
     expect(detail).toBe('Alex: team named for round 21')
   })
 
+  it('never lets an admin override name a team in a locked or scored round', () => {
+    const own = eligiblePlayers(demoSeason, 'alex', 21).slice(0, 12).map(({ player, club }) => ({ player, club }))
+    // Round 20 has its scores in: naming a team would wipe alex's.
+    const unlocked = { ...demoSeason, lockedRounds: [] }
+    expect(() => submitLineup(unlocked, { round: 20, coachId: 'alex', picks: own, override: true }, now)).toThrow(
+      "Teams for round 20 can't change: its scores are in, and naming a team would clear them."
+    )
+    const locked = { ...demoSeason, lockedRounds: [21] }
+    expect(() => submitLineup(locked, { round: 21, coachId: 'alex', picks: own, override: true }, now)).toThrow(
+      "Teams for round 21 can't change: the round is locked."
+    )
+  })
+
   it('refuses players off the list, doubles, gaps and locked rounds', () => {
     const own = eligiblePlayers(demoSeason, 'alex', 21).slice(0, 12).map(({ player, club }) => ({ player, club }))
     const someoneElse = demoSeason.lists.billie[0]

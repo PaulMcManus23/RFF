@@ -89,7 +89,19 @@ public class LineupRulesTests
         Assert.Contains("twice", Assert.Throws<CommandException>(() => new SubmitLineup(4, "alex", [own[0], own[0], .. own.Skip(2)]).Apply(Season, Now)).Message, StringComparison.Ordinal);
         Assert.Contains("every starting position", Assert.Throws<CommandException>(() => new SubmitLineup(4, "alex", [null, .. own.Skip(1)]).Apply(Season, Now)).Message, StringComparison.Ordinal);
         Assert.Contains("locked", Assert.Throws<CommandException>(() => new SubmitLineup(3, "alex", own).Apply(Season, Now)).Message, StringComparison.Ordinal);
-        new SubmitLineup(3, "alex", own, Override: true).Apply(Season, Now);
+    }
+
+    [Fact]
+    public void An_admin_override_never_names_a_team_in_a_locked_or_scored_round()
+    {
+        var own = Picks("alex");
+
+        // Round 3 has its scores in: naming a team would wipe alex's.
+        var scored = Assert.Throws<CommandException>(() => new SubmitLineup(3, "alex", own, Override: true).Apply(Season, Now));
+        var locked = Assert.Throws<CommandException>(() => new SubmitLineup(4, "alex", own, Override: true).Apply(Season with { LockedRounds = [4] }, Now));
+
+        Assert.Equal("Teams for round 3 can't change: its scores are in, and naming a team would clear them.", scored.Message);
+        Assert.Equal("Teams for round 4 can't change: the round is locked.", locked.Message);
     }
 
     [Fact]

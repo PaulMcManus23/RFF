@@ -253,11 +253,17 @@ public class SqlSeasonStoreTests(SqlDatabase database) : IClassFixture<SqlDataba
     public async Task A_named_team_is_stored_with_its_coach()
     {
         SqlDatabase.SkipWithoutServer();
-        var stored = await store.AddAsync(Fresh(), Token);
+        // A round still to be played: no scores in, so teams can be named.
+        var season = Fresh();
+        season = season with
+        {
+            Rounds = [.. season.Rounds, TestSeason.Regular(4, new Match("alex", "billie", TestSeason.Team(), TestSeason.Team()), new Match("casey", "drew", TestSeason.Team(), TestSeason.Team()))],
+        };
+        var stored = await store.AddAsync(season, Token);
         var round = stored.Season.Rounds[^1];
         var picks = stored.Season.Lists["alex"].Where(e => e.Delisted != true).Take(TestSeason.Slots.Count)
             .Select(e => (PoolPlayer?)new PoolPlayer(e.Player, e.Club)).ToList();
-        var updated = SeasonCommandRunner.Run(stored.Season, new SubmitLineup(round.Number, "alex", picks, Override: true), "Alex", At);
+        var updated = SeasonCommandRunner.Run(stored.Season, new SubmitLineup(round.Number, "alex", picks), "Alex", At);
 
         await store.SaveAsync(stored, updated, Token);
 

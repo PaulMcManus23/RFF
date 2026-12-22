@@ -51,10 +51,24 @@ public static class LineupRules
     public static bool IsOpenForTeams(Season season, int round, DateTimeOffset now)
     {
         var r = season.Rounds.FirstOrDefault(x => x.Number == round);
-        return r is not null
-            && !season.LockedRounds.Contains(round)
-            && !IsPastLockout(r, now)
-            && !r.Matches.Any(m => m.HomeLineup.Concat(m.AwayLineup).Any(s => s.Points is not null));
+        return r is not null && !IsPastLockout(r, now) && WhyClosed(season, r) is null;
+    }
+
+    /// <summary>
+    /// Why no team can be named for a round, even by an admin's override: an admin locked it, or its
+    /// scores are in (naming a team clears them). Null when only the lockout time stands in the way.
+    /// </summary>
+    public static string? WhyClosed(Season season, Round round)
+    {
+        var name = round.Stage == Stage.Regular ? $"round {round.Number}" : round.Name;
+        if (season.LockedRounds.Contains(round.Number))
+        {
+            return $"Teams for {name} can't change: the round is locked.";
+        }
+
+        return round.Matches.Any(m => m.HomeLineup.Concat(m.AwayLineup).Any(s => s.Points is not null))
+            ? $"Teams for {name} can't change: its scores are in, and naming a team would clear them."
+            : null;
     }
 
     /// <summary>
@@ -117,7 +131,7 @@ public static class LineupRules
 /// Names a coach's team for a round. One pick per slot in the season's slot order; emergencies may be
 /// left blank (null).
 /// </summary>
-/// <param name="Override">Admins may name a team after the round has started (rulings).</param>
+/// <param name="Override">Admins may name a team after the round's lockout time (rulings), until the round is locked or scored.</param>
 public sealed record SubmitLineup(int Round, string CoachId, IReadOnlyList<PoolPlayer?> Picks, bool Override = false) : IClockedSeasonCommand
 {
     CommandResult ISeasonCommand.Apply(Season season) =>
@@ -133,9 +147,18 @@ public sealed record SubmitLineup(int Round, string CoachId, IReadOnlyList<PoolP
             throw new CommandException($"{season.CoachName(CoachId)} has no game in {name}.");
         }
 
-        if (!Override && !LineupRules.IsOpenForTeams(season, Round, now))
+        if (!LineupRules.IsOpenForTeams(season, Round, now))
         {
-            throw new CommandException($"Teams for {name} are locked.");
+            // An admin's override gets past the lockout time, never into a locked or scored round.
+            if (!Override)
+            {
+                throw new CommandException($"Teams for {name} are locked.");
+            }
+
+            if (LineupRules.WhyClosed(season, round) is { } closed)
+            {
+                throw new CommandException(closed);
+            }
         }
 
         var slots = season.Settings.Slots;
