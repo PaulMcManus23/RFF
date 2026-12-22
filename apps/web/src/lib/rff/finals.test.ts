@@ -2,7 +2,7 @@
 // so the web and the API agree on drawn finals, placings and the money they pay.
 import { describe, expect, it } from 'vitest'
 import { placings } from './finals'
-import { money } from './money'
+import { money, prizeFor } from './money'
 import { defaultSettings } from './season-commands'
 import type { Match, Round, Season, SeasonSettings, Slot } from './types'
 
@@ -65,5 +65,19 @@ describe('money', () => {
     expect([row('billie').prize, row('billie').balance]).toEqual([141, 16])
     expect([row('drew').winnings, row('drew').balance]).toEqual([0, -125])
     expect(m.rows.map((r) => r.coach.id)).toEqual(['casey', 'billie', 'alex', 'drew'])
+  })
+  it('rounds prizes halves up to whole dollars, as the API does', () => {
+    // 4 × $30 less 3 SOWs of $10 is $90; 35% of it is $31.50 (31.4999… in floating point).
+    const season = played('higher-seed')
+    const m = money({ ...season, settings: { ...season.settings, entryFee: 30, prizeSplit: [0.35, 0.35, 0.3] } })
+    expect(m.prizes).toEqual([32, 32, 27])
+    expect(prizeFor(-90, 0.35)).toBe(-32)
+    expect(prizeFor(100.5, 0.1)).toBe(10)
+  })
+
+  it('pays no prizes in a finals format the app cannot run yet', () => {
+    const season = played('higher-seed')
+    const m = money({ ...season, settings: { ...season.settings, finalsFormat: 'top6' } })
+    expect(m.rows.map((r) => r.prize)).toEqual([0, 0, 0, 0])
   })
 })

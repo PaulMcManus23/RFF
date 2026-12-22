@@ -1,6 +1,7 @@
 import { demoSeason } from '@/test-fixtures/demo-season'
 import { describe, expect, it } from 'vitest'
 import { matchResult } from './compute'
+import { playerKey } from './list-rules'
 import { fromJson } from './season-json'
 import type { Season } from './types'
 
@@ -34,6 +35,13 @@ describe('fromJson', () => {
     ))
       expect(s.points === undefined || s.club === undefined).toBe(false)
     for (const h of season.honourRoll) expect(h.runnerUp).not.toBeUndefined()
+  })
+
+  it('restores a pool player with no club, so they match their list entry', () => {
+    const season = { ...demoSeason, players: [{ player: 'Free Agent', club: null }] }
+    const back = fromJson(asSent(season))
+    expect(back.players).toEqual([{ player: 'Free Agent', club: null }])
+    expect(playerKey(back.players[0])).toBe(playerKey({ player: 'Free Agent', club: null }))
   })
 
   it('restores the missing away side of a bye', () => {

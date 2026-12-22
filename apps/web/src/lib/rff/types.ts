@@ -142,7 +142,7 @@ export type Season = {
   rounds: Round[]
   lists: Record<string, ListEntry[]>
   /** This season's AFL club lists: the pool coaches draft and pick from. */
-  players: { player: string; club: string }[]
+  players: { player: string; club: string | null }[]
   honourRoll: HonourRollEntry[]
   records: RecordScore[]
   audit: AuditEntry[]

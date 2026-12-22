@@ -30,6 +30,10 @@ public static class FinalsFormats
     public static IFinalsFormat For(FinalsFormat format) =>
         Formats.TryGetValue(format, out var f) ? f : throw new CommandException($"The {format} finals format isn't available yet.");
 
+    /// <summary>Who finished where; nobody yet in a format the app can't run (like the web's <c>placings</c>).</summary>
+    public static Placings PlacingsOf(Season season) =>
+        Formats.TryGetValue(season.Settings.FinalsFormat, out var f) ? f.Placings(season) : new Placings(null, null, null);
+
     /// <summary>Who won a final, applying the season's drawn-final rule.</summary>
     public static string? WinnerOf(Season season, Match match)
     {

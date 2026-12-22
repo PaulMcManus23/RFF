@@ -31,6 +31,7 @@ export function fromJson(season: Season): Season {
         entries.map((e) => ({ ...e, club: e.club ?? null })),
       ])
     ),
+    players: season.players.map((p) => ({ ...p, club: p.club ?? null })),
     honourRoll: season.honourRoll.map((h) => ({
       ...h,
       runnerUp: h.runnerUp ?? null,

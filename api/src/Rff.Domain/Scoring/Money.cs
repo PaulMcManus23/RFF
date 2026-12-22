@@ -18,7 +18,7 @@ public static class Money
         var pool = season.Coaches.Count * rules.EntryFee;
         var prizePool = pool - (season.RegularRounds.Count() * rules.SowAmount);
         var prizes = rules.PrizeSplit.Select(p => Math.Round(prizePool * p, MidpointRounding.AwayFromZero)).ToList();
-        var placings = FinalsFormats.For(rules.FinalsFormat).Placings(season);
+        var placings = FinalsFormats.PlacingsOf(season);
         var finishers = new[] { placings.First, placings.Second, placings.Third };
         var sow = Ladder.Of(season).ToDictionary(r => r.Coach.Id, r => r.Sow);
 

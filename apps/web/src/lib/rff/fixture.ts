@@ -129,6 +129,9 @@ export type Lockout = { round: number; aflRound: number; locksAt: string | null 
 /** The earliest and latest AFL round (the AFL's Opening Round is round 0). */
 const AFL_ROUNDS = { first: 0, last: 30 }
 
+/** Ends in Z or an offset such as +11:00. */
+const HAS_OFFSET = /T.*(Z|[+-]\d{2}:?\d{2})$/i
+
 /**
  * Sets when teams lock for some rounds: the first bounce of the AFL round each is played in.
  * Rounds left out keep what they had.
@@ -142,6 +145,9 @@ export function setLockouts(season: Season, lockouts: Lockout[]): CommandResult 
     if (!Number.isInteger(l.aflRound) || l.aflRound < AFL_ROUNDS.first || l.aflRound > AFL_ROUNDS.last)
       throw new CommandError(`An AFL round is between ${AFL_ROUNDS.first} and ${AFL_ROUNDS.last}.`)
     if (l.locksAt !== null && Number.isNaN(Date.parse(l.locksAt))) throw new CommandError(`Round ${l.round}'s lockout isn't a time.`)
+    // Without an offset the browser and the API would each read the time in their own time zone.
+    if (l.locksAt !== null && !HAS_OFFSET.test(l.locksAt))
+      throw new CommandError(`Round ${l.round}'s lockout needs a time zone (like 2030-03-14T19:40:00+11:00).`)
     byRound.set(l.round, l)
   }
   const rounds = season.rounds.map((r) => {

@@ -25,7 +25,7 @@ export function usePlayersAdmin() {
       const t = taken.get(playerKey(p))
       const status: PlayerStatus = !t ? 'available' : t.entry.delisted ? 'delisted' : 'listed'
       const label = !t ? 'Available' : t.entry.delisted ? `Delisted by ${coachName(t.coachId)}` : coachName(t.coachId)
-      return { key: playerKey(p), player: p.player, club: p.club, clubName: CLUBS[p.club] ?? p.club, status, label }
+      return { key: playerKey(p), player: p.player, club: p.club, clubName: p.club ? (CLUBS[p.club] ?? p.club) : '', status, label }
     })
   }, [season])
 

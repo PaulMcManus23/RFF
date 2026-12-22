@@ -138,7 +138,7 @@ public sealed record ListEntry(string Pick, string Player, string? Club, bool Ch
     public int? FromRound { get; init; }
 }
 
-public sealed record PoolPlayer(string Player, string? Club);
+public sealed record PoolPlayer(string Player, string? Club = null);
 
 public sealed record AuditEntry(DateTimeOffset At, string By, AuditAction Action, string Detail);
 

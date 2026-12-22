@@ -21,7 +21,7 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
 
     public sealed record RoundLock(bool Locked);
 
-    public sealed record FinalsWeek(string? Name);
+    public sealed record FinalsWeek(string? Name = null);
 
     [Function("Me")]
     public Task<IActionResult> MeAsync(

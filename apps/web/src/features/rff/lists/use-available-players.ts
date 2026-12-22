@@ -9,7 +9,7 @@ export function useAvailablePlayers(season: Season) {
   const [query, setQuery] = useState('')
   const [club, setClub] = useState('all')
   const pool = useMemo(() => availablePlayers(season), [season])
-  const clubs = useMemo(() => [...new Set(season.players.map((p) => p.club))].sort(), [season])
+  const clubs = useMemo(() => [...new Set(season.players.flatMap((p) => (p.club ? [p.club] : [])))].sort(), [season])
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase()
     return pool.filter((p) => (club === 'all' || p.club === club) && p.player.toLowerCase().includes(q))

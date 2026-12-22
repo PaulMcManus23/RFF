@@ -12,12 +12,23 @@ export type MoneyRow = {
   balance: number
 }
 
+/**
+ * A place's prize: its share of the prize pool, to the nearest dollar, halves away from zero like
+ * C#'s decimal Math.Round. Worked in whole cents and hundredths of a percent, so 90 × 35% is 31.5 and
+ * rounds to 32 (in floating point it's 31.499999… and would round to 31).
+ */
+export function prizeFor(prizePool: number, share: number): number {
+  const product = Math.round(prizePool * 100) * Math.round(share * 10000)
+  const dollars = Math.floor((Math.abs(product) + 500_000) / 1_000_000)
+  return product < 0 ? -dollars : dollars
+}
+
 export function money(season: Season): { rows: MoneyRow[]; pool: number; prizePool: number; prizes: number[] } {
   const { entryFee, sowAmount, prizeSplit } = season.settings
   const regularRounds = season.rounds.filter((r) => r.stage === 'regular').length
   const pool = season.coaches.length * entryFee
   const prizePool = pool - regularRounds * sowAmount
-  const prizes = prizeSplit.map((p) => Math.round(prizePool * p))
+  const prizes = prizeSplit.map((p) => prizeFor(prizePool, p))
   const place = placings(season)
   const lad = ladder(season)
   const rows = season.coaches.map((c) => {

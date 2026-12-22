@@ -154,7 +154,7 @@ public sealed record ScheduleFinals(string? Name = null) : ISeasonCommand
 }
 
 /// <summary>The AFL round an RFF round is played in, and when its teams lock. A null <see cref="LocksAt"/> clears the lockout.</summary>
-public sealed record Lockout(int Round, int AflRound, DateTimeOffset? LocksAt);
+public sealed record Lockout(int Round, int AflRound, DateTimeOffset? LocksAt = null);
 
 /// <summary>
 /// Sets when teams lock for some rounds: the first bounce of the AFL round each is played in.

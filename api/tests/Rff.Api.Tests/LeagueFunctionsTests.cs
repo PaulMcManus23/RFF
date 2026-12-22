@@ -185,6 +185,54 @@ public class LeagueFunctionsTests
     }
 
     [Fact]
+    public async Task A_body_missing_what_the_command_needs_is_a_bad_request()
+    {
+        var rename = Read(await functions.RenameCoachAsync(Request(OwnerEmail, "{}"), 2030, "alex", Ct));
+        var nullName = Read(await functions.RenameCoachAsync(Request(OwnerEmail, """{"name":null}"""), 2030, "alex", Ct));
+        var settings = Read(await functions.SaveSettingsAsync(Request(OwnerEmail, """{"status":"setup"}"""), 2030, Ct));
+
+        Assert.Equal((400, 400, 400), (rename.Status, nullName.Status, settings.Status));
+        Assert.StartsWith("The request body isn't valid", settings.Body.GetProperty("error").GetString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("2030-03-31T19:40:00")]
+    [InlineData("2030-03-31")]
+    [InlineData("Thursday")]
+    public async Task A_lockout_must_say_its_time_zone(string locksAt)
+    {
+        var body = $$"""{"lockouts":[{"round":3,"aflRound":3,"locksAt":"{{locksAt}}"}]}""";
+
+        var (status, error) = Read(await functions.SetLockoutsAsync(Request(OwnerEmail, body), 2030, Ct));
+
+        Assert.Equal(400, status);
+        Assert.Contains("time zone", error.GetProperty("error").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_lockout_in_local_time_is_kept_as_that_moment()
+    {
+        const string body = """{"lockouts":[{"round":3,"aflRound":3,"locksAt":"2030-03-31T19:40:00+11:00"}]}""";
+
+        var (status, season) = Read(await functions.SetLockoutsAsync(Request(OwnerEmail, body), 2030, Ct));
+
+        Assert.Equal(200, status);
+        Assert.Equal(new DateTimeOffset(2030, 3, 31, 8, 40, 0, TimeSpan.Zero), SeasonJson.Read(season.GetRawText()).Rounds[2].LocksAt);
+    }
+
+    [Fact]
+    public async Task A_field_that_may_be_null_may_be_left_out()
+    {
+        // The API leaves nulls out of what it sends, so the web app can send a round back without a lockout.
+        var body = """{"lockouts":[{"round":3,"aflRound":3}]}""";
+
+        var (status, season) = Read(await functions.SetLockoutsAsync(Request(OwnerEmail, body), 2030, Ct));
+
+        Assert.True(status == 200, season.GetRawText());
+        Assert.Null(SeasonJson.Read(season.GetRawText()).Rounds[2].LocksAt);
+    }
+
+    [Fact]
     public async Task An_afl_list_is_previewed_before_import()
     {
         var (status, body) = Read(await functions.PreviewPlayersAsync(Request(OwnerEmail, "Player 1, COL\nNew Kid (Geelong)\nnonsense"), 2030, Ct));

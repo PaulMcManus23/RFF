@@ -16,6 +16,17 @@ public static class ApiResults
         StatusCode = status,
     };
 
+    /// <summary>
+    /// Request bodies are read strictly: a field the command needs must be there and, unless it may be
+    /// null, not null, and a time must say its time zone. Otherwise a body like <c>{}</c> binds a command with null names and fails deep inside.
+    /// </summary>
+    private static readonly JsonSerializerOptions RequestOptions = new(SeasonJson.Options)
+    {
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+        Converters = { new OffsetTimeConverter() },
+    };
+
     public static IActionResult Problem(int status, string message) => Json(new ProblemBody(message), status);
 
     /// <summary>Reads the request body as <typeparamref name="T"/>.</summary>
@@ -25,7 +36,7 @@ public static class ApiResults
         ArgumentNullException.ThrowIfNull(request);
         try
         {
-            return await JsonSerializer.DeserializeAsync<T>(request.Body, SeasonJson.Options, cancellationToken)
+            return await JsonSerializer.DeserializeAsync<T>(request.Body, RequestOptions, cancellationToken)
                 ?? throw new BadRequestException("The request has no body.");
         }
         catch (JsonException e)

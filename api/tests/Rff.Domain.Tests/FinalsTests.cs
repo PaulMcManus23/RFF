@@ -93,4 +93,26 @@ public class FinalsTests
         var alex = money.Rows.Single(r => r.Coach.Id == "alex");
         Assert.Equal((20m, 47m, -58m), (alex.SowMoney, alex.Prize, alex.Balance));
     }
+
+    [Fact]
+    public void Prizes_round_halves_up_to_whole_dollars()
+    {
+        // 4 × $30 less 3 SOWs of $10 is $90; 35% of it is $31.50. The web's FinalsTests twin checks the same.
+        var season = Played(DrawnFinal.HigherSeed);
+        season = season with { Settings = season.Settings with { EntryFee = 30m, PrizeSplit = [0.35m, 0.35m, 0.3m] } };
+
+        Assert.Equal([32m, 32m, 27m], Money.Of(season).Prizes);
+    }
+
+    [Fact]
+    public void Money_in_a_format_not_built_yet_pays_no_prizes()
+    {
+        var season = Played(DrawnFinal.HigherSeed);
+        season = season with { Settings = season.Settings with { FinalsFormat = FinalsFormat.Top6 } };
+
+        var money = Money.Of(season);
+
+        Assert.All(money.Rows, r => Assert.Equal(0m, r.Prize));
+        Assert.Equal(20m, money.Rows.Single(r => r.Coach.Id == "alex").SowMoney);
+    }
 }

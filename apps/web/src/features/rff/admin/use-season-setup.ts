@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
 import { money, statusLabels } from '@/lib/rff/labels'
+import { prizeFor } from '@/lib/rff/money'
 import { scoringFixed, STATS, statLabels } from '@/lib/rff/stat-scoring'
 import type { Position, ScoreEntry, SeasonSettings, SeasonStatus, SlotCode, Stat, StatLine } from '@/lib/rff/types'
 
@@ -72,7 +73,7 @@ export function useSeasonSetup() {
         percent: Math.round(p * 100),
         set: (n: number) => set('prizeSplit', s.prizeSplit.map((x, j) => (j === i ? n / 100 : x))),
       })),
-      prizes: s.prizeSplit.map((p) => money(Math.round(prizePool * p))).join(' · '),
+      prizes: s.prizeSplit.map((p) => money(prizeFor(prizePool, p))).join(' · '),
       splitError: splitTotal === 100 ? null : `Adds up to ${splitTotal}%, needs 100%`,
     },
     ladder: {

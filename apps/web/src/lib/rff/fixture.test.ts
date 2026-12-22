@@ -250,6 +250,8 @@ describe('lockout times', () => {
     expect(() => setLockouts(made, [{ round: 1, aflRound: 1, locksAt: null }, { round: 1, aflRound: 1, locksAt: null }])).toThrow(/twice/)
     expect(() => setLockouts(made, [{ round: 1, aflRound: 31, locksAt: null }])).toThrow(/between 0 and 30/)
     expect(() => setLockouts(made, [{ round: 1, aflRound: 1, locksAt: 'Thursday' }])).toThrow(/isn't a time/)
+    expect(() => setLockouts(made, [{ round: 1, aflRound: 1, locksAt: '2027-03-14T19:40' }])).toThrow(/time zone/)
+    expect(setLockouts(made, [{ round: 1, aflRound: 1, locksAt: '2027-03-14T19:40:00+11:00' }]).season.rounds[0].locksAt).toBe('2027-03-14T08:40:00.000Z')
   })
 
   it('an AFL round is the round\u2019s own number until it\u2019s set', () => {

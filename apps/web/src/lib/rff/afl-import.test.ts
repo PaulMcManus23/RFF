@@ -16,6 +16,7 @@ describe('AFL list import', () => {
   it('diffs against the pool and keeps listed players that drop out', () => {
     const listed = demoSeason.lists.alex[0]
     const keep = demoSeason.players.filter((p) => p.player !== listed.player).slice(0, 50)
+      .map((p) => ({ player: p.player, club: p.club ?? 'SYD' }))
     const traded = { ...keep[0], club: keep[0].club === 'SYD' ? 'GEE' : 'SYD' }
     const rows = [traded, ...keep.slice(1), { player: 'Brand New', club: 'RIC' }]
     const diff = diffAflList(demoSeason, rows)
