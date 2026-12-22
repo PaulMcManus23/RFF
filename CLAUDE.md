@@ -47,6 +47,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - A bye is a match with no away side (`away: null`, C# `Match.IsBye`). It counts as a game, earns `pointsBye`, and its score counts for points for and score of the week.
     `makeFixture` draws them for an odd number of coaches: an empty place in the circle, so one bye each per cycle, listed last in the round.
   - Slot `EA` is an emergency for any position (2020 only). It works in emergencies mode and never counts under best-of.
+    The emergency rules changed over the years: one emergency, then two for any position, now one per position. Season setup only builds one per position (`slotsFrom`), and the older rules live only in workbook seasons. Bringing one back would be a new emergency mode, not a tweak to the slots.
   - Each round has an AFL round (`aflRound`, its own number when left out) and a lockout (`locksAt`, the AFL round's first bounce), set by `setLockouts` on the Fixture page or Claude's `set_lockouts`.
   - Teams lock at `locksAt` (`isOpenForTeams(season, round, now)`). An admin's `override` gets past the lockout time, never into a locked round or one with scores in (`whyClosed`: naming a team would clear its scores).
   - A lockout time must say its time zone (`Z` or `+11:00`); both sides refuse one without.

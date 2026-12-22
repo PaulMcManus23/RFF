@@ -322,4 +322,4 @@ Still open: test 8 (zero scores and ties), test 15 (MCP tool branches) and the l
 
 - **A team that scores zero.** Answered: once an admin locks a round (the manual score lock), every match in it is complete, so a side on 0 has lost. Done on both sides, with tests.
 - **A former coach's old id.** Answered: a returning coach keeps their old id when it's free (as built).
-- **`slotsFrom` and `EA`.** Changing any position count on Season setup swaps a 2020-style `EA` slot for four positional emergencies.
+- **`slotsFrom` and `EA`.** Answered: intended. The league moved from one emergency, to two for any position, to one per position, and won't go back; an older rule would be a separate emergency mode.
