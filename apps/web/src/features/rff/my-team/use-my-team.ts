@@ -23,15 +23,11 @@ const roundName = (r: Round) => (r.stage === 'regular' ? `Round ${r.round}` : r.
 export const lockoutLabel = (iso: string) =>
   new Intl.DateTimeFormat('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
 
-const groups: { title: string; codes: SlotCode[]; wide: boolean; description: string }[] = [
-  { title: 'Starting eight', codes: ['F', 'M', 'T', 'R'], wide: true, description: 'Three forwards, three mids, a tackler and a ruck.' },
-  {
-    title: 'Emergencies',
-    codes: ['EF', 'EM', 'ET', 'ER', 'EA'],
-    wide: false,
-    description: 'Optional. They cover a starter in the same position.',
-  },
-]
+const STARTERS = { title: 'Starting eight', description: 'Three forwards, three mids, a tackler and a ruck.' }
+const EMERGENCIES = { title: 'Emergencies', description: 'Optional. They cover a starter in the same position.' }
+
+/** A row's heading when it holds more than one of a position. */
+const plural: Record<string, string> = { F: 'Forwards', M: 'Midfielders', T: 'Tacklers', R: 'Rucks' }
 
 /**
  * My team: name a team for a round, starting from the team that would otherwise carry over. An
@@ -102,6 +98,29 @@ export function useMyTeam() {
   const startersPicked = slots.every((pos, i) => pos.length === 2 || current[i])
   const set = (i: number, value: string) => setPicks(current.map((v, j) => (j === i ? value : v)))
 
+  /** The team's slots of the codes `which` picks, each with its choice of players. */
+  const slotsOf = (which: (code: SlotCode) => boolean) =>
+    slots.flatMap((pos, i) =>
+      which(pos)
+        ? [
+            {
+              key: i,
+              id: `slot-${i}`,
+              pos,
+              label: positionLabel[pos],
+              value: current[i],
+              onChange: (v: string) => set(i, v),
+              options: players.map((p) => ({
+                value: keyOf(p),
+                player: p.player,
+                club: p.club ?? '',
+                disabled: current.includes(keyOf(p)) && current[i] !== keyOf(p),
+              })),
+            },
+          ]
+        : []
+    )
+
   const rn = roundName(round)
   const until = round.locksAt ? `until ${lockoutLabel(round.locksAt)}, the first bounce` : 'until the round starts'
   const team = mine ? 'Your team' : `${name}'s team`
@@ -133,30 +152,24 @@ export function useMyTeam() {
       ? "Other coaches can't see your team until the round locks."
       : `You're naming ${name}'s team as an admin. The activity log shows who made the change.`,
     named: isNamed(named),
-    groups: groups.map((g) => ({
-      ...g,
-      slots: slots.flatMap((pos, i) =>
-        g.codes.includes(pos)
-          ? [
-              {
-                key: i,
-                id: `slot-${i}`,
-                pos,
-                label: positionLabel[pos],
-                rule: pos.length === 1 ? scoringRuleText(season.settings.statPoints, pos as Position) : null,
-                value: current[i],
-                onChange: (v: string) => set(i, v),
-                options: players.map((p) => ({
-                  value: keyOf(p),
-                  player: p.player,
-                  club: p.club ?? '',
-                  disabled: current.includes(keyOf(p)) && current[i] !== keyOf(p),
-                })),
-              },
-            ]
-          : []
-      ),
-    })),
+    starters: {
+      ...STARTERS,
+      // One row per position, in slot order: three forwards side by side, then three mids, and so on.
+      // A position with one slot takes half a row, so the tackler and ruck sit side by side.
+      rows: [...new Set(slots.filter((pos) => pos.length === 1))].map((pos) => {
+        const row = slotsOf((code) => code === pos)
+        return {
+          key: pos,
+          title: row.length > 1 ? (plural[pos] ?? positionLabel[pos]) : positionLabel[pos],
+          rule: scoringRuleText(season.settings.statPoints, pos as Position),
+          width: row.length > 1 ? ('full' as const) : ('half' as const),
+          columns: Math.min(row.length, 3) as 1 | 2 | 3,
+          // Numbered when there's more than one, so each picker has its own name: "Forward 2".
+          slots: row.map((slot, n) => (row.length > 1 ? { ...slot, label: `${slot.label} ${n + 1}` } : slot)),
+        }
+      }),
+    },
+    emergencies: { ...EMERGENCIES, slots: slotsOf((code) => code.length === 2) },
     canReset: picks !== null,
     reset: () => setPicks(null),
     canSave: picks !== null && startersPicked && !submit.isPending,

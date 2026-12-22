@@ -37,7 +37,7 @@ describe('useMyTeam', () => {
     expect(vm.status).toMatch(/your Round 20 team plays/)
     // Players delisted since then are left blank for the coach to fill.
     const expected = defaultLineup(demoSeason, 21, 'alex').slots.slice(0, 8).map((s) => (s.player ? `${s.player}|${s.club}` : ''))
-    expect(vm.groups[0].slots.map((s) => s.value)).toEqual(expected)
+    expect(vm.starters.rows.flatMap((r) => r.slots).map((s) => s.value)).toEqual(expected)
     expect(vm.canSave).toBe(false)
   })
 
@@ -45,11 +45,11 @@ describe('useMyTeam', () => {
     const { result, act, gateway } = await renderWithLeague(() => useMyTeam())
     await expect.poll(() => result.current.ready).toBe(true)
     // Fill any starter left blank, then change an emergency.
-    for (const i of open(result.current).groups[0].slots.keys()) {
-      const slot = open(result.current).groups[0].slots[i]
+    for (const i of open(result.current).starters.rows.flatMap((r) => r.slots).keys()) {
+      const slot = open(result.current).starters.rows.flatMap((r) => r.slots)[i]
       if (!slot.value) await act(() => slot.onChange(slot.options.find((o) => !o.disabled)!.value))
     }
-    const emergency = open(result.current).groups[1].slots[0]
+    const emergency = open(result.current).emergencies.slots[0]
     await act(() => emergency.onChange(emergency.options.find((o) => !o.disabled && o.value !== emergency.value)!.value))
     expect(open(result.current).canSave).toBe(true)
     await act(async () => {
@@ -76,12 +76,12 @@ describe('useMyTeam', () => {
       expect(vm.title).toBe("Billie's team")
       expect(vm.status).toBe("Billie's team for Round 21 is in. It can be changed until the round starts.")
       // A player named before leaving Billie's list starts blank, rather than breaking the save.
-      for (const slot of vm.groups.flatMap((g) => g.slots)) expect(['', ...slot.options.map((o) => o.value)]).toContain(slot.value)
-      for (const slot of vm.groups[0].slots) {
-        const current = open(result.current).groups[0].slots[slot.key]
+      for (const slot of [...vm.starters.rows.flatMap((r) => r.slots), ...vm.emergencies.slots]) expect(['', ...slot.options.map((o) => o.value)]).toContain(slot.value)
+      for (const slot of vm.starters.rows.flatMap((r) => r.slots)) {
+        const current = open(result.current).starters.rows.flatMap((r) => r.slots).find((s) => s.key === slot.key)!
         if (!current.value) await act(() => current.onChange(current.options.find((o) => !o.disabled)!.value))
       }
-      const emergency = open(result.current).groups[1].slots[0]
+      const emergency = open(result.current).emergencies.slots[0]
       await act(() => emergency.onChange(emergency.options.find((o) => !o.disabled && o.value !== emergency.value)!.value))
       await act(async () => {
         await open(result.current).save()
@@ -98,10 +98,10 @@ describe('useMyTeam', () => {
       expect(vm.override).toBe(true)
       expect(vm.status).toMatch(/has locked\. As an admin you can still change this team until its scores go in\.$/)
 
-      const emergency = vm.groups[1].slots[0]
+      const emergency = vm.emergencies.slots[0]
       await act(() => emergency.onChange(emergency.options.find((o) => !o.disabled && o.value !== emergency.value)!.value))
-      for (const slot of open(result.current).groups[0].slots) {
-        const current = open(result.current).groups[0].slots[slot.key]
+      for (const slot of open(result.current).starters.rows.flatMap((r) => r.slots)) {
+        const current = open(result.current).starters.rows.flatMap((r) => r.slots).find((s) => s.key === slot.key)!
         if (!current.value) await act(() => current.onChange(current.options.find((o) => !o.disabled)!.value))
       }
       await act(async () => {
@@ -109,6 +109,20 @@ describe('useMyTeam', () => {
       })
       expect((await gateway.getSeason(2026)).audit[0].detail).toBe('Alex: team named for round 21 (admin override)')
     })
+  })
+
+  it('lays the starters out a position to a row', async () => {
+    const { result } = await renderWithLeague(() => useMyTeam())
+    await expect.poll(() => result.current.ready).toBe(true)
+    const rows = open(result.current).starters.rows
+    expect(rows.map((r) => [r.title, r.width, r.columns, r.slots.length])).toEqual([
+      ['Forwards', 'full', 3, 3],
+      ['Midfielders', 'full', 3, 3],
+      ['Tackler', 'half', 1, 1],
+      ['Ruck', 'half', 1, 1],
+    ])
+    expect(rows[0].slots.map((s) => s.label)).toEqual(['Forward 1', 'Forward 2', 'Forward 3'])
+    expect(rows[0].rule).toBe('6 per goal, 1 per behind')
   })
 
   it('gives a coach no choice of coach or round', async () => {

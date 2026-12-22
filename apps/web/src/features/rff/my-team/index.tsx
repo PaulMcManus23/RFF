@@ -40,10 +40,36 @@ export function MyTeamPage() {
         <Info />
         <AlertDescription>{vm.status}</AlertDescription>
       </Alert>
-      <div className='grid gap-4 lg:grid-cols-3'>
-        {vm.groups.map((g) => (
-          <SlotGroup key={g.title} group={g} />
-        ))}
+      {/* The emergencies sit beside the starters when there's room, else below them as one group. */}
+      <div className='grid gap-4 2xl:grid-cols-3'>
+        <Card className='2xl:col-span-2'>
+          <CardHeader>
+            <CardTitle>{vm.starters.title}</CardTitle>
+            <CardDescription>{vm.starters.description}</CardDescription>
+          </CardHeader>
+          <CardContent className='grid gap-5 sm:grid-cols-2'>
+            {vm.starters.rows.map((row) => (
+              <PositionRow key={row.key} row={row} />
+            ))}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>{vm.emergencies.title}</CardTitle>
+            <CardDescription>{vm.emergencies.description}</CardDescription>
+          </CardHeader>
+          <CardContent className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-1'>
+            {vm.emergencies.slots.map((slot) => (
+              <label key={slot.key} className='grid gap-1.5'>
+                <span className='text-xs text-muted-foreground'>
+                  <PosBadge pos={slot.pos} />
+                  {slot.label}
+                </span>
+                <PlayerSelect slot={slot} />
+              </label>
+            ))}
+          </CardContent>
+        </Card>
       </div>
       <p className='mt-4 flex items-center gap-1.5 text-xs text-muted-foreground'>
         <Lock className='size-3.5' /> {vm.privacy}
@@ -85,38 +111,49 @@ function PickerField({ id, label, picker }: { id: string; label: string; picker:
   )
 }
 
-function SlotGroup({ group }: { group: MyTeamVm['groups'][number] }) {
+type Row = MyTeamVm['starters']['rows'][number]
+type SlotVm = Row['slots'][number]
+
+const rowWidth = { full: 'sm:col-span-2', half: '' }
+const rowColumns = { 1: '', 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3' }
+
+/** One position's slots side by side, under a heading with how it scores. */
+function PositionRow({ row }: { row: Row }) {
   return (
-    <Card className={cn(group.wide && 'lg:col-span-2')}>
-      <CardHeader>
-        <CardTitle>{group.title}</CardTitle>
-        <CardDescription>{group.description}</CardDescription>
-      </CardHeader>
-      <CardContent className={cn('grid gap-3', group.wide && 'sm:grid-cols-2')}>
-        {group.slots.map((slot) => (
-          <label key={slot.key} className='grid gap-1.5'>
-            <span className='flex items-center justify-between text-xs text-muted-foreground'>
-              <span>
-                <span className='me-1.5 inline-block w-7 rounded border text-center font-semibold text-foreground'>{slot.pos}</span>
-                {slot.label}
-              </span>
-              {slot.rule && <span>{slot.rule}</span>}
-            </span>
-            <Select value={slot.value} onValueChange={slot.onChange}>
-              <SelectTrigger id={slot.id} className='w-full'>
-                <SelectValue placeholder='Pick a player' />
-              </SelectTrigger>
-              <SelectContent>
-                {slot.options.map((o) => (
-                  <SelectItem key={o.value} value={o.value} disabled={o.disabled}>
-                    {o.player} <span className='text-muted-foreground'>{o.club}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </label>
+    <div className={cn('grid gap-1.5', rowWidth[row.width])}>
+      <div className='flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted-foreground'>
+        <span className='font-medium text-foreground'>
+          <PosBadge pos={row.key} />
+          {row.title}
+        </span>
+        <span>{row.rule}</span>
+      </div>
+      <div className={cn('grid gap-3', rowColumns[row.columns])}>
+        {row.slots.map((slot) => (
+          <PlayerSelect key={slot.key} slot={slot} />
         ))}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
+  )
+}
+
+function PosBadge({ pos }: { pos: string }) {
+  return <span className='me-1.5 inline-block w-7 rounded border text-center font-semibold text-foreground'>{pos}</span>
+}
+
+function PlayerSelect({ slot }: { slot: SlotVm }) {
+  return (
+    <Select value={slot.value} onValueChange={slot.onChange}>
+      <SelectTrigger id={slot.id} aria-label={slot.label} className='w-full'>
+        <SelectValue placeholder='Pick a player' />
+      </SelectTrigger>
+      <SelectContent>
+        {slot.options.map((o) => (
+          <SelectItem key={o.value} value={o.value} disabled={o.disabled}>
+            {o.player} <span className='text-muted-foreground'>{o.club}</span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
