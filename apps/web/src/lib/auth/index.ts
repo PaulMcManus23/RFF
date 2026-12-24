@@ -20,7 +20,7 @@ export type { AuthProvider, AuthProviderKind, SignInRequest } from './types'
 /**
  * Asks the sign-in provider who's signed in again, so new seasons and roles show up (a session
  * is kept between visits). When the provider says nobody is signed in any more, the saved
- * session has expired: forget it and sign in again. Providers that can't restore leave it be.
+ * session has expired: see signInExpired. Providers that can't restore leave it be.
  */
 export async function refreshSession(provider: AuthProvider = authProvider) {
   try {

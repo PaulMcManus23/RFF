@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore, type CoachSession } from '@/stores/auth-store'
 import { GatewayError } from '@/lib/league/http-gateway'
 import { isSignInExpired, signInExpired, whenSignInExpires } from './expiry'
@@ -21,7 +21,7 @@ describe('an expired sign-in', () => {
   const expired = vi.fn()
   beforeEach(() => {
     expired.mockReset()
-    whenSignInExpires(expired)
+    whenSignInExpires({ askToSignIn: expired })
     useAuthStore.getState().signIn(session)
   })
 
@@ -56,5 +56,60 @@ describe('an expired sign-in', () => {
     await refreshSession(provider(renewed, true))
     expect(useAuthStore.getState().session).toEqual(renewed)
     expect(expired).not.toHaveBeenCalled()
+  })
+})
+
+describe('an expired sign-in the provider can renew', () => {
+  const askToSignIn = vi.fn()
+  const renew = vi.fn()
+  /** A page load: the handlers are set afresh, while the browser's storage carries over. */
+  const loadPage = () => whenSignInExpires({ askToSignIn, renew })
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    sessionStorage.clear()
+    useAuthStore.getState().signIn(session)
+    loadPage()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('is renewed once without asking, however many calls were turned away', () => {
+    signInExpired()
+    signInExpired()
+    expect(renew).toHaveBeenCalledTimes(1)
+    expect(askToSignIn).not.toHaveBeenCalled()
+    expect(useAuthStore.getState().session).toEqual(session)
+  })
+
+  it('asks when renewing has just been tried, so it cannot loop', () => {
+    signInExpired()
+    loadPage()
+    signInExpired()
+    expect(renew).toHaveBeenCalledTimes(1)
+    expect(askToSignIn).toHaveBeenCalledTimes(1)
+    expect(useAuthStore.getState().session).toBeNull()
+  })
+
+  it('is renewed again the next time it expires', () => {
+    signInExpired()
+    loadPage()
+    vi.setSystemTime(Date.now() + 8 * 60 * 60 * 1000)
+    signInExpired()
+    expect(renew).toHaveBeenCalledTimes(2)
+    expect(askToSignIn).not.toHaveBeenCalled()
+  })
+
+  it('stays signed out after signing out here', () => {
+    useAuthStore.getState().signOut()
+    signInExpired()
+    expect(renew).not.toHaveBeenCalled()
+  })
+
+  it('stays signed out after signing out in another tab', () => {
+    localStorage.removeItem('rff.session')
+    signInExpired()
+    expect(renew).not.toHaveBeenCalled()
+    expect(askToSignIn).toHaveBeenCalledTimes(1)
   })
 })

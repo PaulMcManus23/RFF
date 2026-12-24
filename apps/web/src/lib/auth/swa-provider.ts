@@ -20,6 +20,9 @@ export class NotLinkedError extends Error {
   }
 }
 
+const loginUrl = (provider: string, returnTo: string) =>
+  `/.auth/login/${encodeURIComponent(provider)}?post_login_redirect_uri=${encodeURIComponent(returnTo)}`
+
 /**
  * Azure Static Web Apps built-in auth, Microsoft only (the GitHub provider is blocked in
  * staticwebapp.config.json).
@@ -35,12 +38,16 @@ export const swaProvider: AuthProvider = {
   knowsWhenSignedOut: true,
   async signIn(req) {
     if (req.kind !== 'redirect') return null
-    const back = encodeURIComponent(req.returnTo ?? '/')
-    window.location.href = `/.auth/login/${encodeURIComponent(req.provider ?? 'aad')}?post_login_redirect_uri=${back}`
+    window.location.href = loginUrl(req.provider ?? 'aad', req.returnTo ?? '/')
     return null
   },
   async signOut() {
     window.location.href = '/.auth/logout'
+  },
+  // SWA's own sign-in is short and its length can't be set, but Microsoft remembers people for
+  // much longer, so this normally comes straight back. It replaces the page, so Back skips it.
+  renew(returnTo) {
+    window.location.replace(loginUrl('aad', returnTo))
   },
   async restore() {
     const res = await trackedFetch('/api/me', {

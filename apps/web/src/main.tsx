@@ -6,6 +6,7 @@ import {
   createHashHistory,
   createRouter,
 } from '@tanstack/react-router'
+import { authProvider } from '@/lib/auth'
 import { whenSignInExpires } from '@/lib/auth/expiry'
 import { createAppGateway } from '@/lib/league/app-gateway'
 import { LeagueGatewayProvider } from '@/lib/league/gateway-context'
@@ -34,13 +35,17 @@ const router = createRouter({
   defaultPreloadStaleTime: 0,
 })
 
-// An expired sign-in: forget what was loaded and sign in again, coming back to the same page.
-whenSignInExpires(() => {
-  queryClient.clear()
-  void router.navigate({
-    to: '/sign-in',
-    search: { redirect: router.state.location.href, expired: true },
-  })
+// An expired sign-in: renew it, or forget what was loaded and ask. Both come back to the same page.
+const { renew } = authProvider
+whenSignInExpires({
+  renew: renew && (() => renew(router.state.location.href)),
+  askToSignIn: () => {
+    queryClient.clear()
+    void router.navigate({
+      to: '/sign-in',
+      search: { redirect: router.state.location.href, expired: true },
+    })
+  },
 })
 
 declare module '@tanstack/react-router' {

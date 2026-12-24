@@ -92,6 +92,11 @@ Static Web Apps only lets signed-in people call `/api/*`, and the API also check
 belongs to a coach. Custom OpenID Connect providers (Google, for example) need the Standard plan;
 the web app's auth is pluggable for when that's wanted.
 
+Static Web Apps ends its sign-in after some hours, and the length can't be set. The app then goes
+to Microsoft and back by itself. People only see a sign-in page if Microsoft has forgotten them too
+(choosing "Stay signed in" there helps), if they have several Microsoft accounts to pick from, or
+if they signed out.
+
 ## Things to know
 
 - **Cold starts.** The database pauses after an hour idle. The first request after that waits while

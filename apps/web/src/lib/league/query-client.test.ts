@@ -8,7 +8,7 @@ describe('the app query client', () => {
   const expired = vi.fn()
   beforeEach(() => {
     expired.mockReset()
-    whenSignInExpires(expired)
+    whenSignInExpires({ askToSignIn: expired })
     useAuthStore.getState().signIn({ coachId: 'alex', name: 'Alex', isAdmin: false, token: '' })
   })
 

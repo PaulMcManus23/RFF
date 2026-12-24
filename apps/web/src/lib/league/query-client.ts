@@ -7,7 +7,7 @@ const onError = (error: unknown) => {
 }
 
 /**
- * The app's query client. Any query or save that gets a 401 sends people to sign in again, and
+ * The app's query client. Any query or save that gets a 401 renews the sign-in (or asks for it), and
  * none is retried (retrying won't bring back an expired sign-in).
  */
 export function createQueryClient({ production }: { production: boolean }) {

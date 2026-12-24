@@ -48,6 +48,9 @@ function load(): CoachSession | null {
   }
 }
 
+/** False once someone signs out, in this tab or another one. */
+export const hasSavedSession = () => load() !== null
+
 function save(session: CoachSession | null) {
   try {
     if (session) localStorage.setItem(KEY, JSON.stringify(session))

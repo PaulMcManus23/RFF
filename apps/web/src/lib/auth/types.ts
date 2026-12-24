@@ -20,6 +20,11 @@ export interface AuthProvider {
   signIn(request: SignInRequest): Promise<CoachSession | null>
   signOut(): Promise<void>
   /**
+   * Signs in again without asking, when the provider can: leaves the page and comes back to
+   * returnTo. The provider may still ask if its own sign-in has gone too.
+   */
+  renew?(returnTo: string): void
+  /**
    * True when restore() returning null means the sign-in has gone (a redirect sign-in asks the
    * server). A PIN can't be restored, so its null means nothing.
    */
