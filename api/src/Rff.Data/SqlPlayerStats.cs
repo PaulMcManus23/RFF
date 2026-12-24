@@ -26,7 +26,7 @@ public sealed class SqlPlayerStats(IDbContextFactory<RffDbContext> contexts) : I
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         return await db.PlayerGames.Where(g => g.Year == year && (aflId == null || g.AflId == aflId))
-            .Select(g => new RoundGame(g.Round, new PlayerGame(g.AflId, g.Player, g.Club, g.Goals, g.Behinds, g.Disposals, g.Tackles, g.Hitouts, g.Marks)))
+            .Select(g => new RoundGame(g.Round, new PlayerGame(g.MatchId, g.AflId, g.Player, g.Club, g.Goals, g.Behinds, g.Disposals, g.Tackles, g.Hitouts, g.Marks)))
             .ToListAsync(cancellationToken);
     }
 

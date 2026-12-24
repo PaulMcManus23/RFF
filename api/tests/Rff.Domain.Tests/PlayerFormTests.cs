@@ -4,7 +4,7 @@ namespace Rff.Domain.Tests;
 
 public class PlayerFormTests
 {
-    private static RoundGame Game(int round, int goals, int id = 1) => new(round, new(id, "Test Player", "GEE", goals, 0, 10, 0, 0, 1));
+    private static RoundGame Game(int round, int goals, int id = 1, string match = "M1") => new(round, new(match, id, "Test Player", "GEE", goals, 0, 10, 0, 0, 1));
 
     [Fact]
     public void Adds_up_all_games_and_the_last_five_played()
@@ -25,8 +25,9 @@ public class PlayerFormTests
     [Fact]
     public void Shows_rounds_a_player_missed()
     {
-        var season = PlayerSeason.Of(2029, [2, 0, 1], [Game(0, 3), Game(2, 0)]);
-        Assert.Equal([0, 1, 2], season.Rounds.Select(r => r.Round));
-        Assert.Equal([3, null, 0], season.Rounds.Select(r => r.Stats?[Stat.Goals]));
+        var season = PlayerSeason.Of(2029, [2, 0, 1], [Game(0, 3), Game(2, 5, match: "M2"), Game(2, 0)]);
+        // They played twice in round 2.
+        Assert.Equal([0, 1, 2, 2], season.Rounds.Select(r => r.Round));
+        Assert.Equal([3, null, 0, 5], season.Rounds.Select(r => r.Stats?[Stat.Goals]));
     }
 }

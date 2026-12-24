@@ -31,7 +31,7 @@ public sealed record PlayerForm(int Year, int Rounds, IReadOnlyList<FormLine> Pl
 
     private static FormLine LineOf(IGrouping<int, RoundGame> games, FormTotal? before)
     {
-        var latest = games.OrderByDescending(g => g.Round).Select(g => g.Game).ToList();
+        var latest = games.OrderByDescending(g => g.Round).ThenByDescending(g => g.Game.MatchId, StringComparer.Ordinal).Select(g => g.Game).ToList();
         var recent = latest.Take(RecentGames).ToList();
         return new(games.Key, latest.Count, Sum(latest), recent.Count, Sum(recent), before);
     }
@@ -42,7 +42,7 @@ public sealed record PlayerForm(int Year, int Rounds, IReadOnlyList<FormLine> Pl
             .Where(s => s.Sum != 0).ToDictionary(s => s.Stat, s => s.Sum);
 }
 
-/// <summary>A round of a player's season.</summary>
+/// <summary>A round of a player's season. One where they played twice comes up twice.</summary>
 /// <param name="Stats">Null when they didn't play.</param>
 public sealed record PlayerRound(int Round, IReadOnlyDictionary<Stat, int>? Stats = null);
 
@@ -51,7 +51,7 @@ public sealed record PlayerSeason(int Year, IReadOnlyList<PlayerRound> Rounds)
 {
     public static PlayerSeason Of(int year, IEnumerable<int> rounds, IEnumerable<RoundGame> games)
     {
-        var played = games.ToDictionary(g => g.Round, g => g.Game.Stats());
-        return new(year, [.. rounds.Order().Select(r => new PlayerRound(r, played.GetValueOrDefault(r)))]);
+        var played = games.OrderBy(g => g.Game.MatchId, StringComparer.Ordinal).ToLookup(g => g.Round, g => g.Game.Stats());
+        return new(year, [.. rounds.Order().SelectMany(r => played[r].DefaultIfEmpty().Select(stats => new PlayerRound(r, stats)))]);
     }
 }

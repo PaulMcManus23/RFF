@@ -129,7 +129,7 @@ public class AflStatsTests
         var store = new InMemoryPlayerStats();
         var league = new LeagueService(new InMemorySeasonStore([season]), TimeProvider.System, Options.Create(new LeagueOptions()));
         var functions = new StatsFunctions(league, new PlayerStatsService(league, new Feed().Stats(), store, TimeProvider.System), new StaticWebAppsSignIn());
-        PlayerGame Game(int goals) => new(1, "Test Player", "GEE", goals, 0, 20, 4, 0, 5);
+        PlayerGame Game(int goals) => new("M1", 1, "Test Player", "GEE", goals, 0, 20, 4, 0, 5);
         var at = DateTimeOffset.UnixEpoch;
         await store.SaveAsync(season.Year - 1, new(1, 9, at), [Game(2)], Ct);
         await store.SaveAsync(season.Year - 1, new(2, 9, at), [], Ct);

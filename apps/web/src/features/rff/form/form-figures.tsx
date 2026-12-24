@@ -3,9 +3,22 @@ import { cn } from '@/lib/utils'
 import type { PlayerFormRow } from './use-player-form'
 
 /** A player's points a game at each position. Opens their season. */
-export function FormFigures({ row, className }: { row: PlayerFormRow; className?: string }) {
+export function FormFigures({
+  row,
+  showGames = true,
+  className,
+}: {
+  row: PlayerFormRow
+  showGames?: boolean
+  className?: string
+}) {
   if (!row) return null
-  if (row.missing !== null) return <p className={cn('text-xs text-muted-foreground', className)}>{row.missing}</p>
+  if (row.missing !== null)
+    return (
+      <p className={cn('text-xs text-muted-foreground', className)}>
+        {row.missing}
+      </p>
+    )
   return (
     <button
       type='button'
@@ -17,7 +30,13 @@ export function FormFigures({ row, className }: { row: PlayerFormRow; className?
     >
       <span className='sr-only'>{row.openLabel}: </span>
       {row.cells.map((c) => (
-        <span key={c.pos} className={cn('rounded bg-muted px-1.5 py-0.5', c.on ? 'bg-primary text-primary-foreground' : 'text-foreground')}>
+        <span
+          key={c.pos}
+          className={cn(
+            'rounded bg-muted px-1.5 py-0.5',
+            c.on ? 'bg-primary text-primary-foreground' : 'text-foreground'
+          )}
+        >
           <span className='me-1 opacity-70'>{c.pos}</span>
           {c.value}
         </span>
@@ -27,13 +46,19 @@ export function FormFigures({ row, className }: { row: PlayerFormRow; className?
           {row.recent}
           {row.trend &&
             (row.trend.up ? (
-              <TrendingUp className='size-3.5 text-emerald-700 dark:text-emerald-400' aria-label={row.trend.label} />
+              <TrendingUp
+                className='size-3.5 text-emerald-700 dark:text-emerald-400'
+                aria-label={row.trend.label}
+              />
             ) : (
-              <TrendingDown className='size-3.5 text-destructive' aria-label={row.trend.label} />
+              <TrendingDown
+                className='size-3.5 text-destructive'
+                aria-label={row.trend.label}
+              />
             ))}
         </span>
       )}
-      <span className='ms-1'>{row.games}</span>
+      {showGames && <span className='ms-1'>{row.games}</span>}
     </button>
   )
 }

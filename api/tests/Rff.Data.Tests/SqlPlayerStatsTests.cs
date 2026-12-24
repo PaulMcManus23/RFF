@@ -29,8 +29,8 @@ public class SqlPlayerStatsTests(SqlDatabase database) : IClassFixture<SqlDataba
         Assert.Equal([Game(1, 7)], await stats.GamesAsync(2029, 1, Token));
 
         Assert.Equal(
-            [new RoundGame(0, Game(3, 1)), new RoundGame(1, Game(1, 3)), new RoundGame(1, Game(4, 1))],
-            (await stats.SeasonGamesAsync(2030, null, Token)).OrderBy(g => g.Round).ThenBy(g => g.Game.AflId));
-        Assert.Equal([new RoundGame(1, Game(1, 3))], await stats.SeasonGamesAsync(2030, 1, Token));
+            [new RoundGame(0, Game(3, 1)), new RoundGame(1, Game(1, 3)), new RoundGame(1, Game(1, 5, "M2")), new RoundGame(1, Game(4, 1))],
+            (await stats.SeasonGamesAsync(2030, null, Token)).OrderBy(g => g.Round).ThenBy(g => g.Game.AflId).ThenBy(g => g.Game.MatchId));
+        Assert.Equal(2, (await stats.SeasonGamesAsync(2030, 1, Token)).Count);
     }
 }

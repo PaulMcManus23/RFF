@@ -87,7 +87,7 @@ export function PickPanel({
                 <span className='block truncate font-medium'>
                   <PlayerName name={p.player} href={vm.profileUrl(p)} />
                 </span>
-                <span className='text-xs text-muted-foreground'>{p.club}</span>
+                <span className='text-xs text-muted-foreground'>{vm.form.clubLine(p)}</span>
               </span>
               <span className='flex items-center gap-1'>
                 {wishes && (
@@ -117,7 +117,7 @@ export function PickPanel({
                   </Button>
                 )}
               </span>
-              <FormFigures row={vm.form.of(p)} className='w-full' />
+              <FormFigures row={vm.form.of(p)} showGames={false} className='w-full' />
             </li>
           ))}
         </ul>

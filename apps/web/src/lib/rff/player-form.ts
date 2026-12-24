@@ -24,7 +24,7 @@ export type PlayerForm = {
   players: FormLine[]
 }
 
-/** A player's season. A round without stats is one they didn't play. */
+/** A player's season. A round without stats is one they didn't play; one where they played twice comes up twice. */
 export type PlayerSeason = { year: number; rounds: { round: number; stats?: StatLine }[] }
 
 export type Trend = 'up' | 'down' | null
