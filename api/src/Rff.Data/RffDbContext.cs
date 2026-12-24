@@ -17,6 +17,10 @@ public sealed class RffDbContext(DbContextOptions<RffDbContext> options) : DbCon
 
     public DbSet<PlayerRow> Players => Set<PlayerRow>();
 
+    public DbSet<StatRoundRow> StatRounds => Set<StatRoundRow>();
+
+    public DbSet<PlayerGameRow> PlayerGames => Set<PlayerGameRow>();
+
     public DbSet<ListEntryRow> ListEntries => Set<ListEntryRow>();
 
     public DbSet<RoundRow> Rounds => Set<RoundRow>();
@@ -87,6 +91,17 @@ public sealed class RffDbContext(DbContextOptions<RffDbContext> options) : DbCon
             e.Property(p => p.Name).HasMaxLength(100);
             e.Property(p => p.Club).HasMaxLength(8);
             e.HasOne<SeasonRow>().WithMany().HasForeignKey(p => p.Year).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<StatRoundRow>(e => e.ToTable("StatRounds").HasKey(r => new { r.Year, r.Round }));
+
+        modelBuilder.Entity<PlayerGameRow>(e =>
+        {
+            e.ToTable("PlayerGames").HasKey(g => new { g.Year, g.Round, g.AflId, g.MatchId });
+            e.Property(g => g.MatchId).HasMaxLength(32);
+            e.Property(g => g.Player).HasMaxLength(100);
+            e.Property(g => g.Club).HasMaxLength(8);
+            e.HasOne<StatRoundRow>().WithMany().HasForeignKey(g => new { g.Year, g.Round }).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ListEntryRow>(e =>

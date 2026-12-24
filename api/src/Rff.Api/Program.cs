@@ -15,8 +15,11 @@ builder.Services.AddSingleton<ISignIn, StaticWebAppsSignIn>();
 builder.Services.AddSingleton<AgentTokenSignIn>();
 builder.Services.AddSingleton<LeagueService>();
 
-// The AFL's club lists and player ids, from the feed behind afl.com.au.
-builder.Services.AddSingleton<IAflSquads>(new AflSquads(new HttpClient { BaseAddress = AflSquads.Feed, Timeout = TimeSpan.FromSeconds(20) }));
+// Club lists, player ids and stats, from the feed behind afl.com.au.
+builder.Services.AddSingleton(new AflFeed(new HttpClient { Timeout = TimeSpan.FromSeconds(20) }));
+builder.Services.AddSingleton<IAflSquads, AflSquads>();
+builder.Services.AddSingleton<IAflStats, AflStats>();
+builder.Services.AddSingleton<PlayerStatsService>();
 
 // Live updates through Azure SignalR Service (Serverless mode). Without it, apps poll.
 if (builder.Configuration.GetConnectionString("SignalR") is { Length: > 0 } signalR)
@@ -43,6 +46,7 @@ else
     builder.Services.AddSingleton<ISeasonStore>(new InMemorySeasonStore(seed));
     builder.Services.AddSingleton<IVisitLog, InMemoryVisitLog>();
     builder.Services.AddSingleton<IPlannedPositions, InMemoryPlannedPositions>();
+    builder.Services.AddSingleton<IPlayerStats, InMemoryPlayerStats>();
 }
 
 await builder.Build().RunAsync();

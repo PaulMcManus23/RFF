@@ -22,13 +22,13 @@ public class AflSquadsTests
 
         public HttpStatusCode Status { get; init; } = HttpStatusCode.OK;
 
-        public AflSquads Squads() => new(new HttpClient(this) { BaseAddress = AflSquads.Feed });
+        public AflSquads Squads() => new(new AflFeed(new HttpClient(this)));
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var url = request.RequestUri!;
 
-            // Like the real feed.
+            // The real feed turns away a client that gives no name.
             if (request.Headers.UserAgent.Count == 0)
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
@@ -40,7 +40,7 @@ public class AflSquadsTests
                 "/afl/v2/competitions/1/compseasons" => """{"compSeasons":[{"id":5,"name":"2030 Premiership"},{"id":4,"name":"2029 Premiership"}]}""",
                 "/afl/v2/teams" when url.Query.Contains("compSeasonId=5", StringComparison.Ordinal) =>
                     $$"""{"teams":[{"id":99,"abbreviation":"ADEL","teamType":"WOMEN"},{{string.Join(',', Clubs.Select((c, i) => $$"""{"id":{{i}},"abbreviation":"{{c}}","teamType":"MEN"}"""))}}]}""",
-                "/afl/v2/squads" => Squad ?? $$$"""{"squad":{"players":[{"player":{"id":{{{100 + int.Parse(team, System.Globalization.CultureInfo.InvariantCulture)}}},"firstName":"Test ","surname":"Player{{{team}}}"}}]}}""",
+                "/afl/v2/squads" => Squad ?? $$$"""{"squad":{"players":[{"player":{"id":{{{100 + int.Parse(team, System.Globalization.CultureInfo.InvariantCulture)}}},"providerId":"CD_I{{{team}}}","firstName":"Test ","surname":"Player{{{team}}}"}}]}}""",
                 _ => throw new InvalidOperationException(url.ToString()),
             };
             return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent(body, Encoding.UTF8, "application/json") });

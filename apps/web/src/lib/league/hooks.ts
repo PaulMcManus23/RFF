@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLiveStore } from '@/stores/live-store'
+import type { StatRound } from '@/lib/rff/player-stats'
 import type { PlannedPosition } from '@/lib/rff/planned-positions'
 import type { Season } from '@/lib/rff/types'
 import type { LeagueGateway } from './gateway'
@@ -101,6 +102,21 @@ export function usePeople() {
 export function useFetchAflPlayers(year: number) {
   const gateway = useLeagueGateway()
   return useMutation({ mutationFn: () => gateway.fetchAflPlayers(year) })
+}
+
+/** The AFL's rounds and which have player stats stored, and loading one. */
+export function useStatRounds(year: number) {
+  const gateway = useLeagueGateway()
+  const qc = useQueryClient()
+  const queryKey = ['stat-rounds', year]
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- one gateway per app
+  const query = useQuery({ queryKey, queryFn: () => gateway.getStatRounds(year) })
+  const load = useMutation({
+    mutationFn: (round: number) => gateway.loadStats(year, round),
+    onSuccess: (loaded) =>
+      qc.setQueryData<StatRound[]>(queryKey, (all) => all?.map((r) => (r.round === loaded.round ? loaded : r))),
+  })
+  return { data: query.data, isLoading: query.isLoading, error: query.error, load }
 }
 
 /**

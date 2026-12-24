@@ -234,3 +234,44 @@ public sealed class RecordRow
 
     public int Score { get; set; }
 }
+
+/// <summary>An AFL round whose player stats have been fetched. The year is the AFL's: it needs no league season.</summary>
+public sealed class StatRoundRow
+{
+    public int Year { get; set; }
+
+    public int Round { get; set; }
+
+    /// <summary>Finished matches the stats came from.</summary>
+    public int Matches { get; set; }
+
+    public DateTimeOffset FetchedAt { get; set; }
+}
+
+/// <summary>What an AFL player did in a match.</summary>
+public sealed class PlayerGameRow
+{
+    public int Year { get; set; }
+
+    public int Round { get; set; }
+
+    public int AflId { get; set; }
+
+    public required string MatchId { get; set; }
+
+    public required string Player { get; set; }
+
+    public required string Club { get; set; }
+
+    public int Goals { get; set; }
+
+    public int Behinds { get; set; }
+
+    public int Disposals { get; set; }
+
+    public int Tackles { get; set; }
+
+    public int Hitouts { get; set; }
+
+    public int Marks { get; set; }
+}

@@ -16,6 +16,7 @@ export function usePlayersAdmin() {
   const [club, setClub] = useState('all')
   const [filter, setFilter] = useState<Filter>('all')
   const [importing, setImporting] = useState(false)
+  const [loadingStats, setLoadingStats] = useState(false)
   const season = query.data
 
   const rows = useMemo(() => {
@@ -70,6 +71,9 @@ export function usePlayersAdmin() {
     importing,
     openImport: () => setImporting(true),
     setImporting,
+    loadingStats,
+    openStats: () => setLoadingStats(true),
+    setLoadingStats,
   }
 }
 

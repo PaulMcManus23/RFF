@@ -50,6 +50,16 @@ describe('http gateway', () => {
     expect(send.mock.calls[0][0]).toBe('/api/seasons/2030/players/afl')
   })
 
+  it("loads a round's player stats", async () => {
+    const round = { round: 5, name: 'Round 5', matches: 9, finished: 9, loaded: 9 }
+    const { send, gateway } = gatewayWith(ok(round))
+
+    expect(await gateway.loadStats(2030, 5)).toEqual(round)
+    const [url, init] = send.mock.calls[0]
+    expect(url).toBe('/api/seasons/2030/player-stats/5')
+    expect(init?.method).toBe('PUT')
+  })
+
   it('reads who has opened the app', async () => {
     const visits = { coaches: [{ coachId: 'alex', lastSeen: '2030-04-01T09:00:00+00:00', visits: 2 }], unlinked: [] }
     const { send, gateway } = gatewayWith(ok(visits))
