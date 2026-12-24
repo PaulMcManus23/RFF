@@ -7,6 +7,7 @@ import type { MakePick } from '@/lib/rff/draft'
 import type { SubmitLineup } from '@/lib/rff/lineup-rules'
 import type { ListChange } from '@/lib/rff/list-rules'
 import type { LeaguePerson } from '@/lib/rff/people'
+import type { StatRound } from '@/lib/rff/player-stats'
 import type { PlannedPosition } from '@/lib/rff/planned-positions'
 import type {
   CoachPatch,
@@ -88,6 +89,10 @@ export interface LeagueGateway {
   resetDraft(year: number): Promise<Season>
   /** The AFL's own club lists for the season, with player ids. Changes nothing: preview, then import. */
   fetchAflPlayers(year: number): Promise<ImportRow[]>
+  /** The AFL's rounds, and how much of each one's player stats is stored. */
+  getStatRounds(year: number): Promise<StatRound[]>
+  /** Fetches a round's player stats from the AFL and stores them, replacing any already there. */
+  loadStats(year: number, round: number): Promise<StatRound>
   importPlayers(year: number, rows: ImportRow[]): Promise<Season>
   createSeason(fromYear: number, input: NewSeasonInput): Promise<Season>
 }

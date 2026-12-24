@@ -4,6 +4,7 @@ import * as draft from '@/lib/rff/draft'
 import * as fixture from '@/lib/rff/fixture'
 import { submitLineup } from '@/lib/rff/lineup-rules'
 import { leaguePeople, personNamed } from '@/lib/rff/people'
+import type { StatRound } from '@/lib/rff/player-stats'
 import { planPosition, type PlannedPosition } from '@/lib/rff/planned-positions'
 import { applyListChange } from '@/lib/rff/list-rules'
 import * as commands from '@/lib/rff/season-commands'
@@ -20,6 +21,8 @@ type Options = {
   now?: () => Date
   /** Who has opened the app (nobody, unless a story or test says). */
   visits?: SeasonVisits
+  /** The AFL's rounds before any are loaded here (also from the API only). */
+  statRounds?: (year: number) => Promise<StatRound[]>
   /** The AFL's club lists, which only the API can fetch (a story or test may stand in for it). */
   aflPlayers?: (year: number) => Promise<ImportRow[]>
 }
@@ -34,6 +37,9 @@ export function createPreviewGateway({
   currentUser,
   now = () => new Date(),
   visits = { coaches: [], unlinked: [] },
+  statRounds = async () => {
+    throw new commands.CommandError("The preview can't fetch from the AFL.")
+  },
   aflPlayers = async () => {
     throw new commands.CommandError("The preview can't fetch from the AFL. Paste the lists instead.")
   },
@@ -41,6 +47,8 @@ export function createPreviewGateway({
   const seasons = new Map<number, Season>()
   const plans = new Map<string, PlannedPosition[]>()
   const planKey = (year: number) => `${year}|${currentUser()}`
+  const loadedStats = new Map<string, StatRound>()
+  const statsOf = async (year: number) => (await statRounds(year)).map((r) => loadedStats.get(`${year}|${r.round}`) ?? r)
   const listeners = new Set<LiveListener>()
 
   const get = async (year: number) => {
@@ -128,6 +136,14 @@ export function createPreviewGateway({
       return () => listeners.delete(listener)
     },
     fetchAflPlayers: aflPlayers,
+    getStatRounds: statsOf,
+    loadStats: async (y, round) => {
+      const found = (await statsOf(y)).find((r) => r.round === round)
+      if (!found?.finished) throw new commands.CommandError('That round has no finished matches yet.')
+      const loaded = { ...found, loaded: found.finished, fetchedAt: now().toISOString() }
+      loadedStats.set(`${y}|${round}`, loaded)
+      return loaded
+    },
     importPlayers: (y, rows) => run(y, (s) => importPlayers(s, rows)),
     createSeason: async (fromYear, input) => {
       if ((await allYears()).includes(input.year))

@@ -65,6 +65,10 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - Admin, AFL players, "Fetch from the AFL" gets them: `IAflSquads` (`AflSquads` in `Rff.Api`) reads the feed behind afl.com.au. The feed is undocumented and refuses other sites' browsers, so only the API calls it; pasting a list must keep working. It refuses incomplete lists, since an import replaces the pool.
   - An import (`matchPool`, C# `AflImport.Match`) matches by name and club, then AFL id, then trade, then spelling (Cam, Cameron). The league's spelling always stays: lists and teams go by it.
   - Made-up seasons use made-up ids from 90,000,000.
+- **Player stats** (`PlayerStatsService`, tables `StatRounds` and `PlayerGames`): what every AFL player did each AFL round, named or not. They belong to the AFL's year, not a league season, and loading them never changes scores.
+  - Admin, AFL players, "Player stats" loads them, one round a request (a season would outlast a request). Loading a round again replaces it, since the AFL corrects stats. Whoever may enter scores may load them.
+  - `AflStats` (`Rff.Api`) reads finished matches only, through `AflFeed`. Match players to the pool on `aflId`, not name: the spellings differ.
+  - The AFL's round numbers start at 0 (Opening Round); a league round's is `aflRoundOf`.
 - Rule variants are strategy maps, for example `scorers: Record<TeamScoring, LineupScorer>`, not `if` chains.
 - Rules are per-season settings (`season.settings`). Never hard-code them.
 

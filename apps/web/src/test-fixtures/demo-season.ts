@@ -4,6 +4,7 @@ import { STANDARD_STAT_POINTS, statPointsFor } from '@/lib/rff/stat-scoring'
 import { ladder, matchResult } from '@/lib/rff/compute'
 import { applyListChange, availablePlayers } from '@/lib/rff/list-rules'
 import { createPreviewGateway } from '@/lib/league/preview-gateway'
+import type { StatRound } from '@/lib/rff/player-stats'
 import type { Coach, ListEntry, Match, Round, Season, Slot, SlotCode, StatLine } from '@/lib/rff/types'
 
 function rng(seed: number) {
@@ -190,10 +191,6 @@ season.audit.sort((a, b) => b.at.localeCompare(a.at))
 
 export const demoSeason: Season = season
 
-/**
- * A fresh in-memory gateway over a copy of the demo season (with any overrides), acting as Alex (an
- * admin). Other years in `years` are played-out copies of it, for the season switcher.
- */
 /** What the AFL's lists say in the demo: the same pool with every id, a trade, a new player and a longer first name. */
 export const demoAflPlayers = [
   ...pool.map((p, i) => ({ ...p, aflId: 90_000_000 + i })).map((p, i) =>
@@ -202,6 +199,18 @@ export const demoAflPlayers = [
   { player: 'Brand New', club: 'RIC', aflId: 90_100_000 },
 ]
 
+/** The demo's AFL rounds: 20 loaded, 21 part loaded and 22 to come. */
+const demoStatRounds = Array.from({ length: 22 }, (_, i): StatRound => {
+  const round = i + 1
+  const base = { round, name: `Round ${round}`, matches: 9 }
+  if (round === 22) return { ...base, finished: 0, loaded: 0 }
+  return { ...base, finished: 9, loaded: round === 21 ? 4 : 9, fetchedAt: '2026-08-16T09:00:00Z' }
+})
+
+/**
+ * A fresh in-memory gateway over a copy of the demo season (with any overrides), acting as Alex (an
+ * admin). Other years in `years` are played-out copies of it, for the season switcher.
+ */
 export function createDemoGateway(
   overrides: Partial<Season> = {},
   { years }: { years?: number[] } = {}
@@ -216,6 +225,7 @@ export function createDemoGateway(
     currentUser: () => 'Alex',
     now: () => new Date('2026-08-20T10:00:00Z'),
     aflPlayers: async () => demoAflPlayers,
+    statRounds: async () => demoStatRounds,
     visits: {
       coaches: [{ coachId: 'alex', lastSeen: '2026-08-20T09:30:00Z', visits: 14 }],
       unlinked: [{ email: 'someone@example.com', lastSeen: '2026-08-12T09:30:00Z', visits: 1 }],

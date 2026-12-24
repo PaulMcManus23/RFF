@@ -281,6 +281,14 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
         return squads is null ? throw new NotFoundException("Fetching from the AFL isn't set up.") : await squads.GetAsync(year, cancellationToken);
     }
 
+    /// <summary>Checks the person may enter scores in the season, as anyone loading player stats must.</summary>
+    /// <exception cref="ForbiddenException">They aren't a coach or an admin in it.</exception>
+    public async Task RequireScorerAsync(int year, LeagueUser user, CancellationToken cancellationToken)
+    {
+        var stored = await LoadAsync(year, cancellationToken);
+        LeagueAccess.For(stored.Season, user, Options).Authorize(new SaveScores(0, []));
+    }
+
     private async Task<List<StoredSeason>> LoadAllAsync(CancellationToken cancellationToken)
     {
         var all = new List<StoredSeason>();

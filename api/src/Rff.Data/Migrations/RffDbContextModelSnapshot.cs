@@ -255,6 +255,50 @@ namespace Rff.Data.Migrations
                     b.ToTable("PlannedPositions", (string)null);
                 });
 
+            modelBuilder.Entity("Rff.Data.Rows.PlayerGameRow", b =>
+                {
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AflId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Behinds")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Club")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<int>("Disposals")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Goals")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Hitouts")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Marks")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Player")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Tackles")
+                        .HasColumnType("int");
+
+                    b.HasKey("Year", "Round", "AflId");
+
+                    b.ToTable("PlayerGames", (string)null);
+                });
+
             modelBuilder.Entity("Rff.Data.Rows.PlayerRow", b =>
                 {
                     b.Property<int>("Year")
@@ -445,6 +489,25 @@ namespace Rff.Data.Migrations
                     b.ToTable("LineupSlots", (string)null);
                 });
 
+            modelBuilder.Entity("Rff.Data.Rows.StatRoundRow", b =>
+                {
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("FetchedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Matches")
+                        .HasColumnType("int");
+
+                    b.HasKey("Year", "Round");
+
+                    b.ToTable("StatRounds", (string)null);
+                });
+
             modelBuilder.Entity("Rff.Data.Rows.VisitorRow", b =>
                 {
                     b.Property<string>("Email")
@@ -518,6 +581,15 @@ namespace Rff.Data.Migrations
                     b.HasOne("Rff.Data.Rows.SeasonRow", null)
                         .WithMany()
                         .HasForeignKey("Year")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Rff.Data.Rows.PlayerGameRow", b =>
+                {
+                    b.HasOne("Rff.Data.Rows.StatRoundRow", null)
+                        .WithMany()
+                        .HasForeignKey("Year", "Round")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
