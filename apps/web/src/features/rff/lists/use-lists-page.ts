@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSeason } from '@/lib/league/hooks'
 import { useSeasonRole } from '@/lib/league/season-scope'
+import { profileUrls } from '@/lib/rff/afl-profile'
 import { listSummary, type PoolPlayer } from '@/lib/rff/list-rules'
 
 export type ListDialog = { out?: string; incoming?: PoolPlayer } | null
@@ -24,6 +25,7 @@ export function useListsPage() {
   return {
     ready: true as const,
     season,
+    profileUrl: profileUrls(season),
     isAdmin,
     coachId,
     coach: season.coaches.find((c) => c.id === coachId) ?? null,

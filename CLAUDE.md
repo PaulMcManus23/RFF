@@ -61,6 +61,10 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - Ids come from names but never change, so a new coach's id is unique across the league (`alex`, then `alex-2`): `people.ts` / C# `LeaguePeople.cs` check every coach and person id any season has used. No GUIDs: ids are readable and existing data keeps its ids.
   - A name belongs to one person in the league. Someone who has coached before comes back as a former coach (`addCoach` with a `personId`, or `formerPersonIds` in `createSeason`): same person, their last coach id if it's free, their sign-in carried over. The list comes from `GET /api/people` (`usePeople`).
   - A rename (`renameCoach`) is the one change across seasons: the gateway (C# `LeagueService.RenameCoachAsync`) runs it on every season, checking every season before saving any, and saves the ones it `renameTouches` all together or none (`ISeasonStore.SaveAllAsync`). Only league members can rename. The honour roll and records keep names as text, so it renames them there too, with every name the person has had.
+- **AFL player ids** (`aflId` on the season's pool, `PoolPlayer`): the number in an afl.com.au profile's address. Only the pool has it; `profileUrls(season)` (`afl-profile.ts`) looks a player up by name and club, and `PlayerName` shows the link.
+  - Admin, AFL players, "Fetch from the AFL" gets them: `IAflSquads` (`AflSquads` in `Rff.Api`) reads the feed behind afl.com.au. The feed is undocumented and refuses other sites' browsers, so only the API calls it; pasting a list must keep working. It refuses incomplete lists, since an import replaces the pool.
+  - An import (`matchPool`, C# `AflImport.Match`) matches by name and club, then AFL id, then trade, then spelling (Cam, Cameron). The league's spelling always stays: lists and teams go by it.
+  - Made-up seasons use made-up ids from 90,000,000.
 - Rule variants are strategy maps, for example `scorers: Record<TeamScoring, LineupScorer>`, not `if` chains.
 - Rules are per-season settings (`season.settings`). Never hard-code them.
 

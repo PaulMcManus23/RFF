@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { demoSeason } from '@/test-fixtures/demo-season'
+import type { Season } from './types'
 import { diffAflList, importPlayers, parseAflList } from './afl-import'
 
 describe('AFL list import', () => {
@@ -54,7 +55,7 @@ describe('AFL list import', () => {
       },
     }
     const same = diffAflList(season, season.players)
-    expect(same).toEqual({ added: [], moved: [], removed: [], unchanged: 2 })
+    expect(same).toEqual({ added: [], moved: [], removed: [], unchanged: 2, respelled: [] })
 
     const rows = [
       { player: 'Max King', club: 'STK' },
@@ -74,5 +75,58 @@ describe('AFL list import', () => {
     expect(diff.added).toHaveLength(2)
     expect(diff.moved).toEqual([])
     expect(diff.removed).toEqual([{ player: 'Max King', club: 'SYD', onList: false }])
+  })
+})
+
+describe('AFL ids', () => {
+  const template = demoSeason.lists.alex[0]
+  const seasonWith = (players: Season['players'], listed: Season['players'] = players): Season => ({
+    ...demoSeason,
+    players,
+    lists: { alex: listed.map(({ player, club }) => ({ ...template, player, club })) },
+  })
+
+  it('adds ids to the pool and says how many', () => {
+    const season = seasonWith([{ player: 'Sam Lee', club: 'GCS' }])
+    const { season: next, detail } = importPlayers(season, [{ player: 'Sam Lee', club: 'GCS', aflId: 7 }])
+    expect(next.players).toEqual([{ player: 'Sam Lee', club: 'GCS', aflId: 7 }])
+    expect(detail).toBe('AFL lists imported: 0 new, 0 changed club, 0 removed, 1 linked to their AFL profile')
+  })
+
+  it('keeps known ids when a pasted list has none, for traded and kept players too', () => {
+    const season = seasonWith([
+      { player: 'Sam Lee', club: 'GCS', aflId: 7 },
+      { player: 'Max Jones', club: 'MEL', aflId: 8 },
+      { player: 'Al Bee', club: 'GWS', aflId: 9 },
+    ])
+    const { season: next } = importPlayers(season, [{ player: 'Sam Lee', club: 'GCS' }, { player: 'Max Jones', club: 'SYD' }])
+    expect(next.players.map((p) => [p.player, p.club, p.aflId])).toEqual([['Sam Lee', 'GCS', 7], ['Max Jones', 'SYD', 8], ['Al Bee', 'GWS', 9]])
+  })
+
+  it("matches the AFL's spelling to ours and keeps ours, then follows the id", () => {
+    const season = seasonWith([{ player: 'Cam Reyner', club: 'BRI' }])
+    const rows = [{ player: 'Cameron Reyner', club: 'BRI', aflId: 7 }]
+    expect(diffAflList(season, rows)).toEqual({
+      added: [], moved: [], removed: [], unchanged: 1, respelled: [{ player: 'Cam Reyner', import: 'Cameron Reyner' }],
+    })
+    const { season: next } = importPlayers(season, rows)
+    expect(next.players).toEqual([{ player: 'Cam Reyner', club: 'BRI', aflId: 7 }])
+
+    const { season: traded } = importPlayers(next, [{ player: 'Cameron Reyner', club: 'SYD', aflId: 7 }])
+    expect(traded.players).toEqual([{ player: 'Cam Reyner', club: 'SYD', aflId: 7 }])
+    expect(traded.lists.alex[0]).toMatchObject({ player: 'Cam Reyner', club: 'SYD' })
+  })
+
+  it("doesn't guess a spelling two players could have, or without ids", () => {
+    const season = seasonWith([{ player: 'Jo Smith', club: 'BRI' }])
+    const two = [{ player: 'John Smith', club: 'BRI', aflId: 1 }, { player: 'Jack Smith', club: 'BRI', aflId: 2 }]
+    expect(diffAflList(season, two).added).toHaveLength(2)
+    expect(diffAflList(season, [{ player: 'John Smith', club: 'BRI' }]).added).toHaveLength(1)
+  })
+
+  it('tells namesakes apart by id when one is traded to a club that had the other', () => {
+    const season = seasonWith([{ player: 'Max King', club: 'STK', aflId: 1 }, { player: 'Max King', club: 'SYD', aflId: 2 }])
+    const { season: next } = importPlayers(season, [{ player: 'Max King', club: 'SYD', aflId: 1 }, { player: 'Max King', club: 'GEE', aflId: 2 }])
+    expect(next.lists.alex.map((e) => e.club)).toEqual(['SYD', 'GEE'])
   })
 })

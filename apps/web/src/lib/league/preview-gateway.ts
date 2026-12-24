@@ -1,4 +1,4 @@
-import { importPlayers } from '@/lib/rff/afl-import'
+import { importPlayers, type ImportRow } from '@/lib/rff/afl-import'
 import type { CommandResult } from '@/lib/rff/command'
 import * as draft from '@/lib/rff/draft'
 import * as fixture from '@/lib/rff/fixture'
@@ -20,6 +20,8 @@ type Options = {
   now?: () => Date
   /** Who has opened the app (nobody, unless a story or test says). */
   visits?: SeasonVisits
+  /** The AFL's club lists, which only the API can fetch (a story or test may stand in for it). */
+  aflPlayers?: (year: number) => Promise<ImportRow[]>
 }
 
 /**
@@ -32,6 +34,9 @@ export function createPreviewGateway({
   currentUser,
   now = () => new Date(),
   visits = { coaches: [], unlinked: [] },
+  aflPlayers = async () => {
+    throw new commands.CommandError("The preview can't fetch from the AFL. Paste the lists instead.")
+  },
 }: Options): LeagueGateway {
   const seasons = new Map<number, Season>()
   const plans = new Map<string, PlannedPosition[]>()
@@ -122,6 +127,7 @@ export function createPreviewGateway({
       listener.status('live')
       return () => listeners.delete(listener)
     },
+    fetchAflPlayers: aflPlayers,
     importPlayers: (y, rows) => run(y, (s) => importPlayers(s, rows)),
     createSeason: async (fromYear, input) => {
       if ((await allYears()).includes(input.year))

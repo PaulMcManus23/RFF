@@ -86,6 +86,9 @@ public sealed class PlayerRow
     public required string Name { get; set; }
 
     public string? Club { get; set; }
+
+    /// <summary>The AFL's id for the player, when known.</summary>
+    public int? AflId { get; set; }
 }
 
 public sealed class ListEntryRow

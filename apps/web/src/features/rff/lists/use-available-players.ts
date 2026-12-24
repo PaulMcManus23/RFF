@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { profileUrls } from '@/lib/rff/afl-profile'
 import { availablePlayers } from '@/lib/rff/list-rules'
 import type { Season } from '@/lib/rff/types'
 
@@ -17,6 +18,7 @@ export function useAvailablePlayers(season: Season) {
   return {
     total: pool.length,
     clubs,
+    profileUrl: profileUrls(season),
     query,
     setQuery,
     club,

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown, Crown } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { profileUrls } from '@/lib/rff/afl-profile'
 import { resultOf } from '@/lib/rff/compute'
 import type { Match, Season } from '@/lib/rff/types'
 import { Badge } from '@/components/ui/badge'
@@ -70,8 +71,8 @@ export function MatchCard({ season, match, sow = [], defaultOpen = false, label 
         </Button>
         {open && (
           <div className='grid gap-4 border-t p-4 sm:grid-cols-2 sm:gap-6'>
-            <Lineup slots={match.homeLineup} scoring={season.settings.teamScoring} />
-            {match.away !== null && <Lineup slots={match.awayLineup} scoring={season.settings.teamScoring} align='end' className='max-sm:[&_li]:flex-row max-sm:[&_li]:text-start' />}
+            <Lineup slots={match.homeLineup} scoring={season.settings.teamScoring} profileUrl={profileUrls(season)} />
+            {match.away !== null && <Lineup slots={match.awayLineup} scoring={season.settings.teamScoring} profileUrl={profileUrls(season)} align='end' className='max-sm:[&_li]:flex-row max-sm:[&_li]:text-start' />}
           </div>
         )}
       </CardContent>

@@ -1,3 +1,4 @@
+import type { ImportRow } from '@/lib/rff/afl-import'
 import type { LeaguePerson } from '@/lib/rff/people'
 import type { PlannedPosition } from '@/lib/rff/planned-positions'
 import { fromJson } from '@/lib/rff/season-json'
@@ -74,7 +75,7 @@ export function createHttpGateway({
     (await call<PlannedPosition[]>(method, season(y, '/draft/plan'), body)).map(
       (p) => ({ ...p, club: p.club ?? null, position: p.position ?? null })
     )
-  // Every call but listSeasons, getVisits and the plan returns a season, sent with its nulls left out.
+  // Every call but listSeasons, getVisits, fetchAflPlayers and the plan returns a season, sent with its nulls left out.
   const seasonCall = async (method: string, path: string, body?: unknown) =>
     fromJson(await call<Season>(method, path, body))
 
@@ -117,6 +118,7 @@ export function createHttpGateway({
     getPlan: (y) => planCall('GET', y),
     savePlan: (y, plan) => planCall('PUT', y, plan),
     watch: (listener) => watchSeasons(listener, { baseUrl }),
+    fetchAflPlayers: (y) => call<ImportRow[]>('GET', season(y, '/players/afl')),
     importPlayers: (y, rows) =>
       seasonCall('PUT', season(y, '/players'), { rows }),
     createSeason: (fromYear, input) =>

@@ -268,7 +268,7 @@ public sealed class SqlSeasonStore(IDbContextFactory<RffDbContext> contexts) : I
                 LocksAt = r.LocksAt,
             })],
             ListsOf(lists, coaches.Select(c => c.Coach.Id)),
-            [.. players.Select(p => new PoolPlayer(p.Name, p.Club))],
+            [.. players.Select(p => new PoolPlayer(p.Name, p.Club) { AflId = p.AflId })],
             [.. honours.Select(h => new HonourRollEntry(h.Year, h.Winner, h.RunnerUp))],
             [.. records.Select(r => new RecordScore(r.Round, r.Year, r.Coach, r.Score))],
             [.. audit.Select(SeasonRows.AuditEntry)]);

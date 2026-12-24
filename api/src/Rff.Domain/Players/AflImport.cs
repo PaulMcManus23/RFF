@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Rff.Domain.Lists;
 
@@ -9,11 +10,16 @@ public sealed record ParseResult(IReadOnlyList<PoolPlayer> Rows, IReadOnlyList<I
 
 public sealed record MovedPlayer(string Player, string? From, string To);
 
+/// <param name="Player">The league's spelling, which stays.</param>
+/// <param name="Import">The import's spelling.</param>
+public sealed record RespelledPlayer(string Player, string Import);
+
 public sealed record RemovedPlayer(string Player, string? Club, bool OnList);
 
+/// <param name="Respelled">The same player under another spelling, matched by AFL id or by club, surname and initial.</param>
 /// <param name="Moved">Same player, new club (traded). List spots keep the player.</param>
 /// <param name="Removed">In the pool but not in the import. Players on a coach's list stay and are flagged.</param>
-public sealed record ImportDiff(IReadOnlyList<PoolPlayer> Added, IReadOnlyList<MovedPlayer> Moved, IReadOnlyList<RemovedPlayer> Removed, int Unchanged);
+public sealed record ImportDiff(IReadOnlyList<PoolPlayer> Added, IReadOnlyList<MovedPlayer> Moved, IReadOnlyList<RemovedPlayer> Removed, int Unchanged, IReadOnlyList<RespelledPlayer> Respelled);
 
 /// <summary>
 /// AFL club lists for a season: parse what an admin pastes (or what Claude posts to the API), then
@@ -69,6 +75,7 @@ public static partial class AflImport
         ["NORTH MELBOURNE"] = "NTH",
         ["NORTH"] = "NTH",
         ["NM"] = "NTH",
+        ["NMFC"] = "NTH",
         ["KANGAROOS"] = "NTH",
         ["PORT ADELAIDE"] = "PTA",
         ["PORT"] = "PTA",
@@ -160,32 +167,31 @@ public static partial class AflImport
         return new(rows, errors);
     }
 
-    /// <summary>
-    /// Matches each row to the pool on name and club, ignoring case: two players can share a name at
-    /// different clubs. A row with no such match is a trade when its name is left unmatched exactly once in
-    /// the pool and once in the import; otherwise it's new. AFL lists share no ids with old data.
-    /// </summary>
+    /// <summary>What importing <paramref name="rows"/> would change (see <see cref="Match"/> for who is who).</summary>
     public static ImportDiff Diff(Season season, IReadOnlyList<PoolPlayer> rows)
     {
-        var rowKeys = rows.Select(r => ImportKey(r.Player, r.Club)).ToHashSet();
-        var poolKeys = season.Players.Select(p => ImportKey(p.Player, p.Club)).ToHashSet();
-        var unmatchedPool = season.Players.Where(p => !rowKeys.Contains(ImportKey(p.Player, p.Club))).ToList();
-        var unmatchedRows = rows.Where(r => !poolKeys.Contains(ImportKey(r.Player, r.Club))).ToList();
-        var poolNames = unmatchedPool.CountBy(p => p.Player, StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
-        var rowNames = unmatchedRows.CountBy(r => r.Player, StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
-        bool IsTrade(string player) => poolNames.GetValueOrDefault(player) == 1 && rowNames.GetValueOrDefault(player) == 1;
-
+        var (matches, left) = Match(season, rows);
         var taken = ListRules.TakenPlayers(season);
         var added = new List<PoolPlayer>();
         var moved = new List<MovedPlayer>();
-        foreach (var row in unmatchedRows)
+        var respelled = new List<RespelledPlayer>();
+        var unchanged = 0;
+        foreach (var (row, current) in matches)
         {
-            var current = IsTrade(row.Player)
-                ? unmatchedPool.First(p => string.Equals(p.Player, row.Player, StringComparison.OrdinalIgnoreCase))
-                : null;
             if (current is null)
             {
                 added.Add(row);
+                continue;
+            }
+
+            if (!string.Equals(current.Player, row.Player, StringComparison.OrdinalIgnoreCase))
+            {
+                respelled.Add(new(current.Player, row.Player));
+            }
+
+            if (current.Club == row.Club)
+            {
+                unchanged++;
             }
             else
             {
@@ -193,11 +199,63 @@ public static partial class AflImport
             }
         }
 
-        var removed = unmatchedPool
-            .Where(p => !IsTrade(p.Player))
-            .Select(p => new RemovedPlayer(p.Player, p.Club, taken.ContainsKey(ListRules.PlayerKey(p.Player, p.Club))))
+        var removed = left.Select(p => new RemovedPlayer(p.Player, p.Club, taken.ContainsKey(ListRules.PlayerKey(p.Player, p.Club)))).ToList();
+        return new(added, moved, removed, unchanged, respelled);
+    }
+
+    /// <summary>
+    /// Finds who each row is in the season's pool, surest way first:
+    /// <list type="number">
+    /// <item>the same name (ignoring case) and club: two players can share a name at different clubs</item>
+    /// <item>the same AFL id</item>
+    /// <item>a trade: the name is left unmatched exactly once on each side</item>
+    /// <item>another spelling (Cam, Cameron), for rows with an AFL id: the club, surname and first initial are left exactly once on each side</item>
+    /// </list>
+    /// Players with different AFL ids are never the same. A row nobody matches is new.
+    /// </summary>
+    internal static (IReadOnlyList<(PoolPlayer Row, PoolPlayer? Current)> Matches, IReadOnlyList<PoolPlayer> Left) Match(Season season, IReadOnlyList<PoolPlayer> rows)
+    {
+        var current = new PoolPlayer?[rows.Count];
+        var pool = season.Players.ToList();
+
+        void Pair(Func<PoolPlayer, string?> key)
+        {
+            var open = Enumerable.Range(0, rows.Count).Where(i => current[i] is null).ToLookup(i => key(rows[i]));
+            var free = pool.ToLookup(key);
+            foreach (var group in open.Where(g => g.Key is not null && g.Count() == 1))
+            {
+                var row = group.Single();
+                if (free[group.Key].Take(2).ToList() is [var match] && (match.AflId is null || rows[row].AflId is null || match.AflId == rows[row].AflId))
+                {
+                    current[row] = match;
+                }
+            }
+
+            var found = current.OfType<PoolPlayer>().ToHashSet(ReferenceEqualityComparer.Instance);
+            pool.RemoveAll(found.Contains);
+        }
+
+        Pair(p => ImportKey(p.Player, p.Club));
+        Pair(p => p.AflId?.ToString(CultureInfo.InvariantCulture));
+        Pair(p => p.Player.ToLowerInvariant());
+
+        // Only the AFL's own list is sure to be complete enough to read a new spelling as the same player.
+        if (rows.All(r => r.AflId is not null))
+        {
+            Pair(SpellingKey);
+        }
+
+        return ([.. rows.Select((r, i) => (r, current[i]))], pool);
+    }
+
+    /// <summary>Club, surname and first initial: what two spellings of a name share.</summary>
+    private static string? SpellingKey(PoolPlayer player)
+    {
+        var words = player.Player.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(w => string.Concat(w.Where(char.IsAsciiLetterLower)))
+            .Where(w => w.Length > 0)
             .ToList();
-        return new(added, moved, removed, rows.Count - unmatchedRows.Count);
+        return words.Count < 2 ? null : $"{words[0][0]}|{words[^1]}|{player.Club}";
     }
 
     /// <summary>A player's name (ignoring case) and club: the import's key.</summary>
@@ -231,14 +289,20 @@ public sealed record ImportPlayers(IReadOnlyList<PoolPlayer> Rows) : ISeasonComm
     public CommandResult Apply(Season season)
     {
         var diff = AflImport.Diff(season, Rows);
+        var (matches, left) = AflImport.Match(season, Rows);
+        var taken = ListRules.TakenPlayers(season);
+
+        // The league's spelling stays, because lists and teams go by it.
+        var pool = matches.Select(m => m.Current is null ? m.Row : m.Current with { Club = m.Row.Club, AflId = m.Row.AflId ?? m.Current.AflId }).ToList();
+        var kept = left.Where(p => taken.ContainsKey(ListRules.PlayerKey(p.Player, p.Club))).ToList();
+        var linked = matches.Count(m => m.Row.AflId is not null && m.Current?.AflId is null);
         var moved = diff.Moved.ToDictionary(m => AflImport.ImportKey(m.Player, m.From), m => m.To);
-        var kept = diff.Removed.Where(r => r.OnList).Select(r => new PoolPlayer(r.Player, r.Club)).ToList();
         var lists = season.Lists.ToDictionary(
             l => l.Key,
             IReadOnlyList<ListEntry> (l) => [.. l.Value.Select(e => moved.TryGetValue(AflImport.ImportKey(e.Player, e.Club), out var to) ? e with { Club = to } : e)]);
         return new(
-            season with { Players = [.. Rows, .. kept], Lists = lists },
+            season with { Players = [.. pool, .. kept], Lists = lists },
             AuditAction.Players,
-            $"AFL lists imported: {diff.Added.Count} new, {diff.Moved.Count} changed club, {diff.Removed.Count - kept.Count} removed");
+            $"AFL lists imported: {diff.Added.Count} new, {diff.Moved.Count} changed club, {diff.Removed.Count - kept.Count} removed{(linked > 0 ? $", {linked} linked to their AFL profile" : "")}");
     }
 }

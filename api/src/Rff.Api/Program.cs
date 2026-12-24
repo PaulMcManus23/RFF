@@ -15,6 +15,9 @@ builder.Services.AddSingleton<ISignIn, StaticWebAppsSignIn>();
 builder.Services.AddSingleton<AgentTokenSignIn>();
 builder.Services.AddSingleton<LeagueService>();
 
+// The AFL's club lists and player ids, from the feed behind afl.com.au.
+builder.Services.AddSingleton<IAflSquads>(new AflSquads(new HttpClient { BaseAddress = AflSquads.Feed, Timeout = TimeSpan.FromSeconds(20) }));
+
 // Live updates through Azure SignalR Service (Serverless mode). Without it, apps poll.
 if (builder.Configuration.GetConnectionString("SignalR") is { Length: > 0 } signalR)
 {

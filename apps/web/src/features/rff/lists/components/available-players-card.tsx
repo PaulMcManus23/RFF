@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PlayerName } from '../../components/player-name'
 import { useAvailablePlayers } from '../use-available-players'
 
 type Props = { season: Season; delistedCount: number; onPickUp?: (p: PoolPlayer) => void }
@@ -48,7 +49,7 @@ export function AvailablePlayersCard({ season, delistedCount, onPickUp }: Props)
           <TableBody>
             {vm.shown.map((p) => (
               <TableRow key={`${p.player}|${p.club}`}>
-                <TableCell className='font-medium'>{p.player}</TableCell>
+                <TableCell className='font-medium'><PlayerName name={p.player} href={vm.profileUrl(p)} /></TableCell>
                 <TableCell className='text-muted-foreground'>{p.club}</TableCell>
                 {onPickUp && (
                   <TableCell className='text-end'>

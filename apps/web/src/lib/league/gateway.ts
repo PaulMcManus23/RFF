@@ -86,6 +86,8 @@ export interface LeagueGateway {
   undoPick(year: number): Promise<Season>
   /** Clears every pick and puts the season back to setup, until a round has scores. */
   resetDraft(year: number): Promise<Season>
+  /** The AFL's own club lists for the season, with player ids. Changes nothing: preview, then import. */
+  fetchAflPlayers(year: number): Promise<ImportRow[]>
   importPlayers(year: number, rows: ImportRow[]): Promise<Season>
   createSeason(fromYear: number, input: NewSeasonInput): Promise<Season>
 }

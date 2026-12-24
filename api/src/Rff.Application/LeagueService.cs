@@ -29,7 +29,7 @@ public sealed record ImportPreview(ImportDiff Diff, IReadOnlyList<ImportError> E
 /// The API's one entry point to the league: checks who may do what, runs the pure season commands,
 /// stamps the activity log and saves.
 /// </summary>
-public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptions<LeagueOptions> options, ILiveUpdates? live = null, IVisitLog? visits = null, IPlannedPositions? plans = null)
+public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptions<LeagueOptions> options, ILiveUpdates? live = null, IVisitLog? visits = null, IPlannedPositions? plans = null, IAflSquads? squads = null)
 {
     private readonly ILiveUpdates live = live ?? NoLiveUpdates.Instance;
 
@@ -270,6 +270,15 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
         var parsed = AflImport.Parse(text);
         LeagueAccess.For(stored.Season, user, Options).Authorize(new ImportPlayers(parsed.Rows));
         return new ImportPreview(AflImport.Diff(stored.Season, parsed.Rows), parsed.Errors, parsed.Rows);
+    }
+
+    /// <summary>The AFL's own club lists for the season, for an admin to preview and import.</summary>
+    /// <exception cref="UpstreamException">The AFL didn't answer, or its lists aren't complete.</exception>
+    public async Task<IReadOnlyList<PoolPlayer>> AflSquadsAsync(int year, LeagueUser user, CancellationToken cancellationToken)
+    {
+        var stored = await LoadAsync(year, cancellationToken);
+        LeagueAccess.For(stored.Season, user, Options).Authorize(new ImportPlayers([]));
+        return squads is null ? throw new NotFoundException("Fetching from the AFL isn't set up.") : await squads.GetAsync(year, cancellationToken);
     }
 
     private async Task<List<StoredSeason>> LoadAllAsync(CancellationToken cancellationToken)

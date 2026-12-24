@@ -1,4 +1,4 @@
-import { Bot, FileUp, Upload } from 'lucide-react'
+import { Bot, CloudDownload, FileUp, Upload } from 'lucide-react'
 import type { Season } from '@/lib/rff/types'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -34,7 +34,7 @@ function ImportForm({ season, onClose }: { season: Season; onClose: () => void }
       <Tabs defaultValue='paste'>
         <TabsList>
           <TabsTrigger value='paste'>
-            <FileUp /> Paste or upload
+            <FileUp /> Fetch or paste
           </TabsTrigger>
           <TabsTrigger value='claude'>
             <Bot /> Ask Claude
@@ -51,6 +51,9 @@ function ImportForm({ season, onClose }: { season: Season; onClose: () => void }
             aria-label='Club lists'
           />
           <div className='flex flex-wrap items-center gap-2 text-sm'>
+            <Button variant='outline' size='sm' onClick={vm.fetchFromAfl} loading={vm.fetching}>
+              <CloudDownload /> Fetch from the AFL
+            </Button>
             <Button variant='outline' size='sm' asChild>
               <label>
                 <Upload /> Upload CSV
@@ -71,6 +74,7 @@ function ImportForm({ season, onClose }: { season: Season; onClose: () => void }
             </div>
           )}
           {vm.moved && <p className='text-xs text-muted-foreground'>{vm.moved}</p>}
+          {vm.respelled && <p className='max-h-24 overflow-auto text-xs text-muted-foreground'>{vm.respelled}</p>}
           {vm.kept && (
             <Alert>
               <AlertTitle>{vm.kept.title}</AlertTitle>

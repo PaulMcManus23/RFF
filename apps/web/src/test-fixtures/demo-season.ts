@@ -110,7 +110,10 @@ const rounds: Round[] = played.map((r) =>
 const pool = [
   ...Object.values(lists).flat().map(({ player, club }) => ({ player, club: club! })),
   ...Array.from({ length: 160 }, () => ({ player: `${pick(first)} ${pick(last)}`, club: pick(clubs) })),
-].filter((p, i, all) => all.findIndex((q) => q.player === p.player) === i)
+]
+  .filter((p, i, all) => all.findIndex((q) => q.player === p.player) === i)
+  // Made-up AFL ids, far above any real player's. A few players have none yet.
+  .map((p, i) => (i % 10 === 9 ? p : { ...p, aflId: 90_000_000 + i }))
 
 const base: Season = {
   season: 2026,
@@ -191,6 +194,14 @@ export const demoSeason: Season = season
  * A fresh in-memory gateway over a copy of the demo season (with any overrides), acting as Alex (an
  * admin). Other years in `years` are played-out copies of it, for the season switcher.
  */
+/** What the AFL's lists say in the demo: the same pool with every id, a trade, a new player and a longer first name. */
+export const demoAflPlayers = [
+  ...pool.map((p, i) => ({ ...p, aflId: 90_000_000 + i })).map((p, i) =>
+    i === 0 ? { ...p, club: p.club === 'SYD' ? 'GEE' : 'SYD' } : i === 9 ? { ...p, player: p.player.replace('Nick', 'Nicholas') } : p
+  ),
+  { player: 'Brand New', club: 'RIC', aflId: 90_100_000 },
+]
+
 export function createDemoGateway(
   overrides: Partial<Season> = {},
   { years }: { years?: number[] } = {}
@@ -204,6 +215,7 @@ export function createDemoGateway(
     years: async () => years ?? [main],
     currentUser: () => 'Alex',
     now: () => new Date('2026-08-20T10:00:00Z'),
+    aflPlayers: async () => demoAflPlayers,
     visits: {
       coaches: [{ coachId: 'alex', lastSeen: '2026-08-20T09:30:00Z', visits: 14 }],
       unlinked: [{ email: 'someone@example.com', lastSeen: '2026-08-12T09:30:00Z', visits: 1 }],

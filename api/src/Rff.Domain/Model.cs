@@ -138,7 +138,11 @@ public sealed record ListEntry(string Pick, string Player, string? Club, bool Ch
     public int? FromRound { get; init; }
 }
 
-public sealed record PoolPlayer(string Player, string? Club = null);
+public sealed record PoolPlayer(string Player, string? Club = null)
+{
+    /// <summary>The AFL's id for the player, when known: the number in their afl.com.au profile's address.</summary>
+    public int? AflId { get; init; }
+}
 
 public sealed record AuditEntry(DateTimeOffset At, string By, AuditAction Action, string Detail);
 

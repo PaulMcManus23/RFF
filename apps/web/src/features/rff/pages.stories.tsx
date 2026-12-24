@@ -391,6 +391,19 @@ export const AdminImportDialog: Story = {
     )
   },
 }
+export const AdminFetchPlayersDialog: Story = {
+  parameters: { path: '/admin/players' },
+  name: 'Admin fetch players dialog',
+  render: () => <AdminPlayersPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /Import club lists/ })
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Fetch from the AFL/ })
+    )
+  },
+}
 export const AdminActivity: Story = {
   parameters: { path: '/admin/activity' },
   name: 'Admin activity log',
