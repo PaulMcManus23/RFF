@@ -1,7 +1,7 @@
 // AFL player stats: what the API has stored for each AFL round, whoever was named.
 
 export type StatRound = {
-  /** The AFL's round number: 0 is Opening Round, and finals carry on from the last round. */
+  /** The AFL's round number: 0 is Opening Round. The AFL's finals aren't kept. */
   round: number
   name: string
   matches: number

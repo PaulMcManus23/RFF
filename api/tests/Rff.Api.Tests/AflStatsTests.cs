@@ -13,7 +13,7 @@ public class AflStatsTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>Round 1 has a finished match (player 0 v player 1) and one under way; round 2 hasn't started.</summary>
+    /// <summary>Round 1 has a finished match (player 0 v player 1) and one under way; round 2 hasn't started; round 3 is a final.</summary>
     private sealed class Feed : HttpMessageHandler
     {
         public int SquadCalls { get; private set; }
@@ -40,7 +40,8 @@ public class AflStatsTests
                     {"matches":[
                       {"providerId":"M1","status":"CONCLUDED","round":{"roundNumber":1,"name":"Round 1"}},
                       {"providerId":"M2","status":"LIVE","round":{"roundNumber":1,"name":"Round 1"}},
-                      {"providerId":"M3","status":"SCHEDULED","round":{"roundNumber":2,"name":"Round 2"}}]}
+                      {"providerId":"M3","status":"SCHEDULED","round":{"roundNumber":2,"name":"Round 2"}},
+                      {"providerId":"M4","status":"CONCLUDED","round":{"roundNumber":3,"name":"Wildcard Finals"}}]}
                     """,
                 "/cfs/afl/WMCTok" when request.Method == HttpMethod.Post => """{"token":"visitor"}""",
                 "/cfs/afl/playerStats/match/M1" when signed => $$"""{"homeTeamPlayerStats":[{{Line("CD_I0", 3)}}],"awayTeamPlayerStats":[{{Away}}]}""",
@@ -53,6 +54,10 @@ public class AflStatsTests
     [Fact]
     public async Task Lists_the_rounds_and_how_many_matches_are_over() =>
         Assert.Equal([new AflRound(1, "Round 1", 2, 1), new AflRound(2, "Round 2", 1, 0)], await new Feed().Stats().RoundsAsync(2030, Ct));
+
+    [Fact]
+    public async Task Leaves_out_the_finals() =>
+        await Assert.ThrowsAsync<NotFoundException>(() => new Feed().Stats().RoundAsync(2030, 3, Ct));
 
     [Fact]
     public async Task Reads_finished_matches_by_the_ids_profiles_use()

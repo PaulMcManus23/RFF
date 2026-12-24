@@ -2,7 +2,7 @@ using Rff.Domain.Players;
 
 namespace Rff.Application;
 
-/// <summary>An AFL round as the AFL has it: how many matches, and how many are over.</summary>
+/// <summary>A home and away round as the AFL has it: how many matches, and how many are over.</summary>
 public sealed record AflRound(int Round, string Name, int Matches, int Finished);
 
 /// <summary>A round's player stats, from its finished matches.</summary>

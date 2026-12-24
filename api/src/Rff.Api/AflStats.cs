@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
 using Rff.Domain.Players;
 
 namespace Rff.Api;
@@ -6,8 +7,9 @@ namespace Rff.Api;
 /// <summary>
 /// Player stats from the AFL's feed, as its own match pages read them: with the token it gives every
 /// visitor. Only finished matches count, so a round fetched part way through holds no half-played games.
+/// The AFL's finals are left out: the league's season is over by then.
 /// </summary>
-public sealed class AflStats(AflFeed feed) : IAflStats
+public sealed partial class AflStats(AflFeed feed) : IAflStats
 {
     private const string Over = "CONCLUDED";
 
@@ -42,7 +44,8 @@ public sealed class AflStats(AflFeed feed) : IAflStats
     private async Task<IReadOnlyList<Match>> MatchesAsync(int year, CancellationToken cancellationToken)
     {
         var season = await feed.SeasonIdAsync(year, cancellationToken);
-        return (await feed.GetAsync<Matches>($"matches?competitionId={AflFeed.Competition}&compSeasonId={season}&pageSize=400", cancellationToken)).Items;
+        return (await feed.GetAsync<Matches>($"matches?competitionId={AflFeed.Competition}&compSeasonId={season}&pageSize=400", cancellationToken)).Items
+            .Where(m => HomeAndAway().IsMatch(m.Round.Name)).ToList();
     }
 
     private async Task<IEnumerable<Line>> LinesAsync(Match match, string token, CancellationToken cancellationToken)
@@ -79,6 +82,10 @@ public sealed class AflStats(AflFeed feed) : IAflStats
         var all = matches.ToList();
         return new(all[0].Round.RoundNumber, all[0].Round.Name, all.Count, all.Count(m => m.Status == Over));
     }
+
+    // Finals rounds have names (Semi Finals). The feed's own finals label is missing before 2026.
+    [GeneratedRegex(@"^(Opening Round|Round \d+)$")]
+    private static partial Regex HomeAndAway();
 
     private sealed record Token([property: System.Text.Json.Serialization.JsonPropertyName("token")] string Value);
 

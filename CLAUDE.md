@@ -67,7 +67,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - Made-up seasons use made-up ids from 90,000,000.
 - **Player stats** (`PlayerStatsService`, tables `StatRounds` and `PlayerGames`): what every AFL player did each AFL round, named or not. They belong to the AFL's year, not a league season, and loading them never changes scores.
   - Admin, AFL players, "Player stats" loads them, one round a request (a season would outlast a request). Loading a round again replaces it, since the AFL corrects stats. Whoever may enter scores may load them.
-  - `AflStats` (`Rff.Api`) reads finished matches only, through `AflFeed`. Match players to the pool on `aflId`, not name: the spellings differ.
+  - `AflStats` (`Rff.Api`) reads finished home and away matches only, through `AflFeed`. The AFL's finals are never kept: the league doesn't need them. Match players to the pool on `aflId`, not name: the spellings differ.
   - The AFL's round numbers start at 0 (Opening Round); a league round's is `aflRoundOf`.
 - Rule variants are strategy maps, for example `scorers: Record<TeamScoring, LineupScorer>`, not `if` chains.
 - Rules are per-season settings (`season.settings`). Never hard-code them.

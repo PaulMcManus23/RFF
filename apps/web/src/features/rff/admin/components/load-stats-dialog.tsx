@@ -13,7 +13,7 @@ export function LoadStatsDialog({ year, open, onOpenChange }: Props) {
         <DialogHeader>
           <DialogTitle>{year} player stats</DialogTitle>
           <DialogDescription>
-            Stores what every AFL player did each round, named or not. It doesn't change any scores. Load a round again to
+            Stores what every AFL player did each home and away round, named or not. It doesn't change any scores. Load a round again to
             pick up the AFL's corrections.
           </DialogDescription>
         </DialogHeader>
