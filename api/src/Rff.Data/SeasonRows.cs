@@ -46,7 +46,7 @@ internal static class SeasonRows
         });
 
     public static IEnumerable<PlayerRow> Players(Season season) =>
-        season.Players.Select((p, i) => new PlayerRow { Year = season.Year, Ordinal = i, Name = p.Player, Club = p.Club });
+        season.Players.Select((p, i) => new PlayerRow { Year = season.Year, Ordinal = i, Name = p.Player, Club = p.Club, AflId = p.AflId });
 
     public static IEnumerable<ListEntryRow> Lists(Season season) =>
         season.Lists.SelectMany((list, listOrdinal) => list.Value.Select((e, i) => new ListEntryRow

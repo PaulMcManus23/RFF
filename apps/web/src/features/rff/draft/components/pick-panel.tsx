@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { PlayerName } from '../../components/player-name'
 import { useAvailablePlayers } from '../../lists/use-available-players'
 import type { PersonalView } from '../use-personal-view'
 
@@ -79,7 +80,9 @@ export function PickPanel({
               className='flex items-center justify-between gap-2 py-1.5'
             >
               <span className='min-w-0'>
-                <span className='block truncate font-medium'>{p.player}</span>
+                <span className='block truncate font-medium'>
+                  <PlayerName name={p.player} href={vm.profileUrl(p)} />
+                </span>
                 <span className='text-xs text-muted-foreground'>{p.club}</span>
               </span>
               <span className='flex items-center gap-1'>

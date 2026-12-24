@@ -69,6 +69,10 @@ public static class ApiResults
         {
             return Problem(StatusCodes.Status409Conflict, e.Message);
         }
+        catch (UpstreamException e)
+        {
+            return Problem(StatusCodes.Status502BadGateway, e.Message);
+        }
         catch (Exception e) when (e is CommandException or BadRequestException)
         {
             return Problem(StatusCodes.Status400BadRequest, e.Message);

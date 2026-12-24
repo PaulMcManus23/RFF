@@ -1,18 +1,21 @@
 import { ArrowDownRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import type { ProfileUrl } from '@/lib/rff/afl-profile'
 import { scoreLineup } from '@/lib/rff/compute'
 import type { Slot, TeamScoring } from '@/lib/rff/types'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { PlayerName } from './player-name'
 
 type Props = {
   scoring?: TeamScoring
   slots: Slot[]
+  profileUrl?: ProfileUrl
   align?: 'start' | 'end'
   className?: string
 }
 
 /** A coach's 12 named players; emergencies that came in are highlighted. */
-export function Lineup({ slots, scoring, align = 'start', className }: Props) {
+export function Lineup({ slots, scoring, profileUrl, align = 'start', className }: Props) {
   const { slots: scored } = scoreLineup(slots, scoring)
   return (
     <ol className={cn('divide-y text-sm', className)}>
@@ -39,7 +42,7 @@ export function Lineup({ slots, scoring, align = 'start', className }: Props) {
               {s.pos}
             </span>
             <span className={cn('min-w-0 flex-1 truncate', out && 'text-muted-foreground line-through')}>
-              {s.player}
+              <PlayerName name={s.player} href={profileUrl?.(s)} />
               {s.club && <span className='ms-1 text-xs text-muted-foreground'>{s.club}</span>}
             </span>
             {s.note && (

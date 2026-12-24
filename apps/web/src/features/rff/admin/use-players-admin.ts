@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useSeason } from '@/lib/league/hooks'
 import { CLUBS } from '@/lib/rff/afl-import'
+import { profileUrls } from '@/lib/rff/afl-profile'
 import { playerKey, takenPlayers } from '@/lib/rff/list-rules'
 
 export type PlayerStatus = 'available' | 'listed' | 'delisted'
@@ -20,12 +21,13 @@ export function usePlayersAdmin() {
   const rows = useMemo(() => {
     if (!season) return []
     const taken = takenPlayers(season)
+    const profileUrl = profileUrls(season)
     const coachName = (id: string) => season.coaches.find((c) => c.id === id)?.name ?? id
     return season.players.map((p) => {
       const t = taken.get(playerKey(p))
       const status: PlayerStatus = !t ? 'available' : t.entry.delisted ? 'delisted' : 'listed'
       const label = !t ? 'Available' : t.entry.delisted ? `Delisted by ${coachName(t.coachId)}` : coachName(t.coachId)
-      return { key: playerKey(p), player: p.player, club: p.club, clubName: p.club ? (CLUBS[p.club] ?? p.club) : '', status, label }
+      return { key: playerKey(p), player: p.player, profileUrl: profileUrl(p), club: p.club, clubName: p.club ? (CLUBS[p.club] ?? p.club) : '', status, label }
     })
   }, [season])
 

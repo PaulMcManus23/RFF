@@ -97,6 +97,12 @@ export function usePeople() {
   return { data: query.data, isLoading: query.isLoading }
 }
 
+/** Fetches the AFL's own club lists for a season, for an admin to preview before importing. */
+export function useFetchAflPlayers(year: number) {
+  const gateway = useLeagueGateway()
+  return useMutation({ mutationFn: () => gateway.fetchAflPlayers(year) })
+}
+
 /**
  * Keeps every open season current: when the gateway says a season changed, fetch it again.
  * Mounted once, in the signed-in layout.

@@ -26,11 +26,12 @@ export function ListsPage() {
                 coach={vm.coach}
                 summary={vm.summary}
                 canChange={vm.canChange}
+                profileUrl={vm.profileUrl}
                 coaches={vm.coachChoices}
                 onCoachChange={vm.selectCoach}
                 onDelist={vm.openDelist}
               />
-              <ChangesCard changes={vm.summary.changes} allowed={vm.summary.allowed} />
+              <ChangesCard changes={vm.summary.changes} allowed={vm.summary.allowed} profileUrl={vm.profileUrl} />
             </div>
           </TabsContent>
         )}

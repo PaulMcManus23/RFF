@@ -3,13 +3,14 @@ import type { Season } from '@/lib/rff/types'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CoachAvatar } from '../../components/coach-avatar'
+import { PlayerName } from '../../components/player-name'
 import { useAllLists } from '../use-all-lists'
 
 export function AllListsGrid({ season }: { season: Season }) {
   const cards = useAllLists(season)
   return (
     <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-4'>
-      {cards.map(({ coach: c, entries, changesLabel, full }) => (
+      {cards.map(({ coach: c, entries, profileUrl, changesLabel, full }) => (
           <Card key={c.id} className='gap-3'>
             <CardHeader className='flex flex-row items-center gap-3'>
               <CoachAvatar name={c.name} draftPosition={c.draftPosition} />
@@ -28,7 +29,7 @@ export function AllListsGrid({ season }: { season: Season }) {
                     <span className={cn('w-6 text-xs tabular-nums', p.change ? 'font-semibold text-primary' : 'text-muted-foreground')}>
                       {p.pick}
                     </span>
-                    <span className={cn('flex-1 truncate', p.delisted && 'line-through')}>{p.player}</span>
+                    <span className={cn('flex-1 truncate', p.delisted && 'line-through')}><PlayerName name={p.player} href={profileUrl(p)} /></span>
                     <span className='text-xs text-muted-foreground'>{p.club}</span>
                   </li>
                 ))}

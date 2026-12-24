@@ -1,9 +1,11 @@
 import { ArrowLeftRight } from 'lucide-react'
+import type { ProfileUrl } from '@/lib/rff/afl-profile'
 import type { ListEntry } from '@/lib/rff/types'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { PlayerName } from '../../components/player-name'
 
-export function ChangesCard({ changes, allowed }: { changes: ListEntry[]; allowed: number }) {
+export function ChangesCard({ changes, allowed, profileUrl }: { changes: ListEntry[]; allowed: number; profileUrl: ProfileUrl }) {
   return (
     <Card className='content-start'>
       <CardHeader>
@@ -26,7 +28,7 @@ export function ChangesCard({ changes, allowed }: { changes: ListEntry[]; allowe
                   {p.pick}
                 </Badge>
                 <div className='min-w-0'>
-                  <div className='font-medium'>{p.player}</div>
+                  <div className='font-medium'><PlayerName name={p.player} href={profileUrl(p)} /></div>
                   <div className='text-xs text-muted-foreground'>
                     {p.replaces ? `for ${p.replaces}` : 'replacement'}
                     {p.fromRound ? ` · from round ${p.fromRound}` : ''}

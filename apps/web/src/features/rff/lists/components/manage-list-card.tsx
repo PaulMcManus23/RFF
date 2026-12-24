@@ -1,3 +1,4 @@
+import type { ProfileUrl } from '@/lib/rff/afl-profile'
 import type { listSummary } from '@/lib/rff/list-rules'
 import type { Coach } from '@/lib/rff/types'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,13 +11,14 @@ type Props = {
   coach: Coach
   summary: ReturnType<typeof listSummary>
   canChange: boolean
+  profileUrl: ProfileUrl
   /** Shown to admins so they can manage any coach's list. */
   coaches?: Coach[]
   onCoachChange: (id: string) => void
   onDelist: (pick: string) => void
 }
 
-export function ManageListCard({ coach, summary, canChange, coaches, onCoachChange, onDelist }: Props) {
+export function ManageListCard({ coach, summary, canChange, profileUrl, coaches, onCoachChange, onDelist }: Props) {
   return (
     <Card className='gap-0 pb-0'>
       <CardHeader className='flex flex-row flex-wrap items-center gap-3 border-b pb-4'>
@@ -31,7 +33,7 @@ export function ManageListCard({ coach, summary, canChange, coaches, onCoachChan
         <ChangesMeter used={summary.used} allowed={summary.allowed} />
       </CardHeader>
       <CardContent className='px-0'>
-        <ListTable entries={summary.entries} canChange={canChange} onDelist={onDelist} />
+        <ListTable entries={summary.entries} canChange={canChange} profileUrl={profileUrl} onDelist={onDelist} />
       </CardContent>
     </Card>
   )

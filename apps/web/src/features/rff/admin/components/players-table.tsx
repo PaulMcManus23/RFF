@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PlayerName } from '../../components/player-name'
 import type { PlayersAdminVm } from '../use-players-admin'
 
 export function PlayersFilters({ filters }: { filters: PlayersAdminVm['filters'] }) {
@@ -58,7 +59,7 @@ export function PlayersTable({ rows }: { rows: PlayersAdminVm['rows'] }) {
       <TableBody>
         {rows.map((r) => (
           <TableRow key={r.key}>
-            <TableCell className={cn('font-medium', r.status === 'delisted' && 'text-muted-foreground line-through')}>{r.player}</TableCell>
+            <TableCell className={cn('font-medium', r.status === 'delisted' && 'text-muted-foreground line-through')}><PlayerName name={r.player} href={r.profileUrl} /></TableCell>
             <TableCell className='text-muted-foreground'>
               <span title={r.clubName}>{r.club}</span>
             </TableCell>

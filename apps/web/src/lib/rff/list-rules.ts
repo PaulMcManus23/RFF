@@ -2,11 +2,11 @@
 // the coach's players (they're "dead" for the season) and adds a player nobody else holds.
 // Mirrors the planned C# domain; the API will enforce the same rules.
 import { CommandError, type CommandResult } from './command'
-import type { ListEntry, Season } from './types'
+import type { ListEntry, PoolPlayer, Season } from './types'
 
-export type PoolPlayer = { player: string; club: string | null }
+export type { PoolPlayer }
 
-export const playerKey = (p: PoolPlayer) => `${p.player}|${p.club}`
+export const playerKey = (p: Pick<PoolPlayer, 'player' | 'club'>) => `${p.player}|${p.club}`
 
 /** Every player on any coach's list, delisted ones included: none of them can be picked up. */
 export function takenPlayers(season: Season): Map<string, { coachId: string; entry: ListEntry }> {

@@ -263,6 +263,9 @@ namespace Rff.Data.Migrations
                     b.Property<int>("Ordinal")
                         .HasColumnType("int");
 
+                    b.Property<int?>("AflId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Club")
                         .HasMaxLength(8)
                         .HasColumnType("nvarchar(8)");

@@ -130,7 +130,7 @@ public class SqlSeasonStoreTests(SqlDatabase database) : IClassFixture<SqlDataba
             LockedRounds = [1, 2],
             Settings = season.Settings with { TeamScoring = TeamScoring.BestOf, SowAmount = 7.5m },
             Coaches = [.. season.Coaches.Select(c => c with { Owed = 12.5m, Paid = true })],
-            Players = [.. season.Players.Skip(1), new PoolPlayer("New Player", null)],
+            Players = [.. season.Players.Skip(1), new PoolPlayer("New Player", null) { AflId = 7 }],
             Lists = season.Lists.ToDictionary(l => l.Key, l => (IReadOnlyList<ListEntry>)[.. l.Value.Take(3)]),
             Rounds = [.. season.Rounds.Skip(1), new Round(9, Stage.Finals1, "Semi", [TestSeason.Game("alex", 10, "casey", 9)])],
             HonourRoll = [new HonourRollEntry(2029, "Alex", null)],

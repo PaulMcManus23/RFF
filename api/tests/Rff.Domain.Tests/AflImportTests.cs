@@ -78,4 +78,72 @@ public class AflImportTests
         Assert.Empty(diff.Moved);
         Assert.Equal([new RemovedPlayer("Max King", "SYD", false)], diff.Removed);
     }
+
+    private static Season SeasonWith(params PoolPlayer[] players)
+    {
+        var season = TestSeason.Build();
+        var template = season.Lists["alex"][0];
+        return season with
+        {
+            Players = players,
+            Lists = new Dictionary<string, IReadOnlyList<ListEntry>> { ["alex"] = [.. players.Select(p => template with { Player = p.Player, Club = p.Club })] },
+        };
+    }
+
+    private static PoolPlayer Afl(string player, string club, int id) => new(player, club) { AflId = id };
+
+    [Fact]
+    public void Adds_afl_ids_and_says_how_many()
+    {
+        var result = new ImportPlayers([Afl("Sam Lee", "GCS", 7)]).Apply(SeasonWith(new PoolPlayer("Sam Lee", "GCS")));
+        Assert.Equal([Afl("Sam Lee", "GCS", 7)], result.Season.Players);
+        Assert.Equal("AFL lists imported: 0 new, 0 changed club, 0 removed, 1 linked to their AFL profile", result.Detail);
+    }
+
+    [Fact]
+    public void Keeps_known_ids_when_a_pasted_list_has_none()
+    {
+        var season = SeasonWith(Afl("Sam Lee", "GCS", 7), Afl("Max Jones", "MEL", 8), Afl("Al Bee", "GWS", 9));
+        var next = new ImportPlayers([new("Sam Lee", "GCS"), new("Max Jones", "SYD")]).Apply(season).Season;
+        Assert.Equal([Afl("Sam Lee", "GCS", 7), Afl("Max Jones", "SYD", 8), Afl("Al Bee", "GWS", 9)], next.Players);
+    }
+
+    [Fact]
+    public void Matches_the_afls_spelling_keeps_ours_and_then_follows_the_id()
+    {
+        var season = SeasonWith(new PoolPlayer("Cam Reyner", "BRI"));
+        IReadOnlyList<PoolPlayer> rows = [Afl("Cameron Reyner", "BRI", 7)];
+        var diff = AflImport.Diff(season, rows);
+        Assert.Equal([new RespelledPlayer("Cam Reyner", "Cameron Reyner")], diff.Respelled);
+        Assert.Equal(1, diff.Unchanged);
+        Assert.Empty(diff.Added);
+        Assert.Empty(diff.Removed);
+
+        var next = new ImportPlayers(rows).Apply(season).Season;
+        Assert.Equal([Afl("Cam Reyner", "BRI", 7)], next.Players);
+
+        var traded = new ImportPlayers([Afl("Cameron Reyner", "SYD", 7)]).Apply(next).Season;
+        Assert.Equal([Afl("Cam Reyner", "SYD", 7)], traded.Players);
+        Assert.Equal(("Cam Reyner", "SYD"), (traded.Lists["alex"][0].Player, traded.Lists["alex"][0].Club));
+    }
+
+    [Fact]
+    public void Does_not_guess_a_spelling_two_players_could_have_or_without_ids()
+    {
+        var season = SeasonWith(new PoolPlayer("Jo Smith", "BRI"));
+        Assert.Equal(2, AflImport.Diff(season, [Afl("John Smith", "BRI", 1), Afl("Jack Smith", "BRI", 2)]).Added.Count);
+        Assert.Single(AflImport.Diff(season, [new("John Smith", "BRI")]).Added);
+    }
+
+    [Fact]
+    public void Tells_namesakes_apart_by_id()
+    {
+        var season = SeasonWith(Afl("Max King", "STK", 1), Afl("Max King", "SYD", 2));
+        var next = new ImportPlayers([Afl("Max King", "SYD", 1), Afl("Max King", "GEE", 2)]).Apply(season).Season;
+        Assert.Equal(["SYD", "GEE"], next.Lists["alex"].Select(e => e.Club));
+    }
+
+    [Fact]
+    public void Writes_the_id_as_the_web_app_spells_it() =>
+        Assert.Contains("\"aflId\":7", Rff.Domain.Serialization.SeasonJson.Write(SeasonWith(Afl("Sam Lee", "GCS", 7))), StringComparison.Ordinal);
 }

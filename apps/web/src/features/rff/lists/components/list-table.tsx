@@ -1,13 +1,15 @@
 import { UserMinus } from 'lucide-react'
+import type { ProfileUrl } from '@/lib/rff/afl-profile'
 import { cn } from '@/lib/utils'
 import type { ListEntry } from '@/lib/rff/types'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PlayerName } from '../../components/player-name'
 import { EntryStatus } from './entry-status'
 
-type Props = { entries: ListEntry[]; canChange: boolean; onDelist: (pick: string) => void }
+type Props = { entries: ListEntry[]; canChange: boolean; profileUrl: ProfileUrl; onDelist: (pick: string) => void }
 
-export function ListTable({ entries, canChange, onDelist }: Props) {
+export function ListTable({ entries, canChange, profileUrl, onDelist }: Props) {
   return (
     <Table>
       <TableHeader>
@@ -24,7 +26,7 @@ export function ListTable({ entries, canChange, onDelist }: Props) {
           <TableRow key={p.pick} className={cn(p.delisted && 'text-muted-foreground')}>
             <TableCell className={cn('ps-6 tabular-nums', p.change && 'font-semibold text-primary')}>{p.pick}</TableCell>
             <TableCell>
-              <div className={cn('font-medium', p.delisted && 'line-through')}>{p.player}</div>
+              <div className={cn('font-medium', p.delisted && 'line-through')}><PlayerName name={p.player} href={profileUrl(p)} /></div>
               <div className='text-xs text-muted-foreground sm:hidden'>
                 {p.club} <EntryStatus entry={p} />
               </div>

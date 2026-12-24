@@ -58,6 +58,14 @@ public sealed class NoLiveUpdates : ILiveUpdates
     public Task SeasonChangedAsync(int year, CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
+/// <summary>The AFL's own club lists, with its id for each player.</summary>
+public interface IAflSquads
+{
+    /// <summary>Every club's players for a season.</summary>
+    /// <exception cref="UpstreamException">The AFL didn't answer, or its lists aren't complete.</exception>
+    Task<IReadOnlyList<PoolPlayer>> GetAsync(int year, CancellationToken cancellationToken);
+}
+
 public sealed class LeagueOptions
 {
     /// <summary>
@@ -79,5 +87,8 @@ public sealed class LeagueOptions
 public class NotFoundException(string message) : Exception(message);
 
 public class ForbiddenException(string message) : Exception(message);
+
+/// <summary>A service outside RFF let us down.</summary>
+public class UpstreamException(string message, Exception? inner = null) : Exception(message, inner);
 
 public class ConflictException(string message) : Exception(message);

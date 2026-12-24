@@ -165,6 +165,12 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/players/preview")] HttpRequest request, int year, CancellationToken cancellationToken) =>
         endpoint.PreviewPlayersAsync(request, year, cancellationToken);
 
+    /// <summary>The AFL's own club lists, with player ids. Nothing changes until they're imported.</summary>
+    [Function("AflSquads")]
+    public Task<IActionResult> AflSquadsAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "seasons/{year:int}/players/afl")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Handle(request, async user => ApiResults.Json(await league.AflSquadsAsync(year, user, cancellationToken)));
+
     [Function("ImportPlayers")]
     public Task<IActionResult> ImportPlayersAsync(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/players")] HttpRequest request, int year, CancellationToken cancellationToken) =>

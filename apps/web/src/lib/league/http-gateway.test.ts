@@ -42,6 +42,14 @@ describe('http gateway', () => {
     expect(init?.headers).toMatchObject({ 'x-test': '1' })
   })
 
+  it("fetches the AFL's club lists", async () => {
+    const rows = [{ player: 'Sam Lee', club: 'GCS', aflId: 3 }]
+    const { send, gateway } = gatewayWith(ok(rows))
+
+    expect(await gateway.fetchAflPlayers(2030)).toEqual(rows)
+    expect(send.mock.calls[0][0]).toBe('/api/seasons/2030/players/afl')
+  })
+
   it('reads who has opened the app', async () => {
     const visits = { coaches: [{ coachId: 'alex', lastSeen: '2030-04-01T09:00:00+00:00', visits: 2 }], unlinked: [] }
     const { send, gateway } = gatewayWith(ok(visits))

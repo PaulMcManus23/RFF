@@ -119,6 +119,14 @@ export type SeasonSettings = {
   statPoints: StatPoints
 }
 
+/** A player in the season's AFL pool. */
+export type PoolPlayer = {
+  player: string
+  club: string | null
+  /** The AFL's id for the player, when known: the number in their afl.com.au profile's address. */
+  aflId?: number
+}
+
 export type HonourRollEntry = {
   year: number
   winner: string
@@ -142,7 +150,7 @@ export type Season = {
   rounds: Round[]
   lists: Record<string, ListEntry[]>
   /** This season's AFL club lists: the pool coaches draft and pick from. */
-  players: { player: string; club: string | null }[]
+  players: PoolPlayer[]
   honourRoll: HonourRollEntry[]
   records: RecordScore[]
   audit: AuditEntry[]
