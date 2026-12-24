@@ -12,7 +12,7 @@ using Rff.Data;
 namespace Rff.Data.Migrations
 {
     [DbContext(typeof(RffDbContext))]
-    [Migration("20261224180905_PlayerStats")]
+    [Migration("20261224191305_PlayerStats")]
     partial class PlayerStats
     {
         /// <inheritdoc />
@@ -269,6 +269,10 @@ namespace Rff.Data.Migrations
                     b.Property<int>("AflId")
                         .HasColumnType("int");
 
+                    b.Property<string>("MatchId")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<int>("Behinds")
                         .HasColumnType("int");
 
@@ -297,7 +301,7 @@ namespace Rff.Data.Migrations
                     b.Property<int>("Tackles")
                         .HasColumnType("int");
 
-                    b.HasKey("Year", "Round", "AflId");
+                    b.HasKey("Year", "Round", "AflId", "MatchId");
 
                     b.ToTable("PlayerGames", (string)null);
                 });

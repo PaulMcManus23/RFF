@@ -266,6 +266,10 @@ namespace Rff.Data.Migrations
                     b.Property<int>("AflId")
                         .HasColumnType("int");
 
+                    b.Property<string>("MatchId")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<int>("Behinds")
                         .HasColumnType("int");
 
@@ -294,7 +298,7 @@ namespace Rff.Data.Migrations
                     b.Property<int>("Tackles")
                         .HasColumnType("int");
 
-                    b.HasKey("Year", "Round", "AflId");
+                    b.HasKey("Year", "Round", "AflId", "MatchId");
 
                     b.ToTable("PlayerGames", (string)null);
                 });
