@@ -67,7 +67,8 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - Made-up seasons use made-up ids from 90,000,000.
 - **Player stats** (`PlayerStatsService`, tables `StatRounds` and `PlayerGames`): what every AFL player did each AFL round, named or not. They belong to the AFL's year, not a league season, and loading them never changes scores.
   - Admin, AFL players, "Player stats" loads them, one round a request (a season would outlast a request). Loading a round again replaces it, since the AFL corrects stats. Whoever may enter scores may load them.
-  - `AflStats` (`Rff.Api`) reads finished home and away matches only, through `AflFeed`. The AFL's finals are never kept: the league doesn't need them. Match players to the pool on `aflId`, not name: the spellings differ.
+  - `AflStats` (`Rff.Api`) reads finished home and away matches only, through `AflFeed`. The AFL's finals are never kept: the league doesn't need them.
+  - A club can play twice in a round (Gold Coast and Essendon, 2025's round 24), so a player's games are kept by match. Match players to the pool on `aflId`, not name: the spellings differ.
   - The AFL's round numbers start at 0 (Opening Round); a league round's is `aflRoundOf`.
 - **Player form** (`features/rff/form`): points a game at every position, on the draft's player panel, the Available tab and a coach's list.
   - The API adds up stats (`PlayerForm.Of`, `GET player-form`); the web app turns them into points with the season's `statPoints` (`lib/rff/player-form.ts`). Only games played count. It's last year's stats until this season has a round loaded. A player's season also compares with the year before that, when it's loaded.

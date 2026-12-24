@@ -32,6 +32,7 @@ namespace Rff.Data.Migrations
                     Year = table.Column<int>(type: "int", nullable: false),
                     Round = table.Column<int>(type: "int", nullable: false),
                     AflId = table.Column<int>(type: "int", nullable: false),
+                    MatchId = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false),
                     Player = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     Club = table.Column<string>(type: "nvarchar(8)", maxLength: 8, nullable: false),
                     Goals = table.Column<int>(type: "int", nullable: false),
@@ -43,7 +44,7 @@ namespace Rff.Data.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_PlayerGames", x => new { x.Year, x.Round, x.AflId });
+                    table.PrimaryKey("PK_PlayerGames", x => new { x.Year, x.Round, x.AflId, x.MatchId });
                     table.ForeignKey(
                         name: "FK_PlayerGames_StatRounds_Year_Round",
                         columns: x => new { x.Year, x.Round },

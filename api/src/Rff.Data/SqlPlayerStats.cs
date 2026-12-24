@@ -4,7 +4,7 @@ using Rff.Domain.Players;
 
 namespace Rff.Data;
 
-/// <summary>Keeps player stats in Azure SQL: a row for each round fetched, and one for each player who played in it.</summary>
+/// <summary>Keeps player stats in Azure SQL: a row for each round fetched, and one for each player in each match.</summary>
 public sealed class SqlPlayerStats(IDbContextFactory<RffDbContext> contexts) : IPlayerStats
 {
     public async Task<IReadOnlyList<StoredStats>> RoundsAsync(int year, CancellationToken cancellationToken)
@@ -17,8 +17,8 @@ public sealed class SqlPlayerStats(IDbContextFactory<RffDbContext> contexts) : I
     public async Task<IReadOnlyList<PlayerGame>> GamesAsync(int year, int round, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
-        return await db.PlayerGames.Where(g => g.Year == year && g.Round == round).OrderBy(g => g.AflId)
-            .Select(g => new PlayerGame(g.AflId, g.Player, g.Club, g.Goals, g.Behinds, g.Disposals, g.Tackles, g.Hitouts, g.Marks))
+        return await db.PlayerGames.Where(g => g.Year == year && g.Round == round).OrderBy(g => g.AflId).ThenBy(g => g.MatchId)
+            .Select(g => new PlayerGame(g.MatchId, g.AflId, g.Player, g.Club, g.Goals, g.Behinds, g.Disposals, g.Tackles, g.Hitouts, g.Marks))
             .ToListAsync(cancellationToken);
     }
 
@@ -47,6 +47,7 @@ public sealed class SqlPlayerStats(IDbContextFactory<RffDbContext> contexts) : I
             {
                 Year = year,
                 Round = stored.Round,
+                MatchId = g.MatchId,
                 AflId = g.AflId,
                 Player = g.Player,
                 Club = g.Club,

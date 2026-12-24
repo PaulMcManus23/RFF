@@ -9,7 +9,7 @@ public class SqlPlayerStatsTests(SqlDatabase database) : IClassFixture<SqlDataba
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static PlayerGame Game(int id, int goals) => new(id, $"Player {id}", "GEE", goals, 1, 20, 4, 0, 5);
+    private static PlayerGame Game(int id, int goals, string match = "M1") => new(match, id, $"Player {id}", "GEE", goals, 1, 20, 4, 0, 5);
 
     [Fact]
     public async Task Loading_a_round_again_replaces_it_and_leaves_the_others()
@@ -20,10 +20,11 @@ public class SqlPlayerStatsTests(SqlDatabase database) : IClassFixture<SqlDataba
         await stats.SaveAsync(2030, new(0, 5, At), [Game(3, 1)], Token);
         await stats.SaveAsync(2030, new(1, 4, At), [Game(1, 2), Game(2, 0)], Token);
         await stats.SaveAsync(2029, new(1, 9, At), [Game(1, 7)], Token);
-        await stats.SaveAsync(2030, new(1, 9, At.AddDays(1)), [Game(1, 3), Game(4, 1)], Token);
+        await stats.SaveAsync(2030, new(1, 9, At.AddDays(1)), [Game(1, 3), Game(1, 5, "M2"), Game(4, 1)], Token);
 
         Assert.Equal([new StoredStats(0, 5, At), new StoredStats(1, 9, At.AddDays(1))], await stats.RoundsAsync(2030, Token));
-        Assert.Equal([Game(1, 3), Game(4, 1)], await stats.GamesAsync(2030, 1, Token));
+        // Player 1's club played twice in the round.
+        Assert.Equal([Game(1, 3), Game(1, 5, "M2"), Game(4, 1)], await stats.GamesAsync(2030, 1, Token));
         Assert.Equal([Game(3, 1)], await stats.GamesAsync(2030, 0, Token));
         Assert.Equal([Game(1, 7)], await stats.GamesAsync(2029, 1, Token));
 

@@ -248,7 +248,7 @@ public sealed class StatRoundRow
     public DateTimeOffset FetchedAt { get; set; }
 }
 
-/// <summary>What an AFL player did in an AFL round.</summary>
+/// <summary>What an AFL player did in a match.</summary>
 public sealed class PlayerGameRow
 {
     public int Year { get; set; }
@@ -256,6 +256,8 @@ public sealed class PlayerGameRow
     public int Round { get; set; }
 
     public int AflId { get; set; }
+
+    public required string MatchId { get; set; }
 
     public required string Player { get; set; }
 

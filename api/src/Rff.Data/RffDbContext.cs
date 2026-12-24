@@ -97,7 +97,8 @@ public sealed class RffDbContext(DbContextOptions<RffDbContext> options) : DbCon
 
         modelBuilder.Entity<PlayerGameRow>(e =>
         {
-            e.ToTable("PlayerGames").HasKey(g => new { g.Year, g.Round, g.AflId });
+            e.ToTable("PlayerGames").HasKey(g => new { g.Year, g.Round, g.AflId, g.MatchId });
+            e.Property(g => g.MatchId).HasMaxLength(32);
             e.Property(g => g.Player).HasMaxLength(100);
             e.Property(g => g.Club).HasMaxLength(8);
             e.HasOne<StatRoundRow>().WithMany().HasForeignKey(g => new { g.Year, g.Round }).OnDelete(DeleteBehavior.Cascade);

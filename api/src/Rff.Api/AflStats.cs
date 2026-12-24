@@ -36,9 +36,9 @@ public sealed partial class AflStats(AflFeed feed) : IAflStats
         }
 
         var token = (await feed.SendAsync<Token>(() => new HttpRequestMessage(HttpMethod.Post, new Uri(Stats, "WMCTok")), cancellationToken)).Value;
-        var lines = (await Task.WhenAll(matches.Where(m => m.Status == Over).Select(m => LinesAsync(m, token, cancellationToken)))).SelectMany(l => l).ToList();
-        var known = await PeopleAsync(year, lines, cancellationToken);
-        return new(summary, [.. lines.Select(l => Game(l, known))]);
+        var lines = (await Task.WhenAll(matches.Where(m => m.Status == Over).Select(async m => (await LinesAsync(m, token, cancellationToken)).Select(l => (m.ProviderId, Line: l))))).SelectMany(l => l).ToList();
+        var known = await PeopleAsync(year, [.. lines.Select(l => l.Line)], cancellationToken);
+        return new(summary, [.. lines.Select(l => Game(l.ProviderId, l.Line, known))]);
     }
 
     private async Task<IReadOnlyList<Match>> MatchesAsync(int year, CancellationToken cancellationToken)
@@ -69,12 +69,12 @@ public sealed partial class AflStats(AflFeed feed) : IAflStats
         return people[year] = (await feed.PlayersAsync(year, cancellationToken)).ToDictionary(p => p.ProviderId);
     }
 
-    private static PlayerGame Game(Line line, IReadOnlyDictionary<string, AflPerson> known)
+    private static PlayerGame Game(string match, Line line, IReadOnlyDictionary<string, AflPerson> known)
     {
         var person = known.GetValueOrDefault(line.PlayerId)
             ?? throw new UpstreamException($"The AFL has stats for a player who isn't on its club lists ({line.PlayerId}).");
         var s = line.PlayerStats.Stats;
-        return new(person.Id, person.Name, person.Club, (int)s.Goals, (int)s.Behinds, (int)s.Disposals, (int)s.Tackles, (int)s.Hitouts, (int)s.Marks);
+        return new(match, person.Id, person.Name, person.Club, (int)s.Goals, (int)s.Behinds, (int)s.Disposals, (int)s.Tackles, (int)s.Hitouts, (int)s.Marks);
     }
 
     private static AflRound Summary(IEnumerable<Match> matches)
