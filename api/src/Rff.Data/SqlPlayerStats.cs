@@ -22,6 +22,14 @@ public sealed class SqlPlayerStats(IDbContextFactory<RffDbContext> contexts) : I
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<RoundGame>> SeasonGamesAsync(int year, int? aflId, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        return await db.PlayerGames.Where(g => g.Year == year && (aflId == null || g.AflId == aflId))
+            .Select(g => new RoundGame(g.Round, new PlayerGame(g.MatchId, g.AflId, g.Player, g.Club, g.Goals, g.Behinds, g.Disposals, g.Tackles, g.Hitouts, g.Marks)))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task SaveAsync(int year, StoredStats stored, IReadOnlyList<PlayerGame> games, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stored);

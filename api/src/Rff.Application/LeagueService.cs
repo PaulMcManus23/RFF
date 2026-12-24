@@ -306,7 +306,9 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
     private async Task<bool> IsMemberAsync(LeagueUser user, CancellationToken cancellationToken) =>
         user.IsAgent || Options.AdminEmails.Any(e => LeagueAccess.SameEmail(e, user.Email)) || await store.IsMemberAsync(user.Email, cancellationToken);
 
-    private async Task RequireMemberAsync(LeagueUser user, CancellationToken cancellationToken)
+    /// <summary>Checks the person is in the league, as anyone reading its data must be.</summary>
+    /// <exception cref="ForbiddenException">Their sign-in isn't linked to a coach, and they aren't an admin.</exception>
+    public async Task RequireMemberAsync(LeagueUser user, CancellationToken cancellationToken)
     {
         if (!await IsMemberAsync(user, cancellationToken))
         {

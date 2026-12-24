@@ -5,11 +5,13 @@ import type { ListEntry } from '@/lib/rff/types'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PlayerName } from '../../components/player-name'
+import { FormFigures } from '../../form/form-figures'
+import type { PlayerFormVm } from '../../form/use-player-form'
 import { EntryStatus } from './entry-status'
 
-type Props = { entries: ListEntry[]; canChange: boolean; profileUrl: ProfileUrl; onDelist: (pick: string) => void }
+type Props = { entries: ListEntry[]; canChange: boolean; profileUrl: ProfileUrl; form: PlayerFormVm; onDelist: (pick: string) => void }
 
-export function ListTable({ entries, canChange, profileUrl, onDelist }: Props) {
+export function ListTable({ entries, canChange, profileUrl, form, onDelist }: Props) {
   return (
     <Table>
       <TableHeader>
@@ -30,6 +32,7 @@ export function ListTable({ entries, canChange, profileUrl, onDelist }: Props) {
               <div className='text-xs text-muted-foreground sm:hidden'>
                 {p.club} <EntryStatus entry={p} />
               </div>
+              <FormFigures row={form.of(p)} className='mt-1' />
             </TableCell>
             <TableCell className='max-sm:hidden'>{p.club}</TableCell>
             <TableCell className='max-sm:hidden'>

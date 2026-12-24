@@ -19,6 +19,9 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { PlayerName } from '../../components/player-name'
+import { FormControls } from '../../form/form-controls'
+import { FormFigures } from '../../form/form-figures'
+import { PlayerFormDialog } from '../../form/player-form-dialog'
 import { useAvailablePlayers } from '../../lists/use-available-players'
 import type { PersonalView } from '../use-personal-view'
 
@@ -71,19 +74,20 @@ export function PickPanel({
             </SelectContent>
           </Select>
         </div>
+        <FormControls form={vm.form} />
       </CardHeader>
       <CardContent className='max-h-[28rem] overflow-auto xl:max-h-none xl:min-h-0 xl:flex-1'>
         <ul className='divide-y'>
           {vm.shown.map((p) => (
             <li
               key={`${p.player}|${p.club}`}
-              className='flex items-center justify-between gap-2 py-1.5'
+              className='flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1.5'
             >
-              <span className='min-w-0'>
+              <span className='min-w-0 flex-1'>
                 <span className='block truncate font-medium'>
                   <PlayerName name={p.player} href={vm.profileUrl(p)} />
                 </span>
-                <span className='text-xs text-muted-foreground'>{p.club}</span>
+                <span className='text-xs text-muted-foreground'>{vm.form.clubLine(p)}</span>
               </span>
               <span className='flex items-center gap-1'>
                 {wishes && (
@@ -113,6 +117,7 @@ export function PickPanel({
                   </Button>
                 )}
               </span>
+              <FormFigures row={vm.form.of(p)} showGames={false} className='w-full' />
             </li>
           ))}
         </ul>
@@ -122,6 +127,7 @@ export function PickPanel({
           </p>
         )}
       </CardContent>
+      <PlayerFormDialog info={vm.form.dialog} />
     </Card>
   )
 }

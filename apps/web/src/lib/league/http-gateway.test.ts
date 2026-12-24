@@ -60,6 +60,16 @@ describe('http gateway', () => {
     expect(init?.method).toBe('PUT')
   })
 
+  it("reads players' form", async () => {
+    const { send, gateway } = gatewayWith(ok({ year: 2029, rounds: 0, players: [] }))
+    await gateway.getPlayerForm(2030)
+    expect(send.mock.calls[0][0]).toBe('/api/seasons/2030/player-form')
+
+    const one = gatewayWith(ok({ year: 2029, rounds: [] }))
+    await one.gateway.getPlayerSeason(2030, 7)
+    expect(one.send.mock.calls[0][0]).toBe('/api/seasons/2030/player-form/7')
+  })
+
   it('reads who has opened the app', async () => {
     const visits = { coaches: [{ coachId: 'alex', lastSeen: '2030-04-01T09:00:00+00:00', visits: 2 }], unlinked: [] }
     const { send, gateway } = gatewayWith(ok(visits))

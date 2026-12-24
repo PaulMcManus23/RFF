@@ -23,6 +23,7 @@ export function ListsPage() {
           <TabsContent value='mine' className='mt-4'>
             <div className='grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]'>
               <ManageListCard
+                season={vm.season}
                 coach={vm.coach}
                 summary={vm.summary}
                 canChange={vm.canChange}
