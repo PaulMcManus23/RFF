@@ -114,4 +114,34 @@ public class AflStatsTests
         Assert.Equal(clock.GetUtcNow(), rounds[0].GetProperty("fetchedAt").GetDateTimeOffset());
         Assert.False(rounds[1].TryGetProperty("fetchedAt", out _));
     }
+
+    [Fact]
+    public async Task Members_see_last_years_form_until_a_round_is_loaded()
+    {
+        var season = TestSeason.Build();
+        season = season with { Coaches = [.. season.Coaches.Select(c => c.Id == "alex" ? c with { Email = "alex@example.com" } : c)] };
+        var store = new InMemoryPlayerStats();
+        var league = new LeagueService(new InMemorySeasonStore([season]), TimeProvider.System, Options.Create(new LeagueOptions()));
+        var functions = new StatsFunctions(league, new PlayerStatsService(league, new Feed().Stats(), store, TimeProvider.System), new StaticWebAppsSignIn());
+        PlayerGame Game(int goals) => new(1, "Test Player", "GEE", goals, 0, 20, 4, 0, 5);
+        var at = DateTimeOffset.UnixEpoch;
+        await store.SaveAsync(season.Year - 1, new(1, 9, at), [Game(2)], Ct);
+        await store.SaveAsync(season.Year - 1, new(2, 9, at), [], Ct);
+
+        Assert.Equal(403, Swa.Read(await functions.FormAsync(Swa.Request("stranger@example.com"), season.Year, Ct)).Status);
+        Assert.Equal(403, Swa.Read(await functions.PlayerSeasonAsync(Swa.Request("stranger@example.com"), season.Year, 1, Ct)).Status);
+
+        var (_, form) = Swa.Read(await functions.FormAsync(Swa.Request("alex@example.com"), season.Year, Ct));
+        Assert.Equal((season.Year - 1, 2), (form.GetProperty("year").GetInt32(), form.GetProperty("rounds").GetInt32()));
+        Assert.Equal(2, form.GetProperty("players")[0].GetProperty("total").GetProperty("goals").GetInt32());
+        Assert.False(form.GetProperty("players")[0].GetProperty("total").TryGetProperty("behinds", out _));
+
+        var (_, rounds) = Swa.Read(await functions.PlayerSeasonAsync(Swa.Request("alex@example.com"), season.Year, 1, Ct));
+        Assert.Equal(5, rounds.GetProperty("rounds")[0].GetProperty("stats").GetProperty("marks").GetInt32());
+        Assert.False(rounds.GetProperty("rounds")[1].TryGetProperty("stats", out _));
+
+        await store.SaveAsync(season.Year, new(0, 1, at), [Game(4)], Ct);
+        (_, form) = Swa.Read(await functions.FormAsync(Swa.Request("alex@example.com"), season.Year, Ct));
+        Assert.Equal((season.Year, 1), (form.GetProperty("year").GetInt32(), form.GetProperty("rounds").GetInt32()));
+    }
 }

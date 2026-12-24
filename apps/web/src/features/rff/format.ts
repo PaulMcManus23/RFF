@@ -8,6 +8,9 @@ const ordinals = ['1st', '2nd', '3rd']
 /** 1st, 2nd, 3rd, 4th … */
 export const ordinal = (i: number) => ordinals[i] ?? `${i + 1}th`
 
+/** 1 game, 2 games. */
+export const countOf = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
 /** A share as a percentage: 0.6 → 60%. */
 export const percent = (share: number) => `${Math.round(share * 100)}%`
 

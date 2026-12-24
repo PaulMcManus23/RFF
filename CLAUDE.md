@@ -69,6 +69,9 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - Admin, AFL players, "Player stats" loads them, one round a request (a season would outlast a request). Loading a round again replaces it, since the AFL corrects stats. Whoever may enter scores may load them.
   - `AflStats` (`Rff.Api`) reads finished home and away matches only, through `AflFeed`. The AFL's finals are never kept: the league doesn't need them. Match players to the pool on `aflId`, not name: the spellings differ.
   - The AFL's round numbers start at 0 (Opening Round); a league round's is `aflRoundOf`.
+- **Player form** (`features/rff/form`): points a game at every position, on the draft's player panel, the Available tab and a coach's list.
+  - The API adds up stats (`PlayerForm.Of`, `GET player-form`); the web app turns them into points with the season's `statPoints` (`lib/rff/player-form.ts`). Only games played count. It's last year's stats until this season has a round loaded. A player's season also compares with the year before that, when it's loaded.
+  - The fewest games to be ranked is each coach's choice, kept in their browser (`form-store.ts`). Players under it still show, sorted below the rest.
 - Rule variants are strategy maps, for example `scorers: Record<TeamScoring, LineupScorer>`, not `if` chains.
 - Rules are per-season settings (`season.settings`). Never hard-code them.
 

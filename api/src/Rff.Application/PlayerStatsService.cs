@@ -1,8 +1,10 @@
+using Rff.Domain.Players;
+
 namespace Rff.Application;
 
 /// <summary>
 /// Loads player stats from the AFL and keeps them, a round at a time: a whole season would take longer
-/// than a request may. Whoever may enter a season's scores may load its stats.
+/// than a request may. Whoever may enter a season's scores may load its stats; every league member may see form.
 /// </summary>
 public sealed class PlayerStatsService(LeagueService league, IAflStats afl, IPlayerStats store, TimeProvider clock)
 {
@@ -30,6 +32,32 @@ public sealed class PlayerStatsService(LeagueService league, IAflStats afl, IPla
         var stored = new StoredStats(round, fetched.Round.Finished, clock.GetUtcNow());
         await store.SaveAsync(year, stored, fetched.Games, cancellationToken);
         return Merge(fetched.Round, stored);
+    }
+
+    /// <summary>Every AFL player's form for a season: its own stats once a round is stored, last year's until then.</summary>
+    public async Task<PlayerForm> FormAsync(int year, LeagueUser user, CancellationToken cancellationToken)
+    {
+        await league.RequireMemberAsync(user, cancellationToken);
+        var (from, rounds) = await FormYearAsync(year, cancellationToken);
+        return PlayerForm.Of(
+            from,
+            rounds.Count,
+            await store.SeasonGamesAsync(from, null, cancellationToken),
+            await store.SeasonGamesAsync(from - 1, null, cancellationToken));
+    }
+
+    /// <summary>One player's season round by round, from the same year as <see cref="FormAsync"/>.</summary>
+    public async Task<PlayerSeason> PlayerSeasonAsync(int year, int aflId, LeagueUser user, CancellationToken cancellationToken)
+    {
+        await league.RequireMemberAsync(user, cancellationToken);
+        var (from, rounds) = await FormYearAsync(year, cancellationToken);
+        return PlayerSeason.Of(from, rounds.Select(r => r.Round), await store.SeasonGamesAsync(from, aflId, cancellationToken));
+    }
+
+    private async Task<(int Year, IReadOnlyList<StoredStats> Rounds)> FormYearAsync(int year, CancellationToken cancellationToken)
+    {
+        var rounds = await store.RoundsAsync(year, cancellationToken);
+        return rounds.Count > 0 ? (year, rounds) : (year - 1, await store.RoundsAsync(year - 1, cancellationToken));
     }
 
     private static StatRound Merge(AflRound round, StoredStats? stored) =>

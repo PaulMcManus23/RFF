@@ -1,5 +1,6 @@
 import type { ImportRow } from '@/lib/rff/afl-import'
 import type { LeaguePerson } from '@/lib/rff/people'
+import type { PlayerForm, PlayerSeason } from '@/lib/rff/player-form'
 import type { StatRound } from '@/lib/rff/player-stats'
 import type { PlannedPosition } from '@/lib/rff/planned-positions'
 import { fromJson } from '@/lib/rff/season-json'
@@ -122,6 +123,8 @@ export function createHttpGateway({
     fetchAflPlayers: (y) => call<ImportRow[]>('GET', season(y, '/players/afl')),
     getStatRounds: (y) => call<StatRound[]>('GET', season(y, '/player-stats')),
     loadStats: (y, round) => call<StatRound>('PUT', season(y, `/player-stats/${round}`)),
+    getPlayerForm: (y) => call<PlayerForm>('GET', season(y, '/player-form')),
+    getPlayerSeason: (y, aflId) => call<PlayerSeason>('GET', season(y, `/player-form/${aflId}`)),
     importPlayers: (y, rows) =>
       seasonCall('PUT', season(y, '/players'), { rows }),
     createSeason: (fromYear, input) =>

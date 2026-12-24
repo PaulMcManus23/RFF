@@ -7,6 +7,9 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PlayerName } from '../../components/player-name'
+import { FormControls } from '../../form/form-controls'
+import { FormFigures } from '../../form/form-figures'
+import { PlayerFormDialog } from '../../form/player-form-dialog'
 import { useAvailablePlayers } from '../use-available-players'
 
 type Props = { season: Season; delistedCount: number; onPickUp?: (p: PoolPlayer) => void }
@@ -36,6 +39,9 @@ export function AvailablePlayersCard({ season, delistedCount, onPickUp }: Props)
             </SelectContent>
           </Select>
         </div>
+        <div className='w-full empty:hidden'>
+          <FormControls form={vm.form} />
+        </div>
       </CardHeader>
       <CardContent className='max-h-[32rem] overflow-auto'>
         <Table>
@@ -49,7 +55,10 @@ export function AvailablePlayersCard({ season, delistedCount, onPickUp }: Props)
           <TableBody>
             {vm.shown.map((p) => (
               <TableRow key={`${p.player}|${p.club}`}>
-                <TableCell className='font-medium'><PlayerName name={p.player} href={vm.profileUrl(p)} /></TableCell>
+                <TableCell className='font-medium'>
+                  <PlayerName name={p.player} href={vm.profileUrl(p)} />
+                  <FormFigures row={vm.form.of(p)} className='mt-1 font-normal' />
+                </TableCell>
                 <TableCell className='text-muted-foreground'>{p.club}</TableCell>
                 {onPickUp && (
                   <TableCell className='text-end'>
@@ -64,6 +73,7 @@ export function AvailablePlayersCard({ season, delistedCount, onPickUp }: Props)
         </Table>
         {vm.hidden > 0 && <p className='pt-3 text-center text-xs text-muted-foreground'>{vm.hidden} more. Search to narrow it down.</p>}
       </CardContent>
+      <PlayerFormDialog info={vm.form.dialog} />
     </Card>
   )
 }

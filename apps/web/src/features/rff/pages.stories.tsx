@@ -198,6 +198,33 @@ export const DraftPickDialog: Story = {
     await userEvent.click(first)
   },
 }
+export const DraftByForm: Story = {
+  name: 'Draft sorted by form',
+  parameters: { path: '/draft', season: demoDraftSeason(13) },
+  render: () => <DraftPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Best first: tackler' }))
+  },
+}
+export const DraftPlayerFormDialog: Story = {
+  name: 'Player form dialog',
+  parameters: { path: '/draft', season: demoDraftSeason(13) },
+  render: () => <DraftPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Best first: tackler' }))
+    const [first] = await canvas.findAllByRole('button', { name: /'s season/ })
+    await userEvent.click(first)
+  },
+}
+export const ListsAvailable: Story = {
+  name: 'Lists available',
+  parameters: { path: '/lists' },
+  render: () => <ListsPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Available' }))
+    await userEvent.click(await canvas.findByRole('button', { name: 'Best first: ruck' }))
+  },
+}
 export const DraftResetDialog: Story = {
   name: 'Draft reset dialog',
   parameters: { path: '/draft', season: demoDraftSeason(13) },

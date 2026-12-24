@@ -4,6 +4,7 @@ import { STANDARD_STAT_POINTS, statPointsFor } from '@/lib/rff/stat-scoring'
 import { ladder, matchResult } from '@/lib/rff/compute'
 import { applyListChange, availablePlayers } from '@/lib/rff/list-rules'
 import { createPreviewGateway } from '@/lib/league/preview-gateway'
+import { demoForm, demoPlayerSeason } from './demo-form'
 import type { StatRound } from '@/lib/rff/player-stats'
 import type { Coach, ListEntry, Match, Round, Season, Slot, SlotCode, StatLine } from '@/lib/rff/types'
 
@@ -216,6 +217,7 @@ export function createDemoGateway(
   { years }: { years?: number[] } = {}
 ) {
   const main = overrides.season ?? demoSeason.season
+  const formYear = (year: number) => (overrides.status === 'setup' || overrides.status === 'drafting' ? year - 1 : year)
   return createPreviewGateway({
     load: async (year) =>
       year === main
@@ -226,6 +228,11 @@ export function createDemoGateway(
     now: () => new Date('2026-08-20T10:00:00Z'),
     aflPlayers: async () => demoAflPlayers,
     statRounds: async () => demoStatRounds,
+    // Before the season there's only last year's form.
+    form: {
+      all: (year) => demoForm(formYear(year), pool),
+      one: (year, aflId) => demoPlayerSeason(formYear(year), aflId),
+    },
     visits: {
       coaches: [{ coachId: 'alex', lastSeen: '2026-08-20T09:30:00Z', visits: 14 }],
       unlinked: [{ email: 'someone@example.com', lastSeen: '2026-08-12T09:30:00Z', visits: 1 }],

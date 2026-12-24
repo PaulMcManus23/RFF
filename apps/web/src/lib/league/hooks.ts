@@ -104,6 +104,27 @@ export function useFetchAflPlayers(year: number) {
   return useMutation({ mutationFn: () => gateway.fetchAflPlayers(year) })
 }
 
+const FORM_KEY = ['player-form'] as const
+
+/** How every AFL player has gone. It only changes when someone loads stats. */
+export function useFormData(year: number) {
+  const gateway = useLeagueGateway()
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- one gateway per app
+  const query = useQuery({ queryKey: [...FORM_KEY, year], queryFn: () => gateway.getPlayerForm(year), staleTime: 5 * 60_000 })
+  return { data: query.data, error: query.error }
+}
+
+/** One player's season, round by round. Not asked for without their AFL id. */
+export function usePlayerSeason(year: number, aflId: number | undefined) {
+  const gateway = useLeagueGateway()
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- one gateway per app
+  const query = useQuery({
+    queryKey: [...FORM_KEY, year, aflId ?? 0],
+    queryFn: aflId === undefined ? skipToken : () => gateway.getPlayerSeason(year, aflId),
+  })
+  return { data: query.data, error: query.error }
+}
+
 /** The AFL's rounds and which have player stats stored, and loading one. */
 export function useStatRounds(year: number) {
   const gateway = useLeagueGateway()
@@ -113,8 +134,10 @@ export function useStatRounds(year: number) {
   const query = useQuery({ queryKey, queryFn: () => gateway.getStatRounds(year) })
   const load = useMutation({
     mutationFn: (round: number) => gateway.loadStats(year, round),
-    onSuccess: (loaded) =>
-      qc.setQueryData<StatRound[]>(queryKey, (all) => all?.map((r) => (r.round === loaded.round ? loaded : r))),
+    onSuccess: (loaded) => {
+      qc.setQueryData<StatRound[]>(queryKey, (all) => all?.map((r) => (r.round === loaded.round ? loaded : r)))
+      void qc.invalidateQueries({ queryKey: FORM_KEY })
+    },
   })
   return { data: query.data, isLoading: query.isLoading, error: query.error, load }
 }

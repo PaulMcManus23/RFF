@@ -33,6 +33,9 @@ public interface IPlayerStats
 
     Task<IReadOnlyList<PlayerGame>> GamesAsync(int year, int round, CancellationToken cancellationToken);
 
+    /// <summary>A season's games, for one player or everyone.</summary>
+    Task<IReadOnlyList<RoundGame>> SeasonGamesAsync(int year, int? aflId, CancellationToken cancellationToken);
+
     /// <summary>Replaces what's stored for the round: the AFL corrects stats after a match.</summary>
     /// <exception cref="ConflictException">Someone else is saving the same round.</exception>
     Task SaveAsync(int year, StoredStats stored, IReadOnlyList<PlayerGame> games, CancellationToken cancellationToken);
@@ -57,6 +60,15 @@ public sealed class InMemoryPlayerStats : IPlayerStats
         lock (gate)
         {
             return Task.FromResult(rounds.TryGetValue((year, round), out var found) ? found.Games : []);
+        }
+    }
+
+    public Task<IReadOnlyList<RoundGame>> SeasonGamesAsync(int year, int? aflId, CancellationToken cancellationToken)
+    {
+        lock (gate)
+        {
+            return Task.FromResult<IReadOnlyList<RoundGame>>(
+                [.. rounds.Where(r => r.Key.Year == year).SelectMany(r => r.Value.Games.Where(g => aflId is null || g.AflId == aflId).Select(g => new RoundGame(r.Key.Round, g)))]);
         }
     }
 
