@@ -69,6 +69,7 @@ export function usePersonalView(
       tags: positions.map((position) => ({
         code: position as WishTag,
         name: positionLabel[position],
+        tip: `Could play ${positionLabel[position].toLowerCase()}`,
         on: tagged.includes(position),
         toggle: () => update((l) => togglePosition(l, p, position)),
       })),
@@ -80,6 +81,7 @@ export function usePersonalView(
     const smokie = {
       code: 'S' as const,
       name: 'Smokie',
+      tip: 'Smokie: a long shot worth a look',
       on: !!w.smokie,
       toggle: () => update((l) => toggleSmokie(l, w)),
     }
@@ -88,6 +90,7 @@ export function usePersonalView(
   const filterToggle = (code: WishTag, name: string) => ({
     code,
     name,
+    tip: name,
     on: filter.includes(code),
     toggle: () =>
       setFilter(

@@ -122,6 +122,16 @@ export const DraftWishListFiltered: Story = {
     await userEvent.click(await screen.findByRole('button', { name: 'Show forward options' }))
   },
 }
+/** Pointing at a tag says what it means. */
+export const DraftTagTooltip: Story = {
+  ...DraftPersonal,
+  name: 'Tag tooltip',
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
+    const [first] = await screen.findAllByRole('button', { name: 'Smokie' })
+    await userEvent.hover(first)
+  },
+}
 /** Their own players, with the positions each could fill and a note. */
 export const DraftMyPlayers: Story = {
   ...DraftPersonal,
