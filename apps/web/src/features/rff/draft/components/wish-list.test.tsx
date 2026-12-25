@@ -22,6 +22,9 @@ function Harness() {
         onChoose={() => {}}
         wishes={{
           summary: '',
+          filters: [],
+          clearFilter: null,
+          noMatches: null,
           isWished: () => true,
           toggle: () => {},
           move: (key, to) =>
@@ -33,6 +36,7 @@ function Harness() {
             note: '',
             detail: 'Available',
             setNote: () => {},
+            tags: [],
             remove: () => {},
             rank: i + 1,
           })),

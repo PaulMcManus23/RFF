@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import {
   closestCenter,
   DndContext,
@@ -15,15 +14,15 @@ import {
 } from '@dnd-kit/sortable'
 import { GripVertical, UserPlus, X } from 'lucide-react'
 import type { PoolPlayer } from '@/lib/rff/list-rules'
-import { NOTE_LENGTH } from '@/lib/rff/wish-list'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import type {
   AvailableWish,
   PersonalView,
   TakenWish,
 } from '../use-personal-view'
+import { PlayerJotting } from './player-jotting'
+import { PositionToggles } from './position-toggles'
 
 type Props = {
   wishes: PersonalView['wishes']
@@ -51,8 +50,32 @@ export function WishList({ wishes, canPick, onChoose }: Props) {
         <p className='text-sm text-muted-foreground'>
           {wishes.summary} Saved in this browser only.
         </p>
+        {wishes.filters.length > 0 && (
+          <div className='flex items-center gap-2 pt-2 text-sm text-muted-foreground'>
+            Show
+            <PositionToggles
+              label='Filter your wish list by position'
+              toggles={wishes.filters}
+            />
+            {wishes.clearFilter && (
+              <Button
+                variant='ghost'
+                size='sm'
+                className='h-7'
+                onClick={wishes.clearFilter}
+              >
+                Clear
+              </Button>
+            )}
+          </div>
+        )}
       </div>
       <div className='min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pb-3'>
+        {wishes.noMatches && (
+          <p className='py-2 text-sm text-muted-foreground'>
+            {wishes.noMatches}
+          </p>
+        )}
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
@@ -99,12 +122,12 @@ export function WishList({ wishes, canPick, onChoose }: Props) {
             </h3>
             <ul className='divide-y'>
               {wishes.taken.map((w) => (
-                <li
-                  key={w.key}
-                  className='flex items-center gap-2 py-1.5 ps-16'
-                >
-                  <WishDetail wish={w} taken />
-                  <RemoveWish wish={w} />
+                <li key={w.key} className='py-1.5 ps-16'>
+                  <div className='flex items-center gap-2'>
+                    <WishDetail wish={w} taken />
+                    <RemoveWish wish={w} />
+                  </div>
+                  <PlayerJotting jotting={w} />
                 </li>
               ))}
             </ul>
@@ -138,36 +161,39 @@ function AvailableRow({
         transition,
       }}
       className={cn(
-        'flex items-center gap-2 bg-background py-1.5',
+        'bg-background py-1.5',
         isDragging && 'relative z-10 rounded-md shadow-lg ring-1 ring-primary'
       )}
     >
-      <button
-        type='button'
-        ref={setActivatorNodeRef}
-        {...attributes}
-        {...listeners}
-        data-dragging={isDragging}
-        aria-label={`Move ${wish.player}`}
-        // touch-none: a finger on the handle drags the player instead of scrolling the list.
-        className='flex h-10 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground hover:text-foreground active:cursor-grabbing'
-      >
-        <GripVertical className='size-4' />
-      </button>
-      <span className='w-5 shrink-0 text-end text-sm text-muted-foreground tabular-nums'>
-        {wish.rank}
-      </span>
-      <WishDetail wish={wish} />
-      {canPick && (
-        <Button
-          size='sm'
-          onClick={() => onChoose(wish.pick)}
-          aria-label={`Draft ${wish.player} from your wish list`}
+      <div className='flex items-center gap-2'>
+        <button
+          type='button'
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          data-dragging={isDragging}
+          aria-label={`Move ${wish.player}`}
+          // touch-none: a finger on the handle drags the player instead of scrolling the list.
+          className='flex h-10 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground hover:text-foreground active:cursor-grabbing'
         >
-          <UserPlus /> Draft
-        </Button>
-      )}
-      <RemoveWish wish={wish} />
+          <GripVertical className='size-4' />
+        </button>
+        <span className='w-5 shrink-0 text-end text-sm text-muted-foreground tabular-nums'>
+          {wish.rank}
+        </span>
+        <WishDetail wish={wish} />
+        {canPick && (
+          <Button
+            size='sm'
+            onClick={() => onChoose(wish.pick)}
+            aria-label={`Draft ${wish.player} from your wish list`}
+          >
+            <UserPlus /> Draft
+          </Button>
+        )}
+        <RemoveWish wish={wish} />
+      </div>
+      <PlayerJotting jotting={wish} className='ps-16' />
     </li>
   )
 }
@@ -186,7 +212,6 @@ function RemoveWish({ wish }: { wish: TakenWish }) {
   )
 }
 
-/** The player and the coach's note: text until it's pressed, then a box to type in. */
 function WishDetail({
   wish,
   taken = false,
@@ -194,7 +219,6 @@ function WishDetail({
   wish: TakenWish
   taken?: boolean
 }) {
-  const [editing, setEditing] = useState(false)
   return (
     <div className='min-w-0 flex-1'>
       <div
@@ -206,37 +230,6 @@ function WishDetail({
         {wish.player}
       </div>
       <div className='text-xs text-muted-foreground'>{wish.detail}</div>
-      {editing ? (
-        <Input
-          autoFocus
-          value={wish.note}
-          onChange={(e) => wish.setNote(e.target.value)}
-          onBlur={() => setEditing(false)}
-          onKeyDown={(e) =>
-            (e.key === 'Enter' || e.key === 'Escape') && setEditing(false)
-          }
-          maxLength={NOTE_LENGTH}
-          placeholder='Add a note'
-          aria-label={`Note on ${wish.player}`}
-          className='mt-1 h-8'
-        />
-      ) : (
-        <button
-          type='button'
-          onClick={() => setEditing(true)}
-          aria-label={
-            wish.note
-              ? `Edit note on ${wish.player}: ${wish.note}`
-              : `Add a note on ${wish.player}`
-          }
-          className={cn(
-            'block max-w-full rounded-sm py-0.5 text-start text-xs break-words hover:underline',
-            !wish.note && 'text-primary'
-          )}
-        >
-          {wish.note || 'Add note'}
-        </button>
-      )}
     </div>
   )
 }

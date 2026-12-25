@@ -9,8 +9,10 @@ import { planCoverage, teamPositions } from '@/lib/rff/planned-positions'
 import type { Season, SlotCode } from '@/lib/rff/types'
 import {
   isWished,
+  jottingOn,
   moveWish,
   noteWish,
+  togglePosition,
   toggleWish,
   wishAvailability,
   type Wish,
@@ -64,6 +66,8 @@ export function usePersonalView(
 ) {
   const [open, setOpen] = useState(false)
   const drawers = useDrawers()
+  /** Positions the wish list is narrowed to (none: everyone). */
+  const [filter, setFilter] = useState<SlotCode[]>([])
   const coaching = !!season?.coaches.some((c) => c.id === coachId)
   const plan = usePlannedPositions(
     season?.season,
@@ -85,11 +89,31 @@ export function usePersonalView(
   const saving = plan.save.isPending ? playerKey(plan.save.variables) : null
   const wishes = wishAvailability(season, list)
   const available = wishes.filter((w) => !w.takenBy)
+  const startingPositions = teamPositions(season).filter(
+    (p) => !p.startsWith('E')
+  )
+  /** Tagged with any of the filter's positions. */
+  const shown = (w: Wish) =>
+    !filter.length || !!w.positions?.some((p) => filter.includes(p))
+  /** A coach's note on a player, and the positions they could fill. The same in both tabs. */
+  const jotting = (p: PoolPlayer) => {
+    const { note, positions = [] } = jottingOn(list, p)
+    return {
+      player: p.player,
+      note,
+      setNote: (text: string) => update((l) => noteWish(l, p, text)),
+      tags: startingPositions.map((position) => ({
+        position,
+        name: positionLabel[position],
+        on: positions.includes(position),
+        toggle: () => update((l) => togglePosition(l, p, position)),
+      })),
+    }
+  }
   const item = (w: (typeof wishes)[number]) => ({
     key: playerKey(w),
     pick: { player: w.player, club: w.club },
-    player: w.player,
-    note: w.note,
+    ...jotting(w),
     detail: [
       w.club,
       w.takenBy === null
@@ -100,7 +124,6 @@ export function usePersonalView(
     ]
       .filter(Boolean)
       .join(' · '),
-    setNote: (note: string) => update((l) => noteWish(l, w, note)),
     remove: () => update((l) => toggleWish(l, w)),
   })
 
@@ -131,7 +154,7 @@ export function usePersonalView(
       ],
       players: mine.map((p) => ({
         key: playerKey(p),
-        player: p.player,
+        ...jotting(p),
         detail: `${p.club ?? 'No club'}, round ${p.round}`,
         value: positionOf(p) ?? NO_PLAN,
         saving: saving === playerKey(p),
@@ -163,16 +186,37 @@ export function usePersonalView(
     },
 
     wishes: {
-      summary: list.length
-        ? `${available.length} of ${list.length} still available.`
+      summary: wishes.length
+        ? `${available.length} of ${wishes.length} still available.`
         : 'Star players in the list to add them.',
       isWished: (p: PoolPlayer) => isWished(list, p),
       toggle: (p: PoolPlayer) => update((l) => toggleWish(l, p)),
-      /** Who's left, best first. Moving one skips over players already taken. */
-      available: available.map((w, i) => ({
-        ...item(w),
-        rank: i + 1,
-      })),
+      filters: wishes.length
+        ? startingPositions.map((position) => ({
+            position,
+            name: `Show ${positionLabel[position].toLowerCase()} options`,
+            on: filter.includes(position),
+            toggle: () =>
+              setFilter(
+                filter.includes(position)
+                  ? filter.filter((p) => p !== position)
+                  : [...filter, position]
+              ),
+          }))
+        : [],
+      clearFilter: filter.length ? () => setFilter([]) : null,
+      noMatches:
+        wishes.length && !wishes.some(shown)
+          ? `Nobody on your wish list is tagged ${filter.join(' or ')}.`
+          : null,
+      /**
+       * Who's left, best first, numbered by their place in the whole list. Moving one skips over
+       * players already taken or filtered out.
+       */
+      available: available
+        .map((w, i) => ({ wish: w, rank: i + 1 }))
+        .filter((x) => shown(x.wish))
+        .map((x) => ({ ...item(x.wish), rank: x.rank })),
       /** Puts one player where another one is, by their keys. */
       move: (key: string, toKey: string) => {
         const from = available.find((w) => playerKey(w) === key)
@@ -180,11 +224,16 @@ export function usePersonalView(
         if (from && to) update((l) => moveWish(l, from, to))
       },
       /** They keep their place in the list, so an undone pick puts them back where they were. */
-      taken: wishes.filter((w) => w.takenBy).map(item),
+      taken: wishes.filter((w) => w.takenBy && shown(w)).map(item),
     },
   }
 }
 
 export type PersonalView = NonNullable<ReturnType<typeof usePersonalView>>
+export type Jotting = Pick<
+  PersonalView['positions']['players'][number],
+  'player' | 'note' | 'setNote' | 'tags'
+>
+export type PositionToggle = Jotting['tags'][number]
 export type TakenWish = PersonalView['wishes']['taken'][number]
 export type AvailableWish = PersonalView['wishes']['available'][number]

@@ -5,7 +5,7 @@ import { expect, screen, waitFor } from 'storybook/test'
 import { useDraftDrawerStore } from '@/stores/draft-drawer-store'
 import { useLiveStore } from '@/stores/live-store'
 import { useWishListStore, wishListKey } from '@/stores/wish-list-store'
-import type { Season } from '@/lib/rff/types'
+import type { Season, SlotCode } from '@/lib/rff/types'
 import { DraftPage } from '.'
 import { SpectatorPage } from './spectator'
 
@@ -62,14 +62,20 @@ export const DraftResetDialog: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Reset draft' }))
   },
 }
-const wishFor = (season: Season, picks: [index: number, note: string][]) =>
+const wishFor = (season: Season, picks: [index: number, note: string, positions?: SlotCode[]][]) =>
   useWishListStore.setState({
     lists: {
-      [wishListKey(season.season, 'alex')]: picks.map(([i, note]) => ({ ...season.players[i], note })),
+      [wishListKey(season.season, 'alex')]: picks.map(([i, note, positions]) => ({ ...season.players[i], note, positions })),
     },
   })
 const personalWishes = () =>
-  wishFor(demoDraftSeason(16), [[3, 'Best tackler going'], [40, 'Wait for round 3 if he slides'], [0, ''], [25, ''], [31, 'Ruck cover']])
+  wishFor(demoDraftSeason(16), [
+    [3, 'Best tackler going', ['M', 'T']],
+    [40, 'Wait for round 3 if he slides', ['F']],
+    [0, ''],
+    [25, '', ['F', 'M', 'T']],
+    [31, 'Ruck cover', ['R']],
+  ])
 /** Alex is on the clock: a wish list with some players gone, and positions planned. */
 export const DraftPersonal: Story = {
   name: 'Personal view',
@@ -98,6 +104,37 @@ export const DraftPersonalBeforeItOpens: Story = {
   render: () => <DraftPage />,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
+  },
+}
+/** The wish list narrowed to players tagged as forwards. */
+export const DraftWishListFiltered: Story = {
+  ...DraftPersonal,
+  name: 'Wish list by position',
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Show forward options' }))
+  },
+}
+/** Their own players, each with a planned position, positions they could fill and a note. */
+export const DraftMyPlayers: Story = {
+  ...DraftPersonal,
+  name: 'My players',
+  beforeEach: () => {
+    useDraftDrawerStore.setState({ sides: { wishes: 'right', players: 'right' } })
+    const season = demoDraftSeason(16)
+    const [first, second] = season.lists.alex
+    useWishListStore.setState({
+      lists: {
+        [wishListKey(season.season, 'alex')]: [
+          { player: first.player, club: first.club, note: 'Goes forward when rested', positions: ['F', 'M'] },
+          { player: second.player, club: second.club, note: '', positions: ['T'], wished: false },
+        ],
+      },
+    })
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
+    await userEvent.click(await screen.findByRole('tab', { name: 'My players' }))
   },
 }
 /** The wish list pinned left and the players right, with the sidebar and header out of the way. */

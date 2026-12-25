@@ -2,7 +2,10 @@ import { demoDraftSeason } from '@/test-fixtures/demo-draft'
 import { describe, expect, it } from 'vitest'
 import {
   moveWish,
+  isWished,
+  jottingOn,
   noteWish,
+  togglePosition,
   toggleWish,
   wishAvailability,
   type Wish,
@@ -27,6 +30,28 @@ describe('wish list', () => {
     expect(moved[1].note).toBe('Kicks goals')
     expect(names(moveWish(list, a, b))).toBe('BAC')
     expect(moveWish(list, a, a)).toBe(list)
+  })
+
+  it('tags a player with any number of positions, on the list or not', () => {
+    const season = demoDraftSeason(1)
+    let tagged = togglePosition(list, b, 'F')
+    tagged = togglePosition(tagged, b, 'M')
+    expect(jottingOn(tagged, b).positions).toEqual(['F', 'M'])
+    expect(jottingOn(togglePosition(tagged, b, 'F'), b).positions).toEqual(['M'])
+
+    const other = togglePosition(tagged, { player: 'D', club: null }, 'R')
+    expect(isWished(other, { player: 'D', club: null })).toBe(false)
+    expect(names(wishAvailability(season, other))).toBe('ABC')
+  })
+
+  it('keeps a note and positions when a player comes off the list', () => {
+    const jotted = togglePosition(noteWish(list, b, 'Quick'), b, 'T')
+    const off = toggleWish(jotted, b)
+    expect(isWished(off, b)).toBe(false)
+    expect(jottingOn(off, b)).toMatchObject({ note: 'Quick', positions: ['T'] })
+    const back = toggleWish(off, b)
+    expect(names(back)).toBe('ACB')
+    expect(back[2]).toEqual({ ...b, note: 'Quick', positions: ['T'] })
   })
 
   it('says who has taken a player', () => {

@@ -214,6 +214,38 @@ describe('useDraftPage', () => {
       expect(cell().planned).toBeUndefined()
     })
 
+    it('filters the wish list by the positions players are tagged with', async () => {
+      const { result, act } = await render()
+      const wishes = () => ready(result.current).personal!.wishes
+      expect(wishes().filters).toEqual([])
+      const three = availablePlayers(ready(result.current).season).slice(0, 3)
+      for (const p of three) await act(() => wishes().toggle(p))
+      await act(() => wishes().available[1].tags[0].toggle())
+      await act(() => wishes().available[2].tags[3].toggle())
+      const ranks = () => wishes().available.map((w) => w.rank)
+      const filter = (i: number) => act(() => wishes().filters[i].toggle())
+
+      await filter(0)
+      expect(ranks()).toEqual([2])
+      await filter(3)
+      expect(ranks()).toEqual([2, 3])
+      // Moving within what's shown moves them in the whole list.
+      await act(() =>
+        wishes().move(wishes().available[1].key, wishes().available[0].key)
+      )
+      expect(wishes().available.map((w) => w.player)).toEqual([
+        three[2].player,
+        three[1].player,
+      ])
+      await act(() => wishes().clearFilter!())
+      expect(ranks()).toEqual([1, 2, 3])
+      expect(wishes().available[0].player).toBe(three[0].player)
+
+      await filter(1)
+      expect(ranks()).toEqual([])
+      expect(wishes().noMatches).toBe('Nobody on your wish list is tagged M.')
+    })
+
     it('keeps a wish list in the browser and drafts from it', async () => {
       const { result, act } = await render()
       const wishes = () => ready(result.current).personal!.wishes
@@ -224,6 +256,7 @@ describe('useDraftPage', () => {
         wishes().move(wishes().available[1].key, wishes().available[0].key)
       )
       await act(() => wishes().available[0].setNote('Must have'))
+      await act(() => wishes().available[0].tags[1].toggle())
       expect(wishes().available.map((w) => w.player)).toEqual([
         second.player,
         first.player,
@@ -244,6 +277,16 @@ describe('useDraftPage', () => {
       })
       expect(wishes().taken[0].detail).toContain('On your list')
       expect(wishes().taken[0].note).toBe('Must have')
+      // The note and tags follow a player from the wish list to My players.
+      const mine = () => ready(result.current).personal!.positions.players[0]
+      expect(mine()).toMatchObject({ player: second.player, note: 'Must have' })
+      const on = () => mine().tags.filter((t) => t.on).map((t) => t.position)
+      expect(mine().tags.map((t) => t.position)).toEqual(['F', 'M', 'T', 'R'])
+      expect(on()).toEqual(['M'])
+      await act(() => mine().tags[0].toggle())
+      expect(on()).toEqual(['F', 'M'])
+      await act(() => mine().tags[1].toggle())
+      expect(on()).toEqual(['F'])
       expect(wishes().summary).toBe('1 of 2 still available.')
       // Billie's pick now: an admin could make it, but not from their own wish list.
       expect(ready(result.current).canPickWish).toBe(false)
