@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLiveStore } from '@/stores/live-store'
-import type { StatRound } from '@/lib/rff/player-stats'
+import type { RoundStats, StatRound } from '@/lib/rff/player-stats'
 import type { PlannedPosition } from '@/lib/rff/planned-positions'
 import type { Season } from '@/lib/rff/types'
 import type { LeagueGateway } from './gateway'
@@ -123,6 +123,22 @@ export function usePlayerSeason(year: number, aflId: number | undefined) {
     queryFn: aflId === undefined ? skipToken : () => gateway.getPlayerSeason(year, aflId),
   })
   return { data: query.data, error: query.error }
+}
+
+/** Fetches an AFL round's latest stats and reads them back, for entering or checking scores. */
+export function useFetchRoundStats(year: number) {
+  const gateway = useLeagueGateway()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (aflRound: number): Promise<RoundStats> => {
+      const round = await gateway.loadStats(year, aflRound)
+      return { round, games: await gateway.getRoundGames(year, aflRound) }
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['stat-rounds', year] })
+      void qc.invalidateQueries({ queryKey: FORM_KEY })
+    },
+  })
 }
 
 /** The AFL's rounds and which have player stats stored, and loading one. */

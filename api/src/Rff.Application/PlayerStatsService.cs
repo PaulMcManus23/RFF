@@ -34,6 +34,13 @@ public sealed class PlayerStatsService(LeagueService league, IAflStats afl, IPla
         return Merge(fetched.Round, stored);
     }
 
+    /// <summary>What's stored for an AFL round, to fill in scores or check them.</summary>
+    public async Task<IReadOnlyList<PlayerGame>> GamesAsync(int year, int round, LeagueUser user, CancellationToken cancellationToken)
+    {
+        await league.RequireScorerAsync(year, user, cancellationToken);
+        return await store.GamesAsync(year, round, cancellationToken);
+    }
+
     /// <summary>Every AFL player's form for a season: its own stats once a round is stored, last year's until then.</summary>
     public async Task<PlayerForm> FormAsync(int year, LeagueUser user, CancellationToken cancellationToken)
     {

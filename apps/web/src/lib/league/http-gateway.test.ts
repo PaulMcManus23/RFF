@@ -60,6 +60,13 @@ describe('http gateway', () => {
     expect(init?.method).toBe('PUT')
   })
 
+  it("reads a round's player games", async () => {
+    const { send, gateway } = gatewayWith(ok([]))
+    await gateway.getRoundGames(2030, 0)
+    expect(send.mock.calls[0][0]).toBe('/api/seasons/2030/player-stats/0')
+    expect(send.mock.calls[0][1]?.method).toBe('GET')
+  })
+
   it("reads players' form", async () => {
     const { send, gateway } = gatewayWith(ok({ year: 2029, rounds: 0, players: [] }))
     await gateway.getPlayerForm(2030)

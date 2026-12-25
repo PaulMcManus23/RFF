@@ -8,7 +8,7 @@ import type { SubmitLineup } from '@/lib/rff/lineup-rules'
 import type { ListChange } from '@/lib/rff/list-rules'
 import type { LeaguePerson } from '@/lib/rff/people'
 import type { PlayerForm, PlayerSeason } from '@/lib/rff/player-form'
-import type { StatRound } from '@/lib/rff/player-stats'
+import type { PlayerGame, StatRound } from '@/lib/rff/player-stats'
 import type { PlannedPosition } from '@/lib/rff/planned-positions'
 import type {
   CoachPatch,
@@ -94,6 +94,8 @@ export interface LeagueGateway {
   getStatRounds(year: number): Promise<StatRound[]>
   /** Fetches a round's player stats from the AFL and stores them, replacing any already there. */
   loadStats(year: number, round: number): Promise<StatRound>
+  /** The player games stored for an AFL round. */
+  getRoundGames(year: number, aflRound: number): Promise<PlayerGame[]>
   /** How every AFL player has gone: this season, or last year until a round is loaded. */
   getPlayerForm(year: number): Promise<PlayerForm>
   /** One player's season round by round, from the same year as their form. */

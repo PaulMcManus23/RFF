@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
-import { demoByeSeason, demoStatsSeason } from '@/test-fixtures/demo-season'
+import { createDemoGateway, demoByeSeason, demoStatsSeason } from '@/test-fixtures/demo-season'
 import { renderWithLeague } from '@/test-utils/league'
+import { useAuthStore } from '@/stores/auth-store'
 import { useScoreEntry } from './use-score-entry'
 
 const ready = (vm: ReturnType<typeof useScoreEntry>) => {
@@ -50,5 +51,99 @@ describe('a bye', () => {
     const match = (await gateway.getSeason(2026)).rounds.find((r) => r.round === 21)!.matches[mi]
     expect(match).toMatchObject({ away: null, awayLineup: [] })
     expect(match.homeLineup[0].points).toBe(17)
+  })
+})
+
+describe("the AFL's stats", () => {
+  const open = async (gateway = createDemoGateway(demoStatsSeason())) => {
+    const { result } = await renderWithLeague(useScoreEntry, { gateway })
+    await expect.poll(() => result.current.ready).toBe(true)
+    const slots = () => ready(result.current).matches.flatMap((m) => [m.home, ...(m.away ? [m.away] : [])]).flatMap((s) => s.slots)
+    return { vm: () => ready(result.current), slots, gateway }
+  }
+
+  it('fills blank scores, keeps the ones entered, and saves nothing until asked', async () => {
+    const { vm, slots, gateway } = await open()
+    const entered = slots().filter((s) => s.points !== '')
+    await act(() => vm().fetch())
+
+    expect(vm().afl!.headline).toMatch(/^\d+ scores filled in from the AFL/)
+    expect(vm().afl!.detail).toContain('AFL Round 21: 8 of 9 matches finished')
+    for (const before of entered) expect(slots().find((s) => s.key === before.key)!.points).toBe(before.points)
+    expect(slots().filter((s) => s.note?.text === 'Match not finished').every((s) => s.points === '' || !s.useAfl)).toBe(true)
+    const saved = async () => (await gateway.getSeason(2026)).rounds.find((r) => r.round === 21)!.matches.flatMap((m) => m.homeLineup).filter((s) => s.points !== null).length
+    const before = await saved()
+    await act(() => vm().save())
+    expect(await saved()).toBeGreaterThan(before)
+    expect(vm().afl!.headline).not.toContain('filled in')
+  })
+
+  it("swaps in the AFL's score only when chosen", async () => {
+    const { vm, slots } = await open()
+    await act(() => vm().fetch())
+    const different = slots().find((s) => s.useAfl && s.note?.warn && s.note.text !== "AFL: didn't play")!
+    await act(() => different.useAfl!())
+    const after = slots().find((s) => s.key === different.key)!
+    expect(`AFL: ${after.points}`).toBe(different.note!.text)
+    expect(after.note).toBeNull()
+  })
+
+  it('only compares a locked round', async () => {
+    const { vm, slots } = await open(createDemoGateway())
+    await act(() => vm().selectRound('20'))
+    expect(vm().fetchLabel).toBe('Compare with AFL')
+    const before = slots().map((s) => s.points)
+    await act(() => vm().fetch())
+    expect(vm().afl!.headline).toMatch(/differ from the AFL\.$/)
+    expect(slots().map((s) => s.points)).toEqual(before)
+    expect(slots().every((s) => !s.useAfl && !s.menu)).toBe(true)
+    expect(vm().canSave).toBe(false)
+  })
+
+  it('drops an answer for a round no longer shown', async () => {
+    let answer = () => {}
+    const demo = createDemoGateway(demoStatsSeason())
+    const { vm } = await open({ ...demo, loadStats: async (y, r) => (await new Promise<void>((done) => (answer = done)), demo.loadStats(y, r)) })
+    let fetching = Promise.resolve()
+    await act(async () => void (fetching = vm().fetch()))
+    await act(() => vm().selectRound('20'))
+    await act(async () => (answer(), await fetching))
+    await vi.waitFor(() => expect(vm().fetching).toBe(false))
+    expect(vm().afl).toBeNull()
+    expect(vm().canSave).toBe(false)
+  })
+})
+
+describe('ruling that a player did not play', () => {
+  beforeEach(() => useAuthStore.setState({ session: { coachId: 'alex', name: 'Alex', isAdmin: true, token: 't' } }))
+  afterEach(() => useAuthStore.setState({ session: null }))
+
+  it('is undone without leaving a change to save', async () => {
+    const { result } = await renderWithLeague(useScoreEntry)
+    await expect.poll(() => result.current.ready).toBe(true)
+    const slot = () => ready(result.current).matches[0].home.slots[0]
+    await act(() => slot().menu!.toggleDnp())
+    expect(slot()).toMatchObject({ dnp: true, menu: { rule: 'Undo did not play' } })
+    expect(ready(result.current).saveLabel).toBe('Save 1')
+    await act(() => slot().menu!.toggleDnp())
+    expect(slot().dnp).toBe(false)
+    expect(ready(result.current).canSave).toBe(false)
+  })
+})
+
+describe('the best scores', () => {
+  it('count, and the ones they beat are marked', async () => {
+    const { result } = await renderWithLeague(useScoreEntry)
+    await expect.poll(() => result.current.ready).toBe(true)
+    act(() => ready(result.current).selectRound('20'))
+    const sides = ready(result.current).matches.flatMap((m) => (m.away ? [m.home, m.away] : [m.home]))
+    for (const side of sides) {
+      const sum = side.slots.filter((s) => s.counts).reduce((n, s) => n + Number(s.points), 0)
+      expect(side.total).toBe(sum)
+      for (const s of side.slots) expect(s.beaten).toBe(s.points !== '' && !s.dnp && !s.counts)
+    }
+    const slots = sides.flatMap((s) => s.slots)
+    expect(slots.some((s) => s.beaten && !s.isEmergency)).toBe(true)
+    expect(slots.some((s) => s.counts && s.isEmergency)).toBe(true)
   })
 })

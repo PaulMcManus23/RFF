@@ -4,7 +4,7 @@ using Microsoft.Azure.Functions.Worker;
 
 namespace Rff.Api;
 
-/// <summary>AFL player stats: which rounds are stored, loading one, and players' form.</summary>
+/// <summary>AFL player stats: which rounds are stored, loading and reading one, and players' form.</summary>
 public sealed class StatsFunctions(LeagueService league, PlayerStatsService stats, ISignIn signIn)
 {
     private readonly Endpoint endpoint = new(league, signIn);
@@ -18,6 +18,11 @@ public sealed class StatsFunctions(LeagueService league, PlayerStatsService stat
     public Task<IActionResult> LoadAsync(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/player-stats/{round:int}")] HttpRequest request, int year, int round, CancellationToken cancellationToken) =>
         endpoint.HandleAsync(request, async user => ApiResults.Json(await stats.LoadAsync(year, round, user, cancellationToken)));
+
+    [Function("RoundGames")]
+    public Task<IActionResult> GamesAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "seasons/{year:int}/player-stats/{round:int}")] HttpRequest request, int year, int round, CancellationToken cancellationToken) =>
+        endpoint.HandleAsync(request, async user => ApiResults.Json(await stats.GamesAsync(year, round, user, cancellationToken)));
 
     [Function("PlayerForm")]
     public Task<IActionResult> FormAsync(
