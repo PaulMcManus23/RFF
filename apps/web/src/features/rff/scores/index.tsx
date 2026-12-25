@@ -4,6 +4,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { CountingKey } from '../components/counting-badge'
 import { NotStarted } from '../components/not-started'
 import { PageShell } from '../components/page-shell'
 import { MatchScoreCard } from './components/match-score-card'
@@ -62,17 +63,7 @@ export function ScoresPage() {
           </Badge>
         ))}
       </div>
-      <p className='mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground'>
-        <span className='flex items-center gap-1.5'>
-          <Badge className='w-8 justify-center px-0'>M</Badge> <span className='font-semibold text-foreground'>30</span> Counts: {vm.countingRule}
-        </span>
-        <span className='flex items-center gap-1.5'>
-          <Badge variant='outline' className='w-8 justify-center px-0 text-muted-foreground'>
-            M
-          </Badge>
-          <span className='line-through'>12</span> Doesn’t count
-        </span>
-      </p>
+      <CountingKey rule={vm.countingRule} />
       {vm.afl && (
         <Alert className='mb-4 border-primary/40 bg-primary/5'>
           <CloudDownload />

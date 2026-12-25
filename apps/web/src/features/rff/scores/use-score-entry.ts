@@ -10,7 +10,8 @@ import { aflRoundOf } from '@/lib/rff/fixture'
 import { effectiveLineup, isNamed } from '@/lib/rff/lineup-rules'
 import type { ScoreEdit } from '@/lib/rff/season-commands'
 import type { RoundStats } from '@/lib/rff/player-stats'
-import type { Round, Season, Slot, Stat, StatLine, TeamScoring } from '@/lib/rff/types'
+import type { Round, Season, Slot, Stat, StatLine } from '@/lib/rff/types'
+import { countingRules, standingOf } from '../components/counting'
 import { countOf } from '../format'
 
 type Side = 'home' | 'away'
@@ -28,11 +29,6 @@ export function defaultRound(season: Season) {
 const withStat = (stats: StatLine, stat: Stat, value: string): StatLine => {
   const { [stat]: _, ...rest } = stats
   return value === '' ? rest : { ...rest, [stat]: Number(value) }
-}
-
-const countingRules: Record<TeamScoring, string> = {
-  'best-of': 'the best scores at each position, emergencies included',
-  emergencies: 'starters, and emergencies who come in for them',
 }
 
 const manualNotes: Record<Extract<AflScore, { kind: 'manual' }>['why'], string> = {
@@ -183,8 +179,7 @@ export function useScoreEntry() {
         const use = check && !locked && (check.result === 'different' || check.result === 'blank') ? aflEdit(season, check.afl) : null
         return {
           key: k,
-          pos: s.pos,
-          isEmergency: s.pos.length === 2,
+          ...standingOf(scored.slots[si]),
           firstEmergency: si === 8,
           player: s.player,
           named: !!s.player,
@@ -198,9 +193,6 @@ export function useScoreEntry() {
             set: (v: string) => edit(k, { stats: withStat(edits[k]?.stats ?? s.stats ?? {}, stat, v) }),
           })),
           dnp: !!s.dnp,
-          counts: scored.slots[si].counts,
-          /** Scored, but better scores (or a starter) took the place. */
-          beaten: s.points !== null && !s.dnp && !scored.slots[si].counts,
           dirty: k in edits,
           setPoints: (v: string) => edit(k, { points: v === '' ? null : Number(v) }),
           note: check && noteOf(check),
