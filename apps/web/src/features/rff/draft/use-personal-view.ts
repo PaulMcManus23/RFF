@@ -11,6 +11,7 @@ import {
   moveWish,
   noteWish,
   togglePosition,
+  toggleSmokie,
   toggleWish,
   wishAvailability,
   type Wish,
@@ -18,6 +19,9 @@ import {
 import { useDrawers } from './use-drawers'
 
 const NO_WISHES: Wish[] = []
+
+/** What a wish can be tagged with: positions, or S for a smokie (a long shot worth a look). */
+type WishTag = SlotCode | 'S'
 
 /**
  * A coach's own planning during the draft: their wish list, and a note and the positions they could
@@ -30,8 +34,8 @@ export function usePersonalView(
 ) {
   const [open, setOpen] = useState(false)
   const drawers = useDrawers()
-  /** Positions the wish list is narrowed to (none: everyone). */
-  const [filter, setFilter] = useState<SlotCode[]>([])
+  /** Tags the wish list is narrowed to (none: everyone). */
+  const [filter, setFilter] = useState<WishTag[]>([])
   const coaching = !!season?.coaches.some((c) => c.id === coachId)
   const storeKey = wishListKey(season?.season ?? 0, coachId ?? '')
   const list = useWishListStore((s) => s.lists[storeKey]) ?? NO_WISHES
@@ -49,9 +53,11 @@ export function usePersonalView(
   const mine = draftState(season).picks.filter((p) => p.coachId === coachId)
   const wishes = wishAvailability(season, list)
   const available = wishes.filter((w) => !w.takenBy)
-  /** Tagged with any of the filter's positions. */
+  /** Tagged with any of the filter's tags. */
   const shown = (w: Wish) =>
-    !filter.length || !!w.positions?.some((p) => filter.includes(p))
+    !filter.length ||
+    (!!w.smokie && filter.includes('S')) ||
+    !!w.positions?.some((p) => filter.includes(p))
   /** A coach's note on a player, and the positions they could fill. The same in both tabs. */
   const jotting = (p: PoolPlayer) => {
     const { note } = jottingOn(list, p)
@@ -61,17 +67,39 @@ export function usePersonalView(
       note,
       setNote: (text: string) => update((l) => noteWish(l, p, text)),
       tags: positions.map((position) => ({
-        position,
+        code: position as WishTag,
         name: positionLabel[position],
         on: tagged.includes(position),
         toggle: () => update((l) => togglePosition(l, p, position)),
       })),
     }
   }
+  /** Only the wish list marks smokies: once drafted, what matters is where they can play. */
+  const wishJotting = (w: Wish) => {
+    const shared = jotting(w)
+    const smokie = {
+      code: 'S' as const,
+      name: 'Smokie',
+      on: !!w.smokie,
+      toggle: () => update((l) => toggleSmokie(l, w)),
+    }
+    return { ...shared, tags: [...shared.tags, smokie] }
+  }
+  const filterToggle = (code: WishTag, name: string) => ({
+    code,
+    name,
+    on: filter.includes(code),
+    toggle: () =>
+      setFilter(
+        filter.includes(code)
+          ? filter.filter((c) => c !== code)
+          : [...filter, code]
+      ),
+  })
   const item = (w: (typeof wishes)[number]) => ({
     key: playerKey(w),
     pick: { player: w.player, club: w.club },
-    ...jotting(w),
+    ...wishJotting(w),
     detail: [
       w.club,
       w.takenBy === null
@@ -123,17 +151,15 @@ export function usePersonalView(
       isWished: (p: PoolPlayer) => isWished(list, p),
       toggle: (p: PoolPlayer) => update((l) => toggleWish(l, p)),
       filters: wishes.length
-        ? positions.map((position) => ({
-            position,
-            name: `Show ${positionLabel[position].toLowerCase()} options`,
-            on: filter.includes(position),
-            toggle: () =>
-              setFilter(
-                filter.includes(position)
-                  ? filter.filter((p) => p !== position)
-                  : [...filter, position]
-              ),
-          }))
+        ? [
+            ...positions.map((position) =>
+              filterToggle(
+                position,
+                `Show ${positionLabel[position].toLowerCase()} options`
+              )
+            ),
+            filterToggle('S', 'Show smokies'),
+          ]
         : [],
       clearFilter: filter.length ? () => setFilter([]) : null,
       noMatches:
@@ -165,6 +191,6 @@ export type Jotting = Pick<
   PersonalView['positions']['players'][number],
   'player' | 'note' | 'setNote' | 'tags'
 >
-export type PositionToggle = Jotting['tags'][number]
+export type TagToggle = Jotting['tags'][number]
 export type TakenWish = PersonalView['wishes']['taken'][number]
 export type AvailableWish = PersonalView['wishes']['available'][number]

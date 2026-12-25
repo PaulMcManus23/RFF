@@ -6,6 +6,7 @@ import {
   jottingOn,
   noteWish,
   togglePosition,
+  toggleSmokie,
   toggleWish,
   wishAvailability,
   type Wish,
@@ -52,6 +53,16 @@ describe('wish list', () => {
     const back = toggleWish(off, b)
     expect(names(back)).toBe('ACB')
     expect(back[2]).toEqual({ ...b, note: 'Quick', positions: ['T'] })
+  })
+
+  it('marks a smokie, on or off the list', () => {
+    const marked = toggleSmokie(list, b)
+    expect(jottingOn(marked, b).smokie).toBe(true)
+    expect(jottingOn(toggleSmokie(marked, b), b).smokie).toBe(false)
+    expect(jottingOn(toggleWish(marked, b), b)).toMatchObject({
+      smokie: true,
+      wished: false,
+    })
   })
 
   it('says who has taken a player', () => {

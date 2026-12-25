@@ -22,7 +22,7 @@ import type {
   TakenWish,
 } from '../use-personal-view'
 import { PlayerJotting } from './player-jotting'
-import { PositionToggles } from './position-toggles'
+import { TagToggles } from './tag-toggles'
 
 type Props = {
   wishes: PersonalView['wishes']
@@ -53,8 +53,8 @@ export function WishList({ wishes, canPick, onChoose }: Props) {
         {wishes.filters.length > 0 && (
           <div className='flex items-center gap-2 pt-2 text-sm text-muted-foreground'>
             Show
-            <PositionToggles
-              label='Filter your wish list by position'
+            <TagToggles
+              label='Filter your wish list'
               toggles={wishes.filters}
             />
             {wishes.clearFilter && (

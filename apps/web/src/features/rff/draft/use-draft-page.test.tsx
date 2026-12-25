@@ -247,6 +247,14 @@ describe('useDraftPage', () => {
       await filter(1)
       expect(ranks()).toEqual([])
       expect(wishes().noMatches).toBe('Nobody on your wish list is tagged M.')
+
+      // S marks a smokie, and filters like the positions do.
+      await act(() => wishes().clearFilter!())
+      expect(wishes().available[0].tags.map((t) => t.code).join('')).toBe('FMTRS')
+      await act(() => wishes().available[0].tags[4].toggle())
+      await filter(4)
+      expect(ranks()).toEqual([1])
+      expect(wishes().available[0].tags[4].on).toBe(true)
     })
 
     it('keeps a wish list in the browser and drafts from it', async () => {
@@ -283,8 +291,8 @@ describe('useDraftPage', () => {
       // The note and tags follow a player from the wish list to My players.
       const mine = () => ready(result.current).personal!.positions.players[0]
       expect(mine()).toMatchObject({ player: second.player, note: 'Must have' })
-      const on = () => mine().tags.filter((t) => t.on).map((t) => t.position)
-      expect(mine().tags.map((t) => t.position)).toEqual(['F', 'M', 'T', 'R'])
+      const on = () => mine().tags.filter((t) => t.on).map((t) => t.code)
+      expect(mine().tags.map((t) => t.code)).toEqual(['F', 'M', 'T', 'R'])
       expect(on()).toEqual(['M'])
       await act(() => mine().tags[0].toggle())
       expect(on()).toEqual(['F', 'M'])

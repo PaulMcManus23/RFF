@@ -73,16 +73,16 @@ const keepWishes = (lists: Record<string, Wish[]>) =>
     update: (key, change) =>
       useWishListStore.setState((s) => ({ lists: { ...s.lists, [key]: change(s.lists[key] ?? []) } })),
   })
-const wishFor = (season: Season, picks: [index: number, note: string, positions?: SlotCode[]][]) =>
+const wishFor = (season: Season, picks: [index: number, note: string, positions?: SlotCode[], smokie?: true][]) =>
   keepWishes({
-    [wishListKey(season.season, 'alex')]: picks.map(([i, note, positions]) => ({ ...season.players[i], note, positions })),
+    [wishListKey(season.season, 'alex')]: picks.map(([i, note, positions, smokie]) => ({ ...season.players[i], note, positions, smokie })),
   })
 const personalWishes = () =>
   wishFor(demoDraftSeason(16), [
     [3, 'Best tackler going', ['M', 'T']],
     [40, 'Wait for round 3 if he slides', ['F']],
     [0, ''],
-    [25, '', ['F', 'M', 'T']],
+    [25, '', ['F', 'M', 'T'], true],
     [31, 'Ruck cover', ['R']],
   ])
 /** Alex is on the clock: a wish list with some players gone, and a pick tagged. */

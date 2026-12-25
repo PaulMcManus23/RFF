@@ -3,18 +3,15 @@ import { NOTE_LENGTH } from '@/lib/rff/wish-list'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import type { Jotting } from '../use-personal-view'
-import { PositionToggles } from './position-toggles'
+import { TagToggles } from './tag-toggles'
 
 type Props = { jotting: Jotting; className?: string }
 
-/** The positions a player could fill (any number of them), and the coach's note. */
+/** A player's tags (positions they could fill, and smokie on the wish list), and the coach's note. */
 export function PlayerJotting({ jotting, className }: Props) {
   return (
     <div className={cn('flex flex-wrap items-center gap-x-2 pt-1', className)}>
-      <PositionToggles
-        label={`Positions ${jotting.player} could fill`}
-        toggles={jotting.tags}
-      />
+      <TagToggles label={`Tags for ${jotting.player}`} toggles={jotting.tags} />
       <Note jotting={jotting} />
     </div>
   )

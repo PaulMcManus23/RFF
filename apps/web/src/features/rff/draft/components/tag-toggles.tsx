@@ -1,19 +1,19 @@
 import { cn } from '@/lib/utils'
-import type { PositionToggle } from '../use-personal-view'
+import type { TagToggle } from '../use-personal-view'
 
-/** A button for each position, any number of them on. */
-export function PositionToggles({
+/** A button for each position or other tag, any number of them on. */
+export function TagToggles({
   label,
   toggles,
 }: {
   label: string
-  toggles: PositionToggle[]
+  toggles: TagToggle[]
 }) {
   return (
     <div role='group' aria-label={label} className='flex gap-1'>
       {toggles.map((t) => (
         <button
-          key={t.position}
+          key={t.code}
           type='button'
           aria-pressed={t.on}
           aria-label={t.name}
@@ -26,7 +26,7 @@ export function PositionToggles({
               : 'text-muted-foreground hover:bg-accent hover:text-foreground'
           )}
         >
-          {t.position}
+          {t.code}
         </button>
       ))}
     </div>

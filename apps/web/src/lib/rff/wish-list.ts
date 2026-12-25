@@ -11,7 +11,9 @@ export type Wish = {
   note: string
   /** Where the coach thinks they could play: any number of starting positions. */
   positions?: SlotCode[]
-  /** False for a player who only has a note or positions. */
+  /** A long shot the coach fancies. */
+  smokie?: boolean
+  /** False for a player who only has a note or tags. */
   wished?: false
 }
 
@@ -36,7 +38,7 @@ export function toggleWish(list: Wish[], p: PoolPlayer): Wish[] {
   const { wished: _, ...wish } = jottingOn(list, p)
   const others = list.filter((w) => !same(w, p))
   if (!isWished(list, p)) return [...others, wish]
-  return wish.note || wish.positions?.length
+  return wish.note || wish.positions?.length || wish.smokie
     ? [...others, { ...wish, wished: false }]
     : others
 }
@@ -65,6 +67,10 @@ const jot = (list: Wish[], p: PoolPlayer, change: Partial<Wish>): Wish[] => {
 
 export const noteWish = (list: Wish[], p: PoolPlayer, note: string) =>
   jot(list, p, { note: note.slice(0, NOTE_LENGTH) })
+
+/** Marks a player as a smokie, or no longer does. */
+export const toggleSmokie = (list: Wish[], p: PoolPlayer) =>
+  jot(list, p, { smokie: !jottingOn(list, p).smokie })
 
 /** Says a player could fill a position, or no longer says it. */
 export function togglePosition(
