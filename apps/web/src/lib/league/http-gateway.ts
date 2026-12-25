@@ -2,7 +2,6 @@ import type { ImportRow } from '@/lib/rff/afl-import'
 import type { LeaguePerson } from '@/lib/rff/people'
 import type { PlayerForm, PlayerSeason } from '@/lib/rff/player-form'
 import type { PlayerGame, StatRound } from '@/lib/rff/player-stats'
-import type { PlannedPosition } from '@/lib/rff/planned-positions'
 import { fromJson } from '@/lib/rff/season-json'
 import type { SeasonSummary } from '@/lib/rff/seasons'
 import type { Season } from '@/lib/rff/types'
@@ -72,12 +71,7 @@ export function createHttpGateway({
     return (await res.json()) as T
   }
   const season = (year: number, path = '') => `/seasons/${year}${path}`
-  // The API leaves nulls out.
-  const planCall = async (method: string, y: number, body?: PlannedPosition) =>
-    (await call<PlannedPosition[]>(method, season(y, '/draft/plan'), body)).map(
-      (p) => ({ ...p, club: p.club ?? null, position: p.position ?? null })
-    )
-  // Every call but listSeasons, getVisits, fetchAflPlayers, the player stats and the plan returns a season, sent with its nulls left out.
+  // Every call but listSeasons, getVisits, fetchAflPlayers and the player stats returns a season, sent with its nulls left out.
   const seasonCall = async (method: string, path: string, body?: unknown) =>
     fromJson(await call<Season>(method, path, body))
 
@@ -117,8 +111,6 @@ export function createHttpGateway({
     makePick: (y, pick) => seasonCall('POST', season(y, '/draft/picks'), pick),
     undoPick: (y) => seasonCall('DELETE', season(y, '/draft/picks/last')),
     resetDraft: (y) => seasonCall('POST', season(y, '/draft/reset')),
-    getPlan: (y) => planCall('GET', y),
-    savePlan: (y, plan) => planCall('PUT', y, plan),
     watch: (listener) => watchSeasons(listener, { baseUrl }),
     fetchAflPlayers: (y) => call<ImportRow[]>('GET', season(y, '/players/afl')),
     getStatRounds: (y) => call<StatRound[]>('GET', season(y, '/player-stats')),

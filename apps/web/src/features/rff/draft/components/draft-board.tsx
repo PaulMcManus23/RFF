@@ -71,9 +71,9 @@ export function DraftBoard({ order, rows, follow = false, className }: Props) {
                           <span>{cell.pick.club}</span>
                           <span>#{cell.overall}</span>
                         </div>
-                        {cell.planned && (
+                        {cell.tags && (
                           <div className='truncate text-[11px] font-medium text-primary'>
-                            {cell.planned}
+                            {cell.tags}
                           </div>
                         )}
                       </div>

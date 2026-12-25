@@ -128,9 +128,9 @@ export function useDraftPage() {
         ...row,
         cells: row.cells.map((c) => ({
           ...c,
-          planned:
+          tags:
             c.pick && c.key === myId
-              ? personal?.plannedLabel(c.pick)
+              ? personal?.tagLabel(c.pick)
               : undefined,
         })),
       })

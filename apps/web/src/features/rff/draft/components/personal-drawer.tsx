@@ -15,7 +15,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { Drawer } from '../use-drawers'
 import type { PersonalView } from '../use-personal-view'
-import { PlannedTeam } from './planned-team'
+import { MyPlayers } from './my-players'
 import { WishList } from './wish-list'
 
 type Props = {
@@ -109,7 +109,7 @@ function DrawerTabs({
         onChoose={onChoose}
       />
     ),
-    players: <PlannedTeam positions={personal.positions} />,
+    players: <MyPlayers positions={personal.positions} />,
   }
   return (
     <Tabs

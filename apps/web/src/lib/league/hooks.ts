@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLiveStore } from '@/stores/live-store'
 import type { RoundStats, StatRound } from '@/lib/rff/player-stats'
-import type { PlannedPosition } from '@/lib/rff/planned-positions'
 import type { Season } from '@/lib/rff/types'
 import type { LeagueGateway } from './gateway'
 import { useLeagueGateway } from './gateway-context'
@@ -68,26 +67,6 @@ export function useVisits(year: number | undefined) {
     /** Fetch again: linking a sign-in moves its visits to the coach. */
     refresh: () => qc.invalidateQueries({ queryKey: ['visits'] }),
   }
-}
-
-/**
- * Where the signed-in coach plans to play their players, and saving it. Cached for each coach, so
- * someone else signing in on this browser never sees it.
- */
-export function usePlannedPositions(year: number | undefined, coachId: string | null) {
-  const gateway = useLeagueGateway()
-  const qc = useQueryClient()
-  const queryKey = ['plan', year ?? 0, coachId]
-  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- one gateway per app
-  const query = useQuery({
-    queryKey,
-    queryFn: year === undefined || !coachId ? skipToken : () => gateway.getPlan(year),
-  })
-  const save = useMutation({
-    mutationFn: (plan: PlannedPosition) => gateway.savePlan(year!, plan),
-    onSuccess: (plan) => qc.setQueryData(queryKey, plan),
-  })
-  return { data: query.data, error: query.error, save }
 }
 
 /** Everyone who has coached in the league (for adding a former coach back). Undefined until known. */

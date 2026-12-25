@@ -8,8 +8,8 @@ export type BoardCell = {
   overall: number
   pick: DraftPick | null
   onClock: boolean
-  /** Where the signed-in coach plans to play them. Only ever set in their personal view. */
-  planned?: string
+  /** Positions the signed-in coach says they could fill. Only ever set in their personal view. */
+  tags?: string
 }
 export type BoardRow = { round: number; arrow: '→' | '←'; cells: BoardCell[] }
 

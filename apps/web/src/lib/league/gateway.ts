@@ -9,7 +9,6 @@ import type { ListChange } from '@/lib/rff/list-rules'
 import type { LeaguePerson } from '@/lib/rff/people'
 import type { PlayerForm, PlayerSeason } from '@/lib/rff/player-form'
 import type { PlayerGame, StatRound } from '@/lib/rff/player-stats'
-import type { PlannedPosition } from '@/lib/rff/planned-positions'
 import type {
   CoachPatch,
   NewCoach,
@@ -48,11 +47,6 @@ export interface LeagueGateway {
   submitLineup(year: number, lineup: SubmitLineup): Promise<Season>
   saveScores(year: number, round: number, edits: ScoreEdit[]): Promise<Season>
   makePick(year: number, pick: MakePick): Promise<Season>
-
-  /** Where the signed-in coach plans to play their players. Private: nobody else gets it. */
-  getPlan(year: number): Promise<PlannedPosition[]>
-  /** Sets (or, with no position, clears) one player's planned position. Returns the whole plan. */
-  savePlan(year: number, plan: PlannedPosition): Promise<PlannedPosition[]>
 
   /** Starts listening for changes. Returns a function that stops. */
   watch(listener: LiveListener): () => void

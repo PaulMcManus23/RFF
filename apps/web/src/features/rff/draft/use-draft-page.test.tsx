@@ -192,26 +192,29 @@ describe('useDraftPage', () => {
       expect(drawers().right).toBeNull()
     })
 
-    it('saves a planned position, shown on the board only while it is on', async () => {
+    it('shows the positions a pick could fill on the board only while it is on', async () => {
       const { result, act, gateway } = await render(demoDraftSeason(2, 3))
       const personal = () => ready(result.current).personal!
       const cell = () => ready(result.current).rows[0].cells[0]
       await act(() => personal().toggle())
-      await expect.poll(() => personal().positions.ready).toBe(true)
       expect(personal().positions.players).toHaveLength(1)
+      expect(cell().tags).toBeUndefined()
 
-      await act(async () => {
-        await personal().positions.players[0].choose('F')
-      })
+      await act(() => personal().positions.players[0].tags[1].toggle())
+      await act(() => personal().positions.players[0].tags[0].toggle())
 
-      expect(cell().planned).toBe('Forward')
-      expect(personal().positions.coverage[0].label).toBe('F 1/3')
-      expect(await gateway.getPlan(2026)).toHaveLength(1)
+      expect(cell().tags).toBe('Forward, Midfield')
+      expect(personal().positions.coverage.map((c) => c.label)).toEqual([
+        'F 1/3',
+        'M 1/3',
+        'T 0/1',
+        'R 0/1',
+      ])
       expect(JSON.stringify(await gateway.getSeason(2026))).not.toContain(
         'position'
       )
       await act(() => personal().toggle())
-      expect(cell().planned).toBeUndefined()
+      expect(cell().tags).toBeUndefined()
     })
 
     it('filters the wish list by the positions players are tagged with', async () => {

@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { pageStories } from '@/test-utils/page-stories'
 import { demoDraftSeason, demoSetupSeason } from '@/test-fixtures/demo-draft'
-import { expect, screen, waitFor } from 'storybook/test'
+import { screen } from 'storybook/test'
 import { useDraftDrawerStore } from '@/stores/draft-drawer-store'
 import { useLiveStore } from '@/stores/live-store'
+import type { Wish } from '@/lib/rff/wish-list'
 import { useWishListStore, wishListKey } from '@/stores/wish-list-store'
 import type { Season, SlotCode } from '@/lib/rff/types'
 import { DraftPage } from '.'
@@ -62,11 +63,19 @@ export const DraftResetDialog: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Reset draft' }))
   },
 }
-const wishFor = (season: Season, picks: [index: number, note: string, positions?: SlotCode[]][]) =>
+/**
+ * Wish lists in memory only. The deployed Storybook shares the app's browser storage, so saving
+ * here could overwrite someone's own list.
+ */
+const keepWishes = (lists: Record<string, Wish[]>) =>
   useWishListStore.setState({
-    lists: {
-      [wishListKey(season.season, 'alex')]: picks.map(([i, note, positions]) => ({ ...season.players[i], note, positions })),
-    },
+    lists,
+    update: (key, change) =>
+      useWishListStore.setState((s) => ({ lists: { ...s.lists, [key]: change(s.lists[key] ?? []) } })),
+  })
+const wishFor = (season: Season, picks: [index: number, note: string, positions?: SlotCode[]][]) =>
+  keepWishes({
+    [wishListKey(season.season, 'alex')]: picks.map(([i, note, positions]) => ({ ...season.players[i], note, positions })),
   })
 const personalWishes = () =>
   wishFor(demoDraftSeason(16), [
@@ -76,7 +85,7 @@ const personalWishes = () =>
     [25, '', ['F', 'M', 'T']],
     [31, 'Ruck cover', ['R']],
   ])
-/** Alex is on the clock: a wish list with some players gone, and positions planned. */
+/** Alex is on the clock: a wish list with some players gone, and a pick tagged. */
 export const DraftPersonal: Story = {
   name: 'Personal view',
   parameters: { path: '/draft', season: demoDraftSeason(16) },
@@ -88,10 +97,8 @@ export const DraftPersonal: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
     await userEvent.click(await screen.findByRole('tab', { name: 'My players' }))
-    const [first] = await screen.findAllByRole('combobox', { name: /^Position for / })
-    await waitFor(() => expect(first).toBeEnabled())
+    const [first] = await screen.findAllByRole('button', { name: 'Midfield' })
     await userEvent.click(first)
-    await userEvent.click(await screen.findByRole('option', { name: 'Midfield' }))
     await screen.findByText('M 1/3')
     await userEvent.click(screen.getByRole('tab', { name: 'Wish list' }))
   },
@@ -115,7 +122,7 @@ export const DraftWishListFiltered: Story = {
     await userEvent.click(await screen.findByRole('button', { name: 'Show forward options' }))
   },
 }
-/** Their own players, each with a planned position, positions they could fill and a note. */
+/** Their own players, with the positions each could fill and a note. */
 export const DraftMyPlayers: Story = {
   ...DraftPersonal,
   name: 'My players',
@@ -123,13 +130,11 @@ export const DraftMyPlayers: Story = {
     useDraftDrawerStore.setState({ sides: { wishes: 'right', players: 'right' } })
     const season = demoDraftSeason(16)
     const [first, second] = season.lists.alex
-    useWishListStore.setState({
-      lists: {
-        [wishListKey(season.season, 'alex')]: [
-          { player: first.player, club: first.club, note: 'Goes forward when rested', positions: ['F', 'M'] },
-          { player: second.player, club: second.club, note: '', positions: ['T'], wished: false },
-        ],
-      },
+    keepWishes({
+      [wishListKey(season.season, 'alex')]: [
+        { player: first.player, club: first.club, note: 'Goes forward when rested', positions: ['F', 'M'] },
+        { player: second.player, club: second.club, note: '', positions: ['T'], wished: false },
+      ],
     })
   },
   play: async ({ canvas, userEvent }) => {
