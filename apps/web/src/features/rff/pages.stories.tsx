@@ -284,6 +284,45 @@ export const Rules: Story = {
   parameters: { path: '/rules' },
   render: () => <RulesPage />,
 }
+export const ScoresFromTheAfl: Story = {
+  ...ScoresWithStats,
+  name: 'Scores from the AFL',
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Fetch AFL stats' }))
+    await canvas.findByText(/filled in from the AFL/)
+  },
+}
+export const ScoresCompared: Story = {
+  name: 'Scores compared with the AFL',
+  // Every round locked, so it opens on the last one.
+  parameters: {
+    path: '/scores',
+    season: { ...demoSeason, rounds: demoSeason.rounds.filter((r) => r.round <= 20) },
+  },
+  render: () => <ScoresPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Compare with AFL' }))
+    await canvas.findByText(/from the AFL\./)
+  },
+}
+export const ScoresBestOf: Story = {
+  name: 'Scores best of',
+  // A fully scored round still open: emergencies who beat a starter count, and the starter doesn't.
+  parameters: {
+    path: '/scores',
+    season: { ...demoSeason, lockedRounds: [], rounds: demoSeason.rounds.filter((r) => r.round === 20) },
+  },
+  render: () => <ScoresPage />,
+}
+export const ScoresPlayerMenu: Story = {
+  name: 'Scores player menu',
+  parameters: { path: '/scores' },
+  render: () => <ScoresPage />,
+  play: async ({ canvas, userEvent }) => {
+    const [team] = await canvas.findAllByRole('list', { name: /team$/ })
+    await userEvent.click(team.querySelectorAll<HTMLElement>('[aria-haspopup=menu]')[1])
+  },
+}
 export const Scores: Story = {
   parameters: { path: '/scores' },
   render: () => <ScoresPage />,

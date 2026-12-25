@@ -5,7 +5,7 @@ import * as fixture from '@/lib/rff/fixture'
 import { submitLineup } from '@/lib/rff/lineup-rules'
 import { leaguePeople, personNamed } from '@/lib/rff/people'
 import type { PlayerForm, PlayerSeason } from '@/lib/rff/player-form'
-import type { StatRound } from '@/lib/rff/player-stats'
+import type { PlayerGame, StatRound } from '@/lib/rff/player-stats'
 import { planPosition, type PlannedPosition } from '@/lib/rff/planned-positions'
 import { applyListChange } from '@/lib/rff/list-rules'
 import * as commands from '@/lib/rff/season-commands'
@@ -24,6 +24,8 @@ type Options = {
   visits?: SeasonVisits
   /** The AFL's rounds before any are loaded here (also from the API only). */
   statRounds?: (year: number) => Promise<StatRound[]>
+  /** The player games of an AFL round (none, unless a story or test says). */
+  roundGames?: (year: number, aflRound: number) => PlayerGame[]
   /** Players' form (none, unless a story or test says). */
   form?: { all: (year: number) => PlayerForm; one: (year: number, aflId: number) => PlayerSeason }
   /** The AFL's club lists, which only the API can fetch (a story or test may stand in for it). */
@@ -40,6 +42,7 @@ export function createPreviewGateway({
   currentUser,
   now = () => new Date(),
   visits = { coaches: [], unlinked: [] },
+  roundGames = () => [],
   form = { all: (year) => ({ year, rounds: 0, players: [] }), one: (year) => ({ year, rounds: [] }) },
   statRounds = async () => {
     throw new commands.CommandError("The preview can't fetch from the AFL.")
@@ -148,6 +151,7 @@ export function createPreviewGateway({
       loadedStats.set(`${y}|${round}`, loaded)
       return loaded
     },
+    getRoundGames: async (y, round) => roundGames(y, round),
     getPlayerForm: async (y) => form.all(y),
     getPlayerSeason: async (y, aflId) => form.one(y, aflId),
     importPlayers: (y, rows) => run(y, (s) => importPlayers(s, rows)),

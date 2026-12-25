@@ -111,6 +111,10 @@ public class AflStatsTests
         Assert.Equal(400, Swa.Read(await functions.LoadAsync(Swa.Request("alex@example.com"), 2030, 2, Ct)).Status);
         Assert.Equal(200, Swa.Read(await functions.LoadAsync(Swa.Request("alex@example.com"), 2030, 1, Ct)).Status);
 
+        Assert.Equal(403, Swa.Read(await functions.GamesAsync(Swa.Request("stranger@example.com"), 2030, 1, Ct)).Status);
+        var (_, games) = Swa.Read(await functions.GamesAsync(Swa.Request("alex@example.com"), 2030, 1, Ct));
+        Assert.Equal((100, "ADE", 3, "M1"), (games[0].GetProperty("aflId").GetInt32(), games[0].GetProperty("club").GetString(), games[0].GetProperty("goals").GetInt32(), games[0].GetProperty("matchId").GetString()));
+
         feed.Away = "";
         Assert.Equal(502, Swa.Read(await functions.LoadAsync(Swa.Request("alex@example.com"), 2030, 1, Ct)).Status);
         Assert.Equal(2, (await store.GamesAsync(2030, 1, Ct)).Count);

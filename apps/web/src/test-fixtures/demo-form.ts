@@ -1,5 +1,6 @@
 // Made-up player stats for the demo's AFL pool, worked out from each player's id so they never change.
 import type { PlayerForm, PlayerSeason } from '@/lib/rff/player-form'
+import type { PlayerGame } from '@/lib/rff/player-stats'
 import type { PoolPlayer, StatLine } from '@/lib/rff/types'
 
 const ROUNDS = Array.from({ length: 21 }, (_, i) => i + 1)
@@ -11,7 +12,7 @@ function chance(aflId: number, n: number) {
 }
 
 /** A round's stats, leaning to one position by id. Every 23rd player hasn't played, and some miss games. */
-function statsOf(aflId: number, round: number): StatLine | undefined {
+function statsOf(aflId: number, round: number): Required<StatLine> | undefined {
   if (aflId % 23 === 0 || chance(aflId, round) < (aflId % 7 === 0 ? 0.7 : 0.15)) return undefined
   const skill = 0.5 + chance(aflId, 0)
   const some = (max: number, n: number) => Math.round(max * skill * chance(aflId, round * 10 + n))
@@ -48,3 +49,13 @@ export const demoPlayerSeason = (year: number, aflId: number): PlayerSeason => (
   year,
   rounds: ROUNDS.map((round) => ({ round, stats: statsOf(aflId, round) })),
 })
+
+/** Two clubs still to play in round 21. */
+const STILL_TO_PLAY = ['WBD', 'WCE']
+
+export const demoRoundGames = (round: number, pool: PoolPlayer[]): PlayerGame[] =>
+  pool.flatMap(({ aflId, player, club }) => {
+    if (aflId === undefined || !club || (round === 21 && STILL_TO_PLAY.includes(club))) return []
+    const stats = statsOf(aflId, round)
+    return stats ? [{ ...stats, matchId: `M${round}`, aflId, player, club }] : []
+  })

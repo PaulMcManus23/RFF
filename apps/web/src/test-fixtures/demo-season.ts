@@ -4,7 +4,7 @@ import { STANDARD_STAT_POINTS, statPointsFor } from '@/lib/rff/stat-scoring'
 import { ladder, matchResult } from '@/lib/rff/compute'
 import { applyListChange, availablePlayers } from '@/lib/rff/list-rules'
 import { createPreviewGateway } from '@/lib/league/preview-gateway'
-import { demoForm, demoPlayerSeason } from './demo-form'
+import { demoForm, demoPlayerSeason, demoRoundGames } from './demo-form'
 import type { StatRound } from '@/lib/rff/player-stats'
 import type { Coach, ListEntry, Match, Round, Season, Slot, SlotCode, StatLine } from '@/lib/rff/types'
 
@@ -200,12 +200,12 @@ export const demoAflPlayers = [
   { player: 'Brand New', club: 'RIC', aflId: 90_100_000 },
 ]
 
-/** The demo's AFL rounds: 20 loaded, 21 part loaded and 22 to come. */
+/** The demo's AFL rounds: 20 loaded, 21 part loaded (a match is still to finish) and 22 to come. */
 const demoStatRounds = Array.from({ length: 22 }, (_, i): StatRound => {
   const round = i + 1
   const base = { round, name: `Round ${round}`, matches: 9 }
   if (round === 22) return { ...base, finished: 0, loaded: 0 }
-  return { ...base, finished: 9, loaded: round === 21 ? 4 : 9, fetchedAt: '2026-08-16T09:00:00Z' }
+  return { ...base, finished: round === 21 ? 8 : 9, loaded: round === 21 ? 4 : 9, fetchedAt: '2026-08-16T09:00:00Z' }
 })
 
 /**
@@ -228,6 +228,7 @@ export function createDemoGateway(
     now: () => new Date('2026-08-20T10:00:00Z'),
     aflPlayers: async () => demoAflPlayers,
     statRounds: async () => demoStatRounds,
+    roundGames: (_, round) => demoRoundGames(round, pool),
     // Before the season there's only last year's form.
     form: {
       all: (year) => demoForm(formYear(year), pool),
