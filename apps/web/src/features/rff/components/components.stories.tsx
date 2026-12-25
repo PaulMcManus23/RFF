@@ -5,7 +5,7 @@ import { CoachAvatar, CoachName } from './coach-avatar'
 import { MatchCard } from './match-card'
 import { StatCard } from './stat-card'
 
-const meta: Meta = { title: 'RFF/Components' }
+const meta: Meta = { title: 'Components' }
 export default meta
 type Story = StoryObj
 

@@ -2,6 +2,23 @@ import type { StorybookConfig } from '@storybook/react-vite'
 
 const config: StorybookConfig = {
   stories: ['../src/**/*.stories.@(ts|tsx)'],
+  // The folders follow the app's own menu.
+  storySorts: [
+    {
+      order: [
+        'App',
+        'Season',
+        ['Ladder', 'Rounds', 'Enter scores', 'Finals', 'Draft'],
+        'Coaches',
+        ['My team', 'Lists', 'Money'],
+        'League',
+        ['History', 'Rules'],
+        'Admin',
+        ['Season setup', 'Coaches', 'Fixture', 'AFL players', 'Activity log'],
+        'Components',
+      ],
+    },
+  ],
   addons: ['@storybook/addon-themes', '@storybook/addon-a11y'],
   framework: {
     name: '@storybook/react-vite',

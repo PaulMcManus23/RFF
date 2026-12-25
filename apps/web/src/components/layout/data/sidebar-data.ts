@@ -14,6 +14,7 @@ import {
   Contact,
   ScrollText,
   CalendarRange,
+  BookOpen,
 } from 'lucide-react'
 import { type NavGroup } from '../types'
 
@@ -52,6 +53,8 @@ export const navGroups: NavGroup[] = [
       { title: 'Fixture', url: '/admin/fixture', icon: CalendarRange },
       { title: 'AFL players', url: '/admin/players', icon: Contact },
       { title: 'Activity log', url: '/admin/activity', icon: ScrollText },
+      // Built into the deployed site (pnpm build:swa), so there's nothing there in local dev.
+      { title: 'Storybook', url: '/storybook/', icon: BookOpen, newTab: true },
     ],
   },
 ]

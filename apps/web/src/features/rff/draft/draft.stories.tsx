@@ -1,0 +1,130 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { pageStories } from '@/test-utils/page-stories'
+import { demoDraftSeason, demoSetupSeason } from '@/test-fixtures/demo-draft'
+import { expect, screen, waitFor } from 'storybook/test'
+import { useDraftDrawerStore } from '@/stores/draft-drawer-store'
+import { useLiveStore } from '@/stores/live-store'
+import { useWishListStore, wishListKey } from '@/stores/wish-list-store'
+import type { Season } from '@/lib/rff/types'
+import { DraftPage } from '.'
+import { SpectatorPage } from './spectator'
+
+const meta: Meta = { title: 'Season/Draft', ...pageStories }
+export default meta
+type Story = StoryObj
+
+export const Draft: Story = {
+  parameters: { path: '/draft' },
+  render: () => <DraftPage />,
+}
+export const DraftBeforeItOpens: Story = {
+  name: 'Before it opens',
+  parameters: { path: '/draft', season: demoSetupSeason() },
+  render: () => <DraftPage />,
+}
+export const DraftLive: Story = {
+  name: 'Live',
+  parameters: { path: '/draft', season: demoDraftSeason(13) },
+  render: () => <DraftPage />,
+}
+export const DraftByForm: Story = {
+  name: 'Sorted by form',
+  parameters: { path: '/draft', season: demoDraftSeason(13) },
+  render: () => <DraftPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Best first: tackler' }))
+  },
+}
+export const DraftPickDialog: Story = {
+  name: 'Pick dialog',
+  parameters: { path: '/draft', season: demoDraftSeason(13) },
+  render: () => <DraftPage />,
+  play: async ({ canvas, userEvent }) => {
+    const [first] = await canvas.findAllByRole('button', { name: /^Draft / })
+    await userEvent.click(first)
+  },
+}
+export const DraftPlayerFormDialog: Story = {
+  name: 'Player form dialog',
+  parameters: { path: '/draft', season: demoDraftSeason(13) },
+  render: () => <DraftPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Best first: tackler' }))
+    const [first] = await canvas.findAllByRole('button', { name: /'s season/ })
+    await userEvent.click(first)
+  },
+}
+export const DraftResetDialog: Story = {
+  name: 'Reset dialog',
+  parameters: { path: '/draft', season: demoDraftSeason(13) },
+  render: () => <DraftPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Reset draft' }))
+  },
+}
+const wishFor = (season: Season, picks: [index: number, note: string][]) =>
+  useWishListStore.setState({
+    lists: {
+      [wishListKey(season.season, 'alex')]: picks.map(([i, note]) => ({ ...season.players[i], note })),
+    },
+  })
+const personalWishes = () =>
+  wishFor(demoDraftSeason(16), [[3, 'Best tackler going'], [40, 'Wait for round 3 if he slides'], [0, ''], [25, ''], [31, 'Ruck cover']])
+/** Alex is on the clock: a wish list with some players gone, and positions planned. */
+export const DraftPersonal: Story = {
+  name: 'Personal view',
+  parameters: { path: '/draft', season: demoDraftSeason(16) },
+  beforeEach: () => {
+    useDraftDrawerStore.setState({ sides: { wishes: 'right', players: 'right' } })
+    personalWishes()
+  },
+  render: () => <DraftPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
+    await userEvent.click(await screen.findByRole('tab', { name: 'My players' }))
+    const [first] = await screen.findAllByRole('combobox', { name: /^Position for / })
+    await waitFor(() => expect(first).toBeEnabled())
+    await userEvent.click(first)
+    await userEvent.click(await screen.findByRole('option', { name: 'Midfield' }))
+    await screen.findByText('M 1/3')
+    await userEvent.click(screen.getByRole('tab', { name: 'Wish list' }))
+  },
+}
+/** Before the draft opens a coach can already build their wish list. */
+export const DraftPersonalBeforeItOpens: Story = {
+  name: 'Personal view before it opens',
+  parameters: { path: '/draft', season: demoSetupSeason() },
+  beforeEach: () => wishFor(demoSetupSeason(), [[3, 'First choice'], [12, '']]),
+  render: () => <DraftPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
+  },
+}
+/** The wish list pinned left and the players right, with the sidebar and header out of the way. */
+export const DraftFullScreen: Story = {
+  ...DraftPersonal,
+  name: 'Personal view, full screen',
+  beforeEach: () => {
+    personalWishes()
+    useDraftDrawerStore.setState({ sides: { wishes: 'left', players: 'right' } })
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Full screen' }))
+    await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
+  },
+}
+/** The same two drawers with the sidebar showing: the search moves above the board. */
+export const DraftPinnedBothSides: Story = {
+  ...DraftFullScreen,
+  name: 'Personal view, pinned both sides',
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
+  },
+}
+/** The draft for a shared screen: no sidebar, no form, nothing private. */
+export const DraftSpectator: Story = {
+  name: 'Spectator view',
+  parameters: { app: false, path: '/draft/spectate', season: demoDraftSeason(13) },
+  beforeEach: () => useLiveStore.setState({ status: 'live' }),
+  render: () => <SpectatorPage />,
+}

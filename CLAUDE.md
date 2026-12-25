@@ -11,7 +11,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 - Tests, stories and screenshots use made-up seasons: `src/test-fixtures/demo-season.ts` on the web, `TestSeason.cs` in C#.
 - Workbook exports (`season-{year}.json`, `season-{year}.expected.json`) also live in `apps/web/public/data/`, as do the workbooks and `people.json` (name spellings that map to one person).
 - `pnpm build:swa` (the deployed site) drops `public/data` from `dist`. Keep it that way.
-  - It also builds Storybook into `dist/storybook` (served at `/storybook/`, sign-in required). Storybook uses `.storybook/vite.config.ts`, which turns off `public/`, because Storybook copies the public folder, data and all.
+  - It also builds Storybook into `dist/storybook` (served at `/storybook/`, sign-in required; admins get a link in the sidebar). Storybook uses `.storybook/vite.config.ts`, which turns off `public/`, because Storybook copies the public folder, data and all.
   - `scripts/check-no-league-data.mjs dist` ends the build and fails it if league data got in.
 
 ## Architecture (SOLID, MVVM)
@@ -125,7 +125,8 @@ Text for the league's WhatsApp chat comes from `lib/rff/share-text.ts` (`*bold*`
   - `WorkbookReplayTests` replays each exported season against the workbook's own figures. It skips when the export isn't there (CI, and anyone without the data). Point `RFF_DATA_DIR` elsewhere if needed.
   - `Rff.Data.Tests` run against a real SQL Server named by `RFF_SQL_TESTS` (a connection string without a database). They skip when it isn't set. Each test class makes and drops its own database.
   - Importer tests build a made-up workbook in code (`TestWorkbook.cs`). Never commit a real workbook.
-- Each new page or dialog gets a story in `src/features/rff/pages.stories.tsx`.
+- Each new page or dialog gets a story in its page's own file (`features/rff/scores/scores.stories.tsx`), with `...pageStories` in its meta.
+  - Titles are folders that follow the app's menu (`Season/Enter scores`, `Admin/Coaches`). A new folder or page goes in `storySorts` in `.storybook/main.ts` too.
   - Give dialog stories an id ending in `-dialog` so the screenshot script waits for the dialog to open. Menu stories end in `-menu`.
   - `parameters.years` lists seasons in the switcher; `parameters.chosen` shows one as if picked.
 
@@ -153,4 +154,4 @@ Text for the league's WhatsApp chat comes from `lib/rff/share-text.ts` (`*bold*`
   - A 401 from the API means the sign-in has gone: `signInExpired` (`lib/auth/expiry.ts`) renews it through the provider's `renew` (a redirect to Microsoft and back to the same page).
     It opens the sign-in page instead when a renewal was tried in the last 5 minutes, or someone signed out (in any tab). `refreshSession` does the same when a provider with `knowsWhenSignedOut` restores nobody.
   - The installed PWA has no browser reload: the header's refresh button and a failed page's Try again use `useRefreshData`.
-- Cold starts: API calls go through `trackedFetch`; one running past `SLOW_AFTER_MS` (10 s) shows the "Waking up RFF…" toast until it settles.
+- Cold starts: API calls go through `trackedFetch`; one running past `SLOW_AFTER_MS` (10 s) shows the "Waking up RFF…" toast until it settles or someone dismisses it.

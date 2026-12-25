@@ -45,7 +45,11 @@ export function CommandMenu() {
                       key={`${navItem.url}-${i}`}
                       value={navItem.title}
                       onSelect={() => {
-                        runCommand(() => navigate({ to: navItem.url }))
+                        runCommand(() =>
+                          navItem.newTab
+                            ? window.open(navItem.url, '_blank', 'noreferrer')
+                            : navigate({ to: navItem.url })
+                        )
                       }}
                     >
                       <div className='flex size-4 items-center justify-center'>

@@ -8,12 +8,15 @@ type BaseNavItem = {
 
 type NavLink = BaseNavItem & {
   url: LinkProps['to'] | (string & {})
+  /** Outside the app (not one of its routes), so it opens in a new tab. */
+  newTab?: boolean
   items?: never
 }
 
 type NavCollapsible = BaseNavItem & {
   items: (BaseNavItem & { url: LinkProps['to'] | (string & {}) })[]
   url?: never
+  newTab?: never
 }
 
 type NavItem = NavCollapsible | NavLink
