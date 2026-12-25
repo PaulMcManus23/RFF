@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Copy, Crown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { CountingKey } from '../components/counting-badge'
 import { MatchCard } from '../components/match-card'
 import { NotStarted } from '../components/not-started'
 import { PageShell } from '../components/page-shell'
@@ -55,13 +56,14 @@ export function RoundsPage() {
         </div>
       }
     >
+      <CountingKey rule={vm.countingRule} />
       <div className='grid gap-4 lg:grid-cols-2'>
         {vm.round.matches.map((m, i) => (
           <MatchCard key={`${vm.round.round}-${i}`} season={vm.season} match={m} sow={vm.sowCoaches} defaultOpen />
         ))}
       </div>
       <p className='mt-4 text-xs text-muted-foreground'>
-        Struck-through players didn't play. A highlighted emergency came in for that position.
+        DNP: did not play.
       </p>
     </PageShell>
   )

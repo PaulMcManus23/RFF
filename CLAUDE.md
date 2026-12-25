@@ -104,7 +104,8 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - Agent routes sign in with `AgentTokenSignIn` (hashes in `League:AgentTokenHashes`); an agent is an admin that never sees emails.
   - A tool's errors must be `McpException`s (`RffApiException` is one), or Claude sees only "an error occurred".
 
-Shared score components (`components/match-card.tsx`, `components/lineup.tsx`, the finals `BracketGame`) still score in the component. Move that into hooks when you touch them.
+The finals `BracketGame` still scores in the component. Move that into a hook when you touch it.
+Which scores count looks the same on every page: `components/counting.ts` and `CountingBadge`/`CountingKey` (Rounds, Ladder, Finals, Enter scores).
 Money and labels are formatted in hooks with `features/rff/format.ts` (`aud`, `ordinal`, `percent`).
 Text for the league's WhatsApp chat comes from `lib/rff/share-text.ts` (`*bold*`, and a ``` block keeps the ladder's columns lined up); a page's "Copy for chat" calls `copyText` (`lib/use-copy-text.ts`).
 

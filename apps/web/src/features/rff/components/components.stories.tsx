@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Crown } from 'lucide-react'
 import { demoSeason } from '@/test-fixtures/demo-season'
 import { CoachAvatar, CoachName } from './coach-avatar'
-import { Lineup } from './lineup'
 import { MatchCard } from './match-card'
 import { StatCard } from './stat-card'
 
@@ -34,16 +33,18 @@ export const Stat: Story = {
   ),
 }
 
+/** A starter who didn't play, one who was beaten by his emergency, and one ruled out. */
 export const LineupWithEmergency: Story = {
-  render: () => (
-    <div className='max-w-sm'>
-      <Lineup
-        slots={match.homeLineup.map((s, i) =>
-          i === 7 ? { ...s, points: null } : i === 11 ? { ...s, points: 41 } : s
-        )}
-      />
-    </div>
-  ),
+  render: () => {
+    const homeLineup = match.homeLineup.map((s, i) =>
+      i === 7 ? { ...s, points: null } : i === 11 ? { ...s, points: 41 } : i === 6 ? { ...s, dnp: true } : i === 0 ? { ...s, points: 1 } : i === 8 ? { ...s, points: 30 } : s
+    )
+    return (
+      <div className='max-w-3xl'>
+        <MatchCard season={demoSeason} match={{ ...match, homeLineup }} defaultOpen />
+      </div>
+    )
+  },
 }
 
 export const MatchCollapsed: Story = {

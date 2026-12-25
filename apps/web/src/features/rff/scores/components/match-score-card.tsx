@@ -10,6 +10,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { CoachAvatar } from '../../components/coach-avatar'
+import { scoreStyle } from '../../components/counting'
+import { CountingBadge } from '../../components/counting-badge'
 import type { MatchSideVm } from '../use-score-entry'
 
 type Props = { home: MatchSideVm; away: MatchSideVm | null; locked: boolean; entersStats: boolean }
@@ -49,12 +51,7 @@ function SlotList({ side, locked, entersStats }: { side: MatchSideVm; locked: bo
       {side.carriedNote && <li className='text-xs text-muted-foreground italic'>{side.carriedNote}</li>}
       {side.slots.map((s) => (
         <li key={s.key} className={cn('relative flex items-center gap-2 text-sm', s.firstEmergency && 'mt-2 border-t border-dashed pt-2')}>
-          <Badge
-            variant={s.counts ? 'default' : s.isEmergency || s.beaten ? 'outline' : 'secondary'}
-            className={cn('w-8 justify-center px-0', s.beaten && 'text-muted-foreground')}
-          >
-            {s.pos}
-          </Badge>
+          <CountingBadge slot={s} />
           <PlayerCell slot={s} />
           {s.beaten && <span className='sr-only'>Doesn’t count</span>}
           {entersStats ? (
@@ -76,9 +73,6 @@ function SlotList({ side, locked, entersStats }: { side: MatchSideVm; locked: bo
     </ol>
   )
 }
-
-/** A score that counts stands out from one that doesn't. */
-const scoreStyle = (s: SlotVm) => (s.beaten ? 'text-muted-foreground line-through' : s.counts && 'font-semibold')
 
 /** Who it is, whether they're ruled out, and what the AFL says once it's been asked. */
 function PlayerCell({ slot }: { slot: SlotVm }) {

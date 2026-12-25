@@ -4,6 +4,7 @@ import { statusLabels } from '@/lib/rff/labels'
 import { useSeason } from '@/lib/league/hooks'
 import { roundText } from '@/lib/rff/share-text'
 import { copyText } from '@/lib/use-copy-text'
+import { countingRules } from '../components/counting'
 
 /** Rounds page: one round's results (?round=N, else the latest), with previous and next. */
 export function useRoundsPage() {
@@ -36,6 +37,7 @@ export function useRoundsPage() {
       : null,
     /** The round's results as text for the chat. */
     copy: () => copyText(roundText(season, current.round), `${current.name} results copied. Paste them into the chat.`),
+    countingRule: countingRules[season.settings.teamScoring],
     noSowText: 'Finals: no score-of-the-week prize',
     sowCoaches: sow.map((s) => s.coach),
     options: rounds.map((r) => ({ value: String(r.round), label: r.name })),

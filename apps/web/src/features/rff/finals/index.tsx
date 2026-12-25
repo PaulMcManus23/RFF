@@ -4,6 +4,7 @@ import type { Match, Season } from '@/lib/rff/types'
 import { cn } from '@/lib/utils'
 import { Card, CardContent } from '@/components/ui/card'
 import { CoachAvatar } from '../components/coach-avatar'
+import { CountingKey } from '../components/counting-badge'
 import { MatchCard } from '../components/match-card'
 import { NotStarted } from '../components/not-started'
 import { PageShell } from '../components/page-shell'
@@ -127,6 +128,7 @@ export function FinalsPage() {
       {grandFinal && (
         <>
           <h2 className='mt-8 mb-3 font-semibold'>{grandFinal.name} lineups</h2>
+          <CountingKey rule={grandFinal.countingRule} />
           <MatchCard season={season} match={grandFinal.match} defaultOpen />
         </>
       )}

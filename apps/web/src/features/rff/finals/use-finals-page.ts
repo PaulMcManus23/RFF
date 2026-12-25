@@ -2,6 +2,7 @@ import { useSeason } from '@/lib/league/hooks'
 import { ladder } from '@/lib/rff/compute'
 import { placings } from '@/lib/rff/finals'
 import type { Match, Season, SeasonSettings, Stage } from '@/lib/rff/types'
+import { countingRules } from '../components/counting'
 
 type Week = {
   stage: Stage
@@ -122,7 +123,11 @@ export function useFinalsPage() {
       .slice(0, format.qualifiers)
       .map((r) => r.coach),
     grandFinal: gf?.matches[0]
-      ? { name: gf.name, match: gf.matches[0] }
+      ? {
+          name: gf.name,
+          match: gf.matches[0],
+          countingRule: countingRules[season.settings.teamScoring],
+        }
       : undefined,
   }
 }
