@@ -2,6 +2,7 @@ import { act } from 'react'
 import { createDemoGateway, demoSeason } from '@/test-fixtures/demo-season'
 import { renderWithLeague } from '@/test-utils/league'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { byLastName } from '@/lib/rff/player-name'
 import { useFormStore } from '@/stores/form-store'
 import { useAvailablePlayers } from '../lists/use-available-players'
 import { useFormDialog } from './use-form-dialog'
@@ -59,6 +60,17 @@ describe('player form on a list', () => {
       games: '8 games, unranked',
       recent: 'last 5: 36',
     })
+  })
+
+  it('lists players by last name, not by club, when sorted by name', async () => {
+    const vm = await open()
+    const names = vm.current.shown.map((p) => p.player)
+    expect(names).toEqual(
+      [...season.players]
+        .sort(byLastName)
+        .slice(0, names.length)
+        .map((p) => p.player)
+    )
   })
 
   it("uses and remembers a coach's own minimum", async () => {

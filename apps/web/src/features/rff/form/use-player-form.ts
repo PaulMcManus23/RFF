@@ -80,7 +80,7 @@ export function usePlayerForm(season: Season) {
     sort: {
       value: sort,
       options: [
-        { value: 'name' as FormSort, label: 'Name', title: 'Sort by name' },
+        { value: 'name' as FormSort, label: 'Name', title: 'Sort by last name' },
       ].concat(
         POSITIONS.map((pos) => ({
           value: pos,
