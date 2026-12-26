@@ -8,6 +8,7 @@ type Props = { email: string; onClaimed: () => void }
 
 export function ClaimPage(props: Props) {
   const vm = useClaim(props)
+  if (!vm.ready && !vm.error) return <LoadingNotice title='Finding coaches…' message='Looking for names nobody has claimed.' />
   return (
     <AuthLayout>
       <h1 className='text-2xl font-bold tracking-tight'>Which coach are you?</h1>
@@ -15,7 +16,7 @@ export function ClaimPage(props: Props) {
         You're signed in as <span className='font-medium break-all text-foreground'>{vm.email}</span>, which isn't linked
         to a coach yet.
       </p>
-      {vm.ready ? <Names vm={vm} /> : <NotReady vm={vm} />}
+      {vm.ready ? <Names vm={vm} /> : <Failed vm={vm} />}
       <div className='mt-6 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground'>
         Wrong account?
         <Button variant='link' className='h-auto p-0' onClick={vm.signOut}>
@@ -28,8 +29,7 @@ export function ClaimPage(props: Props) {
 
 type Vm = ReturnType<typeof useClaim>
 
-function NotReady({ vm }: { vm: Extract<Vm, { ready: false }> }) {
-  if (!vm.error) return <LoadingNotice title='Finding coaches…' message='Looking for names nobody has claimed.' />
+function Failed({ vm }: { vm: Extract<Vm, { ready: false }> }) {
   return (
     <div role='alert' className='grid justify-items-start gap-3 text-sm'>
       <p>{vm.error}</p>

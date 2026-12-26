@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLiveStore } from '@/stores/live-store'
+import type { UnclaimedCoach } from '@/lib/rff/coach-claims'
 import type { RoundStats, StatRound } from '@/lib/rff/player-stats'
 import type { Season } from '@/lib/rff/types'
 import type { LeagueGateway } from './gateway'
@@ -192,4 +193,19 @@ export function useLeagueCommand<TArgs>(
       if (before?.coaches !== season.coaches) void qc.invalidateQueries({ queryKey: PEOPLE_KEY })
     },
   })
+}
+
+/** Links the signed-in person to a coach, which lets them into the league. */
+export function useClaimCoach() {
+  const qc = useQueryClient()
+  const { mutateAsync, isPending } = useLeagueCommand((g, c: UnclaimedCoach) => g.claimCoach(c.year, c.coachId))
+  return {
+    isPending,
+    claim: async (coach: UnclaimedCoach) => {
+      await mutateAsync(coach)
+      // Someone an admin reset was refused until now, and the list of seasons doesn't ask again by
+      // itself after an error: forget the refusals, or they'd be let in to an old one.
+      qc.removeQueries({ predicate: (q) => q.state.status === 'error' })
+    },
+  }
 }

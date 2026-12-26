@@ -70,6 +70,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - `GET /api/unclaimed-coaches` and the claim are the only calls that work without being in the league. Never add more to what they show.
   - An admin can link, change or reset a sign-in (Admin, Coaches). A reset (`resetSignIn`) is the only thing that clears a person's email: in SQL, saving a coach without one otherwise keeps it.
   - A provider's `restore` throws `NotLinkedError` for someone without a coach. `refreshSession` then drops the saved session and opens `/claim`, so a reset person isn't stuck on errors.
+    Claiming (`useClaimCoach`) also forgets every refused query: the list of seasons doesn't ask again by itself after an error (`retryOnMount: false`).
 - **AFL player ids** (`aflId` on the season's pool, `PoolPlayer`): the number in an afl.com.au profile's address. Only the pool has it; `profileUrls(season)` (`afl-profile.ts`) looks a player up by name and club, and `PlayerName` shows the link.
   - Admin, AFL players, "Fetch from the AFL" gets them: `IAflSquads` (`AflSquads` in `Rff.Api`) reads the feed behind afl.com.au. The feed is undocumented and refuses other sites' browsers, so only the API calls it; pasting a list must keep working. It refuses incomplete lists, since an import replaces the pool.
   - An import (`matchPool`, C# `AflImport.Match`) matches by name and club, then AFL id, then trade, then spelling (Cam, Cameron). The league's spelling always stays: lists and teams go by it.

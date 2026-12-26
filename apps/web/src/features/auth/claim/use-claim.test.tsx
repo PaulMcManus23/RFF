@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { LeagueGatewayProvider } from '@/lib/league/gateway-context'
+import { SEASONS_KEY } from '@/lib/league/season-scope'
 import { createDemoGateway, demoSeason } from '@/test-fixtures/demo-season'
 import { renderWithLeague } from '@/test-utils/league'
 import { ClaimPage } from '.'
@@ -16,14 +17,14 @@ const email = 'new@example.com'
 
 async function open(gateway = createDemoGateway({ coaches })) {
   const onClaimed = vi.fn()
-  const { result } = await renderWithLeague(() => useClaim({ email, onClaimed }), { gateway })
+  const { result, client } = await renderWithLeague(() => useClaim({ email, onClaimed }), { gateway })
   const vm = () => {
     if (!result.current.ready) throw new Error('not ready')
     return result.current
   }
   await expect.poll(() => result.current.ready).toBe(true)
   const pick = (name: string) => act(() => vm().coaches.find((c) => c.name === name)!.pick())
-  return { vm, pick, gateway, onClaimed }
+  return { vm, pick, gateway, client, onClaimed }
 }
 
 describe('claiming a coach', () => {
@@ -64,6 +65,18 @@ describe('claiming a coach', () => {
     expect(onClaimed).not.toHaveBeenCalled()
   })
 
+  it('forgets what was refused before the claim, so someone who was reset is not let in to an old error', async () => {
+    const { vm, pick, client, onClaimed } = await open()
+    await client.prefetchQuery({ queryKey: SEASONS_KEY, queryFn: () => Promise.reject(new Error("Your sign-in isn't linked to a coach yet.")) })
+    expect(client.getQueryState(SEASONS_KEY)?.status).toBe('error')
+
+    await pick('Gus')
+    onClaimed.mockImplementation(() => expect(client.getQueryState(SEASONS_KEY)).toBeUndefined())
+    await act(() => vm().confirm.save())
+    expect(onClaimed).toHaveBeenCalledTimes(1)
+    expect(client.getQueryData(['season', 2026])).toBeTruthy()
+  })
+
   const openPage = (gateway: ReturnType<typeof createDemoGateway>, onClaimed = () => {}) =>
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -72,6 +85,20 @@ describe('claiming a coach', () => {
         </LeagueGatewayProvider>
       </QueryClientProvider>
     )
+
+  it('gives the spinner the window until the names arrive', async () => {
+    const gateway = createDemoGateway({ coaches })
+    const names = await gateway.listUnclaimed()
+    let arrive = () => {}
+    gateway.listUnclaimed = () => new Promise((resolve) => (arrive = () => resolve(names)))
+    const page = await openPage(gateway)
+    const heading = page.getByRole('heading', { name: 'Which coach are you?' })
+    await expect.element(page.getByRole('status')).toHaveTextContent('Finding coaches…')
+    await expect.element(heading).not.toBeInTheDocument()
+    arrive()
+    await expect.element(heading).toBeVisible()
+    await expect.element(page.getByRole('status')).not.toBeInTheDocument()
+  })
 
   it('works from the page itself', async () => {
     const onClaimed = vi.fn()

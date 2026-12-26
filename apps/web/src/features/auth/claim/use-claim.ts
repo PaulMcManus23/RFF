@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { authProvider } from '@/lib/auth'
-import { useLeagueCommand, useUnclaimed } from '@/lib/league/hooks'
+import { useClaimCoach, useUnclaimed } from '@/lib/league/hooks'
 import type { UnclaimedCoach } from '@/lib/rff/coach-claims'
 
 type Options = {
@@ -15,7 +15,7 @@ type Options = {
 export function useClaim({ email, onClaimed }: Options) {
   const unclaimed = useUnclaimed()
   const [picked, setPicked] = useState<UnclaimedCoach | null>(null)
-  const claim = useLeagueCommand((g, c: UnclaimedCoach) => g.claimCoach(c.year, c.coachId))
+  const { claim, isPending } = useClaimCoach()
   const signOut = () => void authProvider.signOut()
   if (!unclaimed.data)
     return {
@@ -40,11 +40,11 @@ export function useClaim({ email, onClaimed }: Options) {
       title: asking ? `Are you ${asking.name}?` : '',
       description: asking ? `This links ${email} to ${asking.name}, in every season. If you pick the wrong name, an admin can reset it.` : '',
       confirmText: asking ? `Yes, I'm ${asking.name}` : '',
-      saving: claim.isPending,
+      saving: isPending,
       save: async () => {
         if (!asking) return
         try {
-          await claim.mutateAsync(asking)
+          await claim(asking)
         } catch (e) {
           toast.error(e instanceof Error ? e.message : 'Something went wrong.')
           void unclaimed.refetch()
