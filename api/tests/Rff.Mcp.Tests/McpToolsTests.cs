@@ -68,7 +68,7 @@ public class McpToolsTests
 
         var put = Assert.Single(api.Calls, c => c.Method == HttpMethod.Put);
         Assert.Equal("/api/agent/seasons/2030/rounds/3/scores", put.Path);
-        Assert.Equal("""[{"match":0,"side":"away","slot":4,"points":88}]""", put.Body);
+        Assert.Equal("""[{"match":0,"side":"away","slot":4,"points":88,"player":"drew 4","club":"GEE","was":{}}]""", put.Body);
         Assert.Contains("Saved: Round 3: 2 scores updated.", reply, StringComparison.Ordinal);
         Assert.Contains("Nobody: not in any team this round", reply, StringComparison.Ordinal);
     }
@@ -82,7 +82,7 @@ public class McpToolsTests
         var reply = await tools.EnterScoresAsync(2030, 3, [new PlayerScore("drew 4", Disposals: 25), new PlayerScore("drew 0", Goals: 2, Behinds: 1)], cancellationToken: Ct);
 
         var put = Assert.Single(api.Calls, c => c.Method == HttpMethod.Put);
-        Assert.Equal("""[{"match":0,"side":"away","slot":4,"stats":{"disposals":25}},{"match":0,"side":"away","slot":0,"stats":{"goals":2,"behinds":1}}]""", put.Body);
+        Assert.Equal("""[{"match":0,"side":"away","slot":4,"stats":{"disposals":25},"player":"drew 4","club":"GEE","was":{}},{"match":0,"side":"away","slot":0,"stats":{"goals":2,"behinds":1},"player":"drew 0","club":"GEE","was":{}}]""", put.Body);
         Assert.Contains("drew 4 (drew, M): 25", reply, StringComparison.Ordinal);
         Assert.Contains("drew 0 (drew, F): 13", reply, StringComparison.Ordinal);
 

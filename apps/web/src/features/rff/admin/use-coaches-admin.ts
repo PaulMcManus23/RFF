@@ -36,8 +36,8 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
   const [resetting, setResetting] = useState<Coach | null>(null)
   const queryClient = useQueryClient()
   const patch = useLeagueCommand((g, a: { year: number; id: string; patch: CoachPatch }) => g.updateCoach(a.year, a.id, a.patch))
-  const order = useLeagueCommand((g, a: { year: number; ids: string[] }) => g.setDraftOrder(a.year, a.ids))
-  const draw = useLeagueCommand((g, a: { year: number; ids: string[] }) => g.setDraftOrder(a.year, a.ids))
+  const order = useLeagueCommand((g, a: { year: number; ids: string[]; was: string[] }) => g.setDraftOrder(a.year, a.ids, a.was))
+  const draw = useLeagueCommand((g, a: { year: number; ids: string[]; was: string[] }) => g.setDraftOrder(a.year, a.ids, a.was))
   const people = usePeople()
   const add = useLeagueCommand((g, a: { year: number; coach: NewCoach }) => g.addCoach(a.year, a.coach))
   const rename = useLeagueCommand((g, a: { year: number; id: string; name: string }) => g.renameCoach(a.year, a.id, a.name))
@@ -48,6 +48,8 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
 
   const year = season.season
   const coaches = [...season.coaches].sort((a, b) => a.draftPosition - b.draftPosition)
+  /** The order on the page: a change to it is refused if someone else has changed it since. */
+  const was = coaches.map((c) => c.id)
   const inSetup = season.status === 'setup'
   const former = (people.data ?? [])
     .filter((p) => !season.coaches.some((c) => c.personId === p.personId))
@@ -81,9 +83,9 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
   const nameTaken = (name: string, except?: string) =>
     coaches.some((c) => c.id !== except && c.name.toLowerCase() === name.trim().toLowerCase())
   const swap = (i: number, j: number) => {
-    const ids = coaches.map((c) => c.id)
+    const ids = [...was]
     ;[ids[i], ids[j]] = [ids[j], ids[i]]
-    return saved(order.mutateAsync({ year, ids }), `${coaches[i].name} moved to pick ${j + 1}.`)
+    return saved(order.mutateAsync({ year, ids, was }), `${coaches[i].name} moved to pick ${j + 1}.`)
   }
 
   return {
@@ -114,7 +116,7 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
     })),
     /** Sign-ins that aren't linked to a coach: perhaps a coach using another email. */
     unlinked: (visits.data?.unlinked ?? []).map((v) => ({ email: v.email, seen: seenLabel(v, now) })),
-    drawOrder: () => saved(draw.mutateAsync({ year, ids: shuffle(coaches.map((c) => c.id), random) }), 'Draft order drawn.'),
+    drawOrder: () => saved(draw.mutateAsync({ year, ids: shuffle(was, random), was }), 'Draft order drawn.'),
     drawing: draw.isPending,
     linkDialog: {
       coach: linking,

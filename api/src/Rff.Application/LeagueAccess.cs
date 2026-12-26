@@ -32,10 +32,16 @@ public sealed class LeagueAccess
 
     public static LeagueAccess For(Season season, LeagueUser user, LeagueOptions options)
     {
-        var coach = user.IsAgent ? null : season.Coaches.FirstOrDefault(c => SameEmail(c.Email, user.Email));
-        var isAdmin = user.IsAgent || coach?.IsAdmin == true || options.AdminEmails.Any(e => SameEmail(e, user.Email));
+        var (coach, isAdmin) = RoleOf(season.Coaches, user, options);
         // Admins link sign-ins, so they see them. An assistant acts as admin but has no use for them.
         return new LeagueAccess(season, coach, isAdmin, showsEmails: isAdmin && !user.IsAgent);
+    }
+
+    /// <summary>Which of a season's coaches the person is, if any, and whether they're an admin of it.</summary>
+    public static (Coach? Coach, bool IsAdmin) RoleOf(IReadOnlyList<Coach> coaches, LeagueUser user, LeagueOptions options)
+    {
+        var coach = user.IsAgent ? null : coaches.FirstOrDefault(c => SameEmail(c.Email, user.Email));
+        return (coach, user.IsAgent || coach?.IsAdmin == true || options.AdminEmails.Any(e => SameEmail(e, user.Email)));
     }
 
     /// <exception cref="ForbiddenException">The person may not run this command.</exception>

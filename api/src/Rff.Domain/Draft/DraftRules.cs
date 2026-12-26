@@ -98,7 +98,11 @@ public sealed record OpenDraft : ISeasonCommand
 }
 
 /// <summary>The coach on the clock takes a player. The last pick ends the draft and starts the season.</summary>
-public sealed record MakePick(string CoachId, PoolPlayer Player) : ISeasonCommand
+/// <param name="Overall">
+/// Which pick it's for. A coach can have two in a row, so without it a pick made twice at once would
+/// take their next one too.
+/// </param>
+public sealed record MakePick(string CoachId, PoolPlayer Player, int? Overall = null) : ISeasonCommand
 {
     public CommandResult Apply(Season season)
     {
@@ -111,6 +115,11 @@ public sealed record MakePick(string CoachId, PoolPlayer Player) : ISeasonComman
         if (next.CoachId != CoachId)
         {
             throw new CommandException($"It's {season.CoachName(next.CoachId)}'s pick.");
+        }
+
+        if (Overall is { } overall && overall != next.Overall)
+        {
+            throw new ChangedException(string.Create(CultureInfo.InvariantCulture, $"Someone else changed the draft: it's up to pick {next.Overall}, not {overall}. Check it, then pick again."));
         }
 
         var key = ListRules.PlayerKey(Player.Player, Player.Club);
@@ -135,7 +144,9 @@ public sealed record MakePick(string CoachId, PoolPlayer Player) : ISeasonComman
 }
 
 /// <summary>Admin: takes back the last pick (a misclick, or the wrong player). Reopens a just-finished draft.</summary>
-public sealed record UndoPick : ISeasonCommand
+/// <param name="Overall">The pick being taken back. If it isn't the last one any more, nothing is undone.</param>
+/// <param name="Player">Who was taken with it.</param>
+public sealed record UndoPick(int? Overall = null, string? Player = null) : ISeasonCommand
 {
     public CommandResult Apply(Season season)
     {
@@ -146,6 +157,11 @@ public sealed record UndoPick : ISeasonCommand
         }
 
         var picks = DraftRules.State(season with { Status = SeasonStatus.Drafting }).Picks;
+        if (Overall is { } overall && (picks.Count == 0 || picks[^1].Overall != overall || (Player is not null && picks[^1].Player != Player)))
+        {
+            throw new ChangedException(string.Create(CultureInfo.InvariantCulture, $"Pick {overall} isn't the last pick any more: someone else changed the draft. Check it, then try again."));
+        }
+
         var last = picks.Count > 0 ? picks[^1] : throw new CommandException("No picks have been made yet.");
         var round = last.Round.ToString(CultureInfo.InvariantCulture);
         var lists = new Dictionary<string, IReadOnlyList<ListEntry>>(season.Lists)

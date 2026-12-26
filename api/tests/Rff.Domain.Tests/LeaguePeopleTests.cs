@@ -32,7 +32,7 @@ public class LeaguePeopleTests
     {
         var earlier = Build() with { Year = 2028, Coaches = [new Coach("alex", "alex", "Alex", 1, 0, false), new Coach("robin", "robin", "Robin", 2, 0, false)] };
 
-        var people = LeaguePeople.Of([earlier, Next()]);
+        var people = LeaguePeople.Of([earlier.Head, Next().Head]);
 
         Assert.Equal(new LeaguePerson("alex", "Sam", "alex", 2031), people.Single(p => p.PersonId == "alex"));
         Assert.Equal(new LeaguePerson("robin", "Robin", "robin", 2028), people.Single(p => p.PersonId == "robin"));

@@ -58,5 +58,4 @@ token** on `/api/agent/*`, in the `x-rff-agent-token` header.
 Ask Claude: "What's left to enter for round 5 in 2026?", then "Here are this week's AFL scores: …
 enter them for round 5. Do a dry run first."
 
-The first call after a quiet spell can take up to a minute while the database wakes from
-auto-pause. The server waits up to 100 seconds.
+The first call after a quiet spell can be slow while the API starts. The server waits up to 100 seconds.

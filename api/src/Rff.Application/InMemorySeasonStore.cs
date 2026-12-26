@@ -21,6 +21,9 @@ public sealed class InMemorySeasonStore : ISeasonStore
     public Task<IReadOnlyList<int>> YearsAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<int>>([.. seasons.Keys.Order()]);
 
+    public Task<IReadOnlyList<SeasonHead>> HeadsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<SeasonHead>>([.. seasons.Values.Select(s => s.Season).OrderBy(s => s.Year).Select(s => s.Head)]);
+
     public Task<StoredSeason?> GetAsync(int year, CancellationToken cancellationToken) =>
         Task.FromResult(seasons.GetValueOrDefault(year));
 

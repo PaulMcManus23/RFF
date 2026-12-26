@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { useDraftDrawerStore } from '@/stores/draft-drawer-store'
 import { useFullScreenStore } from '@/stores/full-screen-store'
 import { useJottingOutbox } from '@/stores/jotting-outbox-store'
+import { draftState } from '@/lib/rff/draft'
 import { availablePlayers } from '@/lib/rff/list-rules'
 import { useDraftPage } from './use-draft-page'
 
@@ -84,6 +85,23 @@ describe('useDraftPage', () => {
     })
   })
 
+  it("doesn't take a coach's next pick when someone else makes this one first", async () => {
+    // The last pick of round 1: in a snake draft the same coach has the next one too.
+    const { result, act, gateway } = await render(demoDraftSeason(7, 3))
+    const [mine, theirs] = availablePlayers(ready(result.current).season)
+    await act(() => ready(result.current).confirm.choose(mine))
+    const { coachId } = draftState(await gateway.getSeason(2026)).next!
+    await gateway.makePick(2026, { coachId, player: theirs, overall: 8 })
+
+    await act(async () => {
+      await ready(result.current).confirm.submit()
+    })
+
+    expect(ready(result.current).confirm.error).toBe("Someone else changed the draft: it's up to pick 9, not 8. Check it, then pick again.")
+    const { picks, next } = draftState(await gateway.getSeason(2026))
+    expect([picks.length, next?.coachId]).toEqual([8, coachId])
+  })
+
   it('lets an admin undo the last pick', async () => {
     const { result, act } = await render(demoDraftSeason(2, 3))
     expect(ready(result.current).undo?.label).toBe('Undo pick 2')
@@ -95,6 +113,25 @@ describe('useDraftPage', () => {
     expect(ready(result.current).progress.made).toBe(1)
     expect(ready(result.current).clock?.overall).toBe(2)
   })
+
+  it('undoes only the pick it was asked about', async () => {
+    const { result, act, gateway } = await render(demoDraftSeason(2, 3))
+    await act(() => ready(result.current).undo!.setOpen(true))
+    const asked = ready(result.current).undo!.label
+    // Another admin takes it back first.
+    const last = draftState(await gateway.getSeason(2026)).picks.slice(-1)[0]
+    await gateway.undoPick(2026, last)
+
+    await act(async () => {
+      await ready(result.current).undo!.confirm()
+    })
+
+    expect(draftState(await gateway.getSeason(2026)).picks).toHaveLength(1)
+    expect(ready(result.current).undo).toMatchObject({ label: asked, open: true })
+    await act(() => ready(result.current).undo!.setOpen(false))
+    expect(ready(result.current).undo?.label).toBe('Undo pick 1')
+  })
+
   it('lets an admin reset the draft back to setting up', async () => {
     const { result, act } = await render(demoDraftSeason(2, 3))
     expect(ready(result.current).reset?.description).toMatch(

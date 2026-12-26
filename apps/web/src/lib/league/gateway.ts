@@ -4,7 +4,7 @@
 //  - http-gateway.ts (with the API): calls /api/... and returns the server's season
 import type { ImportRow } from '@/lib/rff/afl-import'
 import type { UnclaimedCoach } from '@/lib/rff/coach-claims'
-import type { MakePick } from '@/lib/rff/draft'
+import type { DraftPick, MakePick } from '@/lib/rff/draft'
 import type { SubmitLineup } from '@/lib/rff/lineup-rules'
 import type { ListChange } from '@/lib/rff/list-rules'
 import type { LeaguePerson } from '@/lib/rff/people'
@@ -15,6 +15,7 @@ import type {
   NewCoach,
   NewSeasonInput,
   ScoreEdit,
+  SettingsSeen,
 } from '@/lib/rff/season-commands'
 import type { Lockout } from '@/lib/rff/fixture'
 import type { Wish, WishChange } from '@/lib/rff/wish-list'
@@ -75,7 +76,9 @@ export interface LeagueGateway {
   saveSettings(
     year: number,
     settings: SeasonSettings,
-    status: SeasonStatus
+    status: SeasonStatus,
+    /** What the form started from: only what differs from it is saved. */
+    was: SettingsSeen
   ): Promise<Season>
   setRoundLock(year: number, round: number, locked: boolean): Promise<Season>
   /** Makes (or remakes) the regular-season fixture, before the season starts. */
@@ -98,9 +101,11 @@ export interface LeagueGateway {
   renameCoach(year: number, coachId: string, name: string): Promise<Season>
   /** Takes a coach out of a season being set up (and clears a fixture already made). */
   removeCoach(year: number, coachId: string): Promise<Season>
-  setDraftOrder(year: number, order: string[]): Promise<Season>
+  /** `was` is the order it was changed from: refused if someone else has changed it since. */
+  setDraftOrder(year: number, order: string[], was: string[]): Promise<Season>
   openDraft(year: number): Promise<Season>
-  undoPick(year: number): Promise<Season>
+  /** Takes back the last pick, refused if it isn't `pick` any more. */
+  undoPick(year: number, pick: Pick<DraftPick, 'overall' | 'player'>): Promise<Season>
   /** Clears every pick and puts the season back to setup, until a round has scores. */
   resetDraft(year: number): Promise<Season>
   /** The AFL's own club lists for the season, with player ids. Changes nothing: preview, then import. */

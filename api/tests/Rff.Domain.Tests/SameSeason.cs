@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Rff.Domain.Serialization;
 
-namespace Rff.Data.Tests;
+namespace Rff.Domain.Tests;
 
 internal static class SameSeason
 {

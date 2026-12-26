@@ -15,6 +15,9 @@ public interface ISeasonStore
 {
     Task<IReadOnlyList<int>> YearsAsync(CancellationToken cancellationToken);
 
+    /// <summary>Every season's status and coaches, oldest first, without reading the rest of it.</summary>
+    Task<IReadOnlyList<SeasonHead>> HeadsAsync(CancellationToken cancellationToken);
+
     Task<StoredSeason?> GetAsync(int year, CancellationToken cancellationToken);
 
     /// <exception cref="ConflictException">The year already exists.</exception>

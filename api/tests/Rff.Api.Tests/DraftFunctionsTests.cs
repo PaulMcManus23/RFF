@@ -71,6 +71,22 @@ public class DraftFunctionsTests
     }
 
     [Fact]
+    public async Task An_undo_that_names_its_pick_is_409_once_that_pick_has_gone()
+    {
+        await functions.OpenDraftAsync(Request(AlexEmail), 2031, Ct);
+        var season = await service.GetSeasonAsync(2031, new LeagueUser(AlexEmail, "Alex"), Ct);
+        var first = ListRules.AvailablePlayers(season)[0];
+        await functions.MakePickAsync(Request(AlexEmail, JsonSerializer.Serialize(new { coachId = "alex", player = new { player = first.Player, club = first.Club } })), 2031, Ct);
+        var undo = JsonSerializer.Serialize(new { overall = 1, player = first.Player });
+
+        Assert.Equal(200, Read(await functions.UndoNamedPickAsync(Request(AlexEmail, undo), 2031, Ct)).Status);
+        var (status, body) = Read(await functions.UndoNamedPickAsync(Request(AlexEmail, undo), 2031, Ct));
+
+        Assert.Equal(409, status);
+        Assert.StartsWith("Pick 1 isn't the last pick any more", body.GetProperty("error").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task An_admin_resets_the_draft()
     {
         await functions.OpenDraftAsync(Request(AlexEmail), 2031, Ct);

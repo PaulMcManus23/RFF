@@ -112,6 +112,19 @@ public class LeagueFunctionsTests
     }
 
     [Fact]
+    public async Task A_score_someone_else_changed_is_409_with_what_it_is_now()
+    {
+        var was = TestSeason.Build().Rounds[2].Matches[0].HomeLineup[0];
+        string Edit(int points) => JsonSerializer.Serialize(new[] { new { match = 0, side = "home", slot = 0, points, player = was.Player, club = was.Club, was = new { points = was.Points } } });
+
+        Assert.Equal(200, Read(await functions.SaveScoresAsync(Request(AlexEmail, Edit(150)), 2030, 3, Ct)).Status);
+        var (status, body) = Read(await functions.SaveScoresAsync(Request(OwnerEmail, Edit(160)), 2030, 3, Ct));
+
+        Assert.Equal(409, status);
+        Assert.Contains($"{was.Player} (now 150)", body.GetProperty("error").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_broken_rule_is_400_with_the_reason()
     {
         var (status, body) = Read(await functions.SaveScoresAsync(Request(AlexEmail, "[]"), 2030, 1, Ct));

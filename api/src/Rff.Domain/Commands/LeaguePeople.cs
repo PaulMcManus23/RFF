@@ -15,7 +15,7 @@ public sealed record LeaguePerson(string PersonId, string Name, string CoachId, 
 public static partial class LeaguePeople
 {
     /// <summary>Everyone who has coached in any of <paramref name="seasons"/>, by their latest season.</summary>
-    public static IReadOnlyList<LeaguePerson> Of(IEnumerable<Season> seasons) =>
+    public static IReadOnlyList<LeaguePerson> Of(IEnumerable<SeasonHead> seasons) =>
         [.. seasons
             .SelectMany(s => s.Coaches.Select(c => new LeaguePerson(c.PersonId, c.Name, c.Id, s.Year)))
             .GroupBy(p => p.PersonId)

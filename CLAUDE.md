@@ -29,6 +29,12 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - `PageShell`'s `fit` makes a page fill the window from `xl` up, so its panels scroll and not the page. `useFullScreen` lets a page hide the sidebar and header in place, keeping its state.
   - A command takes a season and input and returns a `CommandResult {season, action, detail}`.
   - It throws a `CommandError` when the input breaks a rule.
+- **Nobody overwrites anybody** (`merges.ts`, C# `Merges.cs`): a save sends what it was changed from (`was`), and only what differs is saved.
+  - Scores merge player by player and stat by stat, settings one by one. A team for a round and the draft order are refused if they changed since, and an undo names its pick.
+  - When two people changed the same thing, the second gets a `ChangedError` (C# `ChangedException`, a 409) that says what it is now. `useLeagueCommand` refetches the season, and saving again goes over it knowingly.
+  - When two saves land together, `LeagueService` runs the later one again on the season as it now is (`OnLatestAsync`), so commands must be safe to run again. One that isn't must name what it changes, as `UndoPick` and `MakePick` do.
+    `CanRunAgain` lists the ones that are refused instead, such as a save from an older app that sends no `was`.
+  - A new command that replaces something whole needs a `was` too. `was` stays optional in the API, since installed apps can be older than it.
 - **Gateway** (`src/lib/league/gateway.ts`): `LeagueGateway` is the only way views read or change league data.
   - The preview gateway runs commands in memory.
   - The HTTP gateway will call the API.
@@ -102,6 +108,15 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 ### C# layers (`api/src`)
 
 - `Rff.Application`: `LeagueService` is the API's one entry point. `LeagueAccess` says who may run which command. `ISeasonStore` is the storage port.
+- Storage is Azure SQL (`Rff.Data`), moving to Cosmos DB (`Rff.Cosmos`): `docs/deploy.md`, Moving to Cosmos DB. Until SQL goes, change both and test both.
+  - `LeagueStorage` picks one by its connection string, and refuses to start with neither. `League:InMemory` is for offline use only.
+  - `HeadsAsync` reads every season's status and coaches cheaply. Use it, not every season in full, for anything asked often.
+  - `ILeagueBackups` copies a whole store out and in. Something new to store goes in `LeagueBackup` too, or a move loses it.
+- `Rff.Cosmos`: one container, partition key `/pk` (`Items.cs`). Everything saved together shares a partition, since a transaction covers only one.
+  - A season is a small item every save rewrites, plus `rounds`, `lists`, `players` and `log` items, written only when replaced.
+  - A season's version is its etag and the `people` item's: sign-ins are shared by every season, so a save that changes coaches fails if either has changed.
+  - Change an item only through `ChangeAsync` or a batch with `IfStill`. A plain upsert can overwrite someone.
+  - Only `/pk` and `/type` are indexed, in both `CosmosServices.cs` and `main.bicep`. The emulator doesn't measure request units: check new queries on the real account.
 - `Rff.Data`: `SqlSeasonStore` (EF Core, Azure SQL). One table per part of a season.
   - A save rewrites only the parts a command replaced (reference equality), so commands must keep untouched parts as the same objects.
   - The season row's rowversion is the season's version; a stale save throws `ConflictException`.
@@ -109,7 +124,8 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 - `Rff.Api`: Functions (.NET isolated) for Static Web Apps. Endpoints stay thin: read the caller (`ISignIn`), bind the body to a domain command, call `LeagueService`.
   - `ApiResults.BodyAsync` reads bodies strictly: a missing or null required field is a 400. Give a nullable constructor parameter a `= null` default, since the API leaves nulls out of what it sends and the web app may send them back that way.
 - `Rff.Import`: reads a season workbook (`WorkbookImport.Read`). Layout positions live there.
-- `Rff.Tools` (`rff`): `import-workbook`, `migrate`, `load`, `app-user`, `agent-token`. The connection string comes from `RFF_SQL`.
+- `Rff.Tools` (`rff`): `import-workbook`, `migrate`, `load`, `app-user`, `backup`, `restore`, `compare`, `agent-token`. Connection strings come from `RFF_SQL` and `RFF_COSMOS`.
+  - A backup has emails and private notes. `rff` won't write one inside the repo; keep it that way.
 - `Rff.Mcp` (`rff-mcp`): a stdio MCP server for Claude that calls the API's `agent/*` routes with an agent token (`docs/claude.md`).
   - Agent routes sign in with `AgentTokenSignIn` (hashes in `League:AgentTokenHashes`); an agent is an admin that never sees emails.
   - A tool's errors must be `McpException`s (`RffApiException` is one), or Claude sees only "an error occurred".
@@ -134,6 +150,7 @@ Text for the league's WhatsApp chat comes from `lib/rff/share-text.ts` (`*bold*`
   - Set `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `TESTINGPLATFORM_TELEMETRY_OPTOUT=1`.
   - `WorkbookReplayTests` replays each exported season against the workbook's own figures. It skips when the export isn't there (CI, and anyone without the data). Point `RFF_DATA_DIR` elsewhere if needed.
   - `Rff.Data.Tests` run against a real SQL Server named by `RFF_SQL_TESTS` (a connection string without a database). They skip when it isn't set. Each test class makes and drops its own database.
+  - `Rff.Cosmos.Tests` do the same on the Cosmos DB emulator named by `RFF_COSMOS_TESTS` (`./dev.ps1 -Cosmos` starts it).
   - Importer tests build a made-up workbook in code (`TestWorkbook.cs`). Never commit a real workbook.
 - Each new page or dialog gets a story in its page's own file (`features/rff/scores/scores.stories.tsx`), with `...pageStories` in its meta.
   - Titles are folders that follow the app's menu (`Season/Enter scores`, `Admin/Coaches`). A new folder or page goes in `storySorts` in `.storybook/main.ts` too.
@@ -145,9 +162,8 @@ Text for the league's WhatsApp chat comes from `lib/rff/share-text.ts` (`*bold*`
 - Hosting: Azure Static Web Apps Free, with managed C# .NET isolated Functions.
 - Who opens the app: `IVisitLog` (`SqlVisitLog`, table `Visitors`), noted when the app asks `/api/me`; admins see it on the Coaches page.
 - Errors and slow requests: Application Insights, through the Functions host (daily cap in `infra/main.bicep`). Never log an email or a coach's name.
-- Database: Azure SQL Database free tier.
-  - It pauses when idle, so use EF Core retry-on-failure.
-  - Set it to "auto-pause until next month" so it never bills.
+- Database: Azure SQL Database Basic (a fixed price a day, never pauses), then Cosmos DB free tier (`RFF_STORE`: `sql`, `copying`, `cosmos`). Keep EF Core retry-on-failure for dropped connections.
+  - Don't go back to the free offer: its monthly allowance ran out in 5 days (December 2026) and took RFF down.
 - Live updates: Azure SignalR Service Free, Serverless mode (managed Functions have no SignalR bindings).
   - `ILiveUpdates` is the port; `SignalRLiveUpdates` negotiates and broadcasts over REST. Without `ConnectionStrings:SignalR` it's off.
   - The only message is `seasonChanged(year)`; apps refetch that season (`useLiveUpdates`). Never push season data over SignalR.

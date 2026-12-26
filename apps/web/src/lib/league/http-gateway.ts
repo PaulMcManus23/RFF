@@ -1,5 +1,6 @@
 import type { ImportRow } from '@/lib/rff/afl-import'
 import type { UnclaimedCoach } from '@/lib/rff/coach-claims'
+import { ChangedError } from '@/lib/rff/command'
 import type { LeaguePerson } from '@/lib/rff/people'
 import type { PlayerForm, PlayerSeason } from '@/lib/rff/player-form'
 import type { PlayerGame, StatRound } from '@/lib/rff/player-stats'
@@ -32,8 +33,13 @@ const fallback: Record<number, string> = {
   401: 'Your sign-in has expired. Sign in again.',
   403: "You can't do that.",
   404: 'Not found.',
-  409: 'Someone else changed this season. Reload and try again.',
+  409: 'Someone else is changing this season too. Try again.',
 }
+
+/** Someone else changed the same thing first, so nothing was saved. The page now shows theirs. */
+export const isChanged = (error: unknown) =>
+  error instanceof ChangedError ||
+  (error instanceof GatewayError && error.status === 409)
 
 /**
  * Calls the RFF API. The server runs the same commands as the preview gateway, checks who may
@@ -93,8 +99,8 @@ export function createHttpGateway({
       seasonCall('PUT', season(y, '/lineups'), lineup),
     saveScores: (y, round, edits) =>
       seasonCall('PUT', season(y, `/rounds/${round}/scores`), edits),
-    saveSettings: (y, settings, status) =>
-      seasonCall('PUT', season(y, '/settings'), { settings, status }),
+    saveSettings: (y, settings, status, was) =>
+      seasonCall('PUT', season(y, '/settings'), { settings, status, was }),
     setRoundLock: (y, round, locked) =>
       seasonCall('PUT', season(y, `/rounds/${round}/lock`), { locked }),
     makeFixture: (y, rounds) =>
@@ -116,11 +122,12 @@ export function createHttpGateway({
     addCoach: (y, coach) => seasonCall('POST', season(y, '/coaches'), coach),
     renameCoach: (y, id, name) => seasonCall('PUT', season(y, `/coaches/${encodeURIComponent(id)}/name`), { name }),
     removeCoach: (y, id) => seasonCall('DELETE', season(y, `/coaches/${encodeURIComponent(id)}`)),
-    setDraftOrder: (y, order) =>
-      seasonCall('PUT', season(y, '/draft-order'), { order }),
+    setDraftOrder: (y, order, was) =>
+      seasonCall('PUT', season(y, '/draft-order'), { order, was }),
     openDraft: (y) => seasonCall('POST', season(y, '/draft/open')),
     makePick: (y, pick) => seasonCall('POST', season(y, '/draft/picks'), pick),
-    undoPick: (y) => seasonCall('DELETE', season(y, '/draft/picks/last')),
+    undoPick: (y, { overall, player }) =>
+      seasonCall('POST', season(y, '/draft/undo'), { overall, player }),
     resetDraft: (y) => seasonCall('POST', season(y, '/draft/reset')),
     getJottings: (y) => jottings('GET', y),
     saveJottings: (y, _, changes) => jottings('PATCH', y, changes),

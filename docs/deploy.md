@@ -1,11 +1,12 @@
 # Deploying RFF
 
-Everything runs on free tiers:
+Everything but the database runs on free tiers:
 
 | Piece | Azure service | Cost |
 | --- | --- | --- |
 | Site, sign-in, API | Static Web Apps **Free** (managed .NET 10 isolated Functions) | Free |
-| Database | Azure SQL Database **free offer** (serverless GP, 100k vCore-seconds and 32 GB a month) | Free; pauses for the rest of the month instead of billing if the allowance runs out |
+| Database | Azure SQL Database **Basic** (5 DTU, 2 GB), since 26 December 2026 | About A$0.27 a day, used or not |
+| Database, once moved ([below](#moving-to-cosmos-db)) | Azure Cosmos DB **free tier** (1,000 request units a second, 25 GB) | Free |
 | Live updates (draft picks, scores) | Azure SignalR Service **Free** in Serverless mode (20 connections, 20,000 messages a day) | Free |
 | API requests and errors | Application Insights, 0.1 GB a day cap | Free up to 5 GB a month for each billing account |
 
@@ -13,11 +14,11 @@ The GitHub workflow (`.github/workflows/ci.yml`) builds, tests and deploys every
 Pull requests don't run it; start it by hand (Actions, CI, Run workflow) to check a branch.
 Deploying runs `infra/deploy.ps1`, which:
 
-1. deploys `infra/main.bicep` (the Static Web App, the SQL server, the free database, the free
+1. deploys `infra/main.bicep` (the Static Web App, the SQL server and database, the free
    SignalR Service and Application Insights),
 2. lets the runner's IP through the SQL firewall, runs `rff migrate` as the SQL admin, then
    `rff app-user` so the API signs in as a user that can read and write data but not change the
-   schema, and closes the firewall again,
+   schema, and closes the firewall again (skipped once `RFF_STORE` is `cosmos`),
 3. hands the site and the prebuilt API to the Static Web Apps deploy action.
 
 ## One-off setup
@@ -46,6 +47,8 @@ Deploying runs `infra/deploy.ps1`, which:
    - `AZURE_CLIENT_ID`: the app registration's client ID.
    - `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`.
    - `RFF_RESOURCE_GROUP`: `rff`, or your group's name.
+   - `RFF_STORE` (optional): `sql` (the default), `copying` or `cosmos`. See
+     [Moving to Cosmos DB](#moving-to-cosmos-db).
 
    Secrets:
    - `RFF_SQL_ADMIN_PASSWORD`: the SQL admin's password (migrations only).
@@ -81,6 +84,53 @@ az sql server firewall-rule delete -g rff -s <sql-server-name> -n me
 or Ladder and Results sheets that disagree). New seasons after that start in the app (Admin, New
 season), not from a spreadsheet.
 
+## Moving to Cosmos DB
+
+`RFF_STORE` moves the league in stages, so each step can be checked before the next:
+
+| `RFF_STORE` | Cosmos DB account | The API uses | SQL |
+| --- | --- | --- | --- |
+| `sql` (or unset) | not made | SQL | live |
+| `copying` | made, free tier | SQL | live |
+| `cosmos` | live | Cosmos DB | left as it was, the way back |
+
+The free tier can only be chosen when the account is made, and a subscription gets one.
+Register the provider once first: `az provider register -n Microsoft.DocumentDB`.
+
+**1. Make the account.** Set the variable `RFF_STORE` to `copying` and run the CI workflow. Nothing changes for the league.
+
+**2. Practise the copy.** From `api`, with your IP through the SQL firewall and `RFF_SQL` set as in
+[Load the history](#load-the-history):
+
+```powershell
+$env:RFF_COSMOS = az cosmosdb keys list -g rff -n <cosmos-account> --type connection-strings --query 'connectionStrings[0].connectionString' -o tsv
+dotnet run --project src/Rff.Tools -- backup ~/.rff/league.json --store sql
+dotnet run --project src/Rff.Tools -- restore ~/.rff/league.json --store cosmos
+```
+
+`restore` reads everything back and says what differs. The file has emails and private notes: `rff`
+won't write it inside the repo. Delete it when you're done.
+
+**3. Switch.** Pick a quiet time. Saving fails from the first line until the last, about 2 minutes:
+
+```powershell
+dotnet run --project src/Rff.Tools -- app-user --name rff_app --read-only   # needs RFF_SQL_APP_PASSWORD
+dotnet run --project src/Rff.Tools -- backup ~/.rff/league.json --store sql
+dotnet run --project src/Rff.Tools -- restore ~/.rff/league.json --store cosmos --replace
+az staticwebapp appsettings set -g rff -n <web-app> --setting-names "ConnectionStrings__Cosmos=$env:RFF_COSMOS" -o none
+```
+
+Don't push while SQL is read-only: a deploy lets the API write to it again. If the copy says
+anything differs, stop, and run `app-user` without `--read-only`.
+
+**4. Make it stick.** Set `RFF_STORE` to `cosmos` and run the CI workflow.
+
+**Going back**, keeping what changed since: back up with `--store cosmos`, restore with
+`--store sql --replace`, set `RFF_STORE` to `copying` and run the CI workflow. That also lets the API
+write to SQL again. Don't delete the SQL database until you're sure.
+
+Planned positions aren't copied: the wish list replaced them, and the web app no longer asks.
+
 ## Sign-in
 
 Static Web Apps Free signs people in with Microsoft. GitHub sign-in is blocked in
@@ -109,8 +159,9 @@ if they signed out.
 
 ## Things to know
 
-- **Cold starts.** The database pauses after an hour idle. The first request after that waits while
-  it resumes (up to about a minute); the API retries rather than failing.
+- **Why not the free database.** The free offer bills its 100,000 vCore-seconds for as long as the
+  database is awake, which lasted 5 days in December 2026. It then paused RFF until the next month.
+- **Cold starts.** The first request after a quiet spell waits while the API starts.
 - **Storybook ships with the site**, at `/storybook/`, for anyone signed in. `pnpm build:swa`
   builds it into `dist/storybook` from the made-up demo seasons, then
   `scripts/check-no-league-data.mjs` fails the build if `dist` holds any league data (a `data`
@@ -123,7 +174,10 @@ if they signed out.
   subscription needs its providers registered once: `az provider register -n Microsoft.Insights`
   and `az provider register -n Microsoft.OperationalInsights`.
 - **Preview environments are off**, because they'd share the one database. Deploy from `main`.
-- **Backups**: the free database keeps 7 days of point-in-time restore on local redundancy.
+- **Backups**: SQL and Cosmos DB each keep 7 days of point-in-time restore. A Cosmos DB restore goes
+  into a new account and costs a little. `rff backup` makes a copy of your own.
+- **No storage, no start.** Without a connection string the API refuses to start, rather than show an
+  empty league and lose what's saved in it.
 - **One free SignalR per subscription.** Azure allows only one Free SignalR Service in a
   subscription. If yours already has one, add the secret `RFF_LIVE_UPDATES` = `false` to the `production` environment;
   the app then polls every few seconds on the draft page instead.

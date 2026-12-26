@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { toast } from 'sonner'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultLineup, isNamed, lineupOf } from '@/lib/rff/lineup-rules'
 import { demoSeason } from '@/test-fixtures/demo-season'
 import { useAuthStore } from '@/stores/auth-store'
@@ -60,6 +61,36 @@ describe('useMyTeam', () => {
     expect(isNamed(lineupOf(saved.rounds.find((r) => r.round === 21)!, 'alex'))).toBe(true)
     expect(saved.audit[0]).toMatchObject({ action: 'lineup', detail: 'Alex: team named for round 21' })
     expect(open(result.current).status).toMatch(/is in/)
+  })
+
+  it("doesn't undo a team someone else named first, until asked again", async () => {
+    const error = vi.spyOn(toast, 'error')
+    const { result, act, gateway } = await renderWithLeague(() => useMyTeam())
+    await expect.poll(() => result.current.ready).toBe(true)
+    const starters = () => open(result.current).starters.rows.flatMap((r) => r.slots)
+    const values = () => [...starters(), ...open(result.current).emergencies.slots].map((s) => s.value)
+    const team = () => values().map((v) => (v ? { player: v.split('|')[0], club: v.split('|')[1] } : null))
+    for (const i of starters().keys()) {
+      const slot = starters()[i]
+      if (!slot.value) await act(() => slot.onChange(slot.options.find((o) => !o.disabled)!.value))
+    }
+    // The same coach names a team on another device.
+    const theirs = team()
+    await gateway.submitLineup(2026, { round: 21, coachId: 'alex', picks: theirs, was: [] })
+    const [first, second] = starters()
+    await act(() => first.onChange(''))
+    await act(() => starters()[1].onChange(first.value))
+    await act(() => starters()[0].onChange(second.value))
+    const mine = team()
+    const named = async () => lineupOf((await gateway.getSeason(2026)).rounds.find((r) => r.round === 21)!, 'alex')!.map((s) => s.player)
+
+    await act(() => open(result.current).save())
+    expect(error).toHaveBeenLastCalledWith(expect.stringContaining('was changed while you had it open'))
+    expect(await named()).toEqual(theirs.map((p) => p?.player ?? ''))
+    expect(team()).toEqual(mine)
+
+    await act(() => open(result.current).save())
+    expect(await named()).toEqual(mine.map((p) => p?.player ?? ''))
   })
 
   describe('for an admin', () => {

@@ -12,7 +12,7 @@ public class CoachClaimsTests
     {
         var season = With(With(TestSeason.Build(), "alex", c => c with { Email = "alex@example.com" }), "billie", c => c with { IsAdmin = true });
 
-        Assert.Equal([new UnclaimedCoach(season.Year, "casey", "Casey"), new UnclaimedCoach(season.Year, "drew", "Drew")], CoachClaims.Unclaimed([season]));
+        Assert.Equal([new UnclaimedCoach(season.Year, "casey", "Casey"), new UnclaimedCoach(season.Year, "drew", "Drew")], CoachClaims.Unclaimed([season.Head]));
     }
 
     [Fact]
@@ -21,7 +21,7 @@ public class CoachClaimsTests
         var past = TestSeason.Build() with { Year = 2029, Status = SeasonStatus.Complete };
         past = With(With(past, "alex", c => c with { Email = "alex@example.com" }), "billie", c => c with { IsAdmin = true });
 
-        Assert.Equal(["Casey", "Drew"], CoachClaims.Unclaimed([past, TestSeason.Setup()]).Select(c => c.Name));
+        Assert.Equal(["Casey", "Drew"], CoachClaims.Unclaimed([past.Head, TestSeason.Setup().Head]).Select(c => c.Name));
     }
 
     [Fact]
@@ -33,9 +33,9 @@ public class CoachClaimsTests
         var over = playing with { Status = SeasonStatus.Complete };
 
         // Drew only coached in the earlier season.
-        Assert.Equal([(2031, "alex"), (2031, "billie"), (2031, "casey"), (2030, "drew")], CoachClaims.Unclaimed([playing, setup]).Select(c => (c.Year, c.CoachId)));
-        Assert.Equal(["alex", "billie", "casey"], CoachClaims.Unclaimed([over, setup]).Select(c => c.CoachId));
-        Assert.Equal(4, CoachClaims.Unclaimed([over]).Count);
+        Assert.Equal([(2031, "alex"), (2031, "billie"), (2031, "casey"), (2030, "drew")], CoachClaims.Unclaimed([playing.Head, setup.Head]).Select(c => (c.Year, c.CoachId)));
+        Assert.Equal(["alex", "billie", "casey"], CoachClaims.Unclaimed([over.Head, setup.Head]).Select(c => c.CoachId));
+        Assert.Equal(4, CoachClaims.Unclaimed([over.Head]).Count);
         Assert.Empty(CoachClaims.Unclaimed([]));
     }
 
@@ -70,7 +70,7 @@ public class CoachClaimsTests
         var result = new ResetSignIn("casey").Apply(season);
 
         Assert.Equal("Casey's sign-in reset", result.Detail);
-        Assert.Contains(CoachClaims.Unclaimed([result.Season]), c => c.CoachId == "casey");
+        Assert.Contains(CoachClaims.Unclaimed([result.Season.Head]), c => c.CoachId == "casey");
         Assert.Throws<CommandException>(() => new ResetSignIn("casey").Apply(result.Season));
     }
 

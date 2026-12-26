@@ -1,7 +1,7 @@
 // The draft: a snake draft over the season's AFL pool. Picks are the numbered entries on each
 // coach's list ('1' is their first-round pick), so the board, whose turn it is and what's left
 // all come from the lists. Pure: no I/O, no React. The API runs the same rules in C#.
-import { CommandError, type CommandResult } from './command'
+import { ChangedError, CommandError, type CommandResult } from './command'
 import { playerKey, takenPlayers, type PoolPlayer } from './list-rules'
 import type { Coach, ListEntry, Season } from './types'
 
@@ -98,18 +98,30 @@ export function openDraft(season: Season): CommandResult {
   }
 }
 
-export type MakePick = { coachId: string; player: PoolPlayer }
+export type MakePick = {
+  coachId: string
+  player: PoolPlayer
+  /**
+   * Which pick it's for. A coach can have two in a row, so without it a pick made twice at once
+   * would take their next one too.
+   */
+  overall?: number
+}
 
 /** The coach on the clock takes a player. The last pick ends the draft and starts the season. */
 export function makePick(
   season: Season,
-  { coachId, player }: MakePick
+  { coachId, player, overall }: MakePick
 ): CommandResult {
   const { next, total } = draftState(season)
   if (season.status !== 'drafting' || !next)
     throw new CommandError("The draft isn't open.")
   if (next.coachId !== coachId)
     throw new CommandError(`It's ${coachName(season, next.coachId)}'s pick.`)
+  if (overall !== undefined && overall !== next.overall)
+    throw new ChangedError(
+      `Someone else changed the draft: it's up to pick ${next.overall}, not ${overall}. Check it, then pick again.`
+    )
   const key = playerKey(player)
   const pooled = season.players.find((p) => playerKey(p) === key)
   if (!pooled)
@@ -159,9 +171,19 @@ export function undoablePick(season: Season): DraftPick | null {
   )
 }
 
-/** Admin: takes back the last pick (a misclick, or the wrong player). Reopens a just-finished draft. */
-export function undoPick(season: Season): CommandResult {
+/**
+ * Admin: takes back the last pick (a misclick, or the wrong player). Reopens a just-finished draft.
+ * `pick` is the one being taken back: if it isn't the last one any more, nothing is undone.
+ */
+export function undoPick(
+  season: Season,
+  pick?: Pick<DraftPick, 'overall' | 'player'>
+): CommandResult {
   const last = undoablePick(season)
+  if (pick && (last?.overall !== pick.overall || last.player !== pick.player))
+    throw new ChangedError(
+      `Pick ${pick.overall} isn't the last pick any more: someone else changed the draft. Check it, then try again.`
+    )
   if (!last)
     throw new CommandError(
       season.status === 'drafting'

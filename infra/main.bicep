@@ -1,7 +1,9 @@
 // RFF in Azure, as cheaply as it goes:
 //  - Static Web Apps Free: the PWA, sign-in, and the API as managed .NET isolated Functions
-//  - Azure SQL Database free offer: serverless, pauses when idle, and pauses for the rest of the
-//    month instead of billing if the free allowance runs out
+//  - Azure SQL Database Basic: a small fixed price a day, and it never pauses. (The free offer's
+//    monthly allowance lasts about 41 hours awake, then it stays paused until the next month.)
+//  - Azure Cosmos DB free tier: 1,000 request units a second and 25 GB, free for good. The league is
+//    moving here from SQL in stages: see `store`
 //  - Azure SignalR Service Free (Serverless mode): live updates, such as draft picks
 //  - Application Insights: API requests and errors, capped well inside the free 5 GB a month
 // Deploy to a resource group: az deployment group create -g <rg> -f infra/main.bicep -p infra/main.bicepparam
@@ -37,6 +39,10 @@ param agentTokenHashes array = []
 @description('Live updates through Azure SignalR Service Free. A subscription can have only one Free SignalR Service: set false if yours already has one, and the app polls instead.')
 param liveUpdates bool = true
 
+@description('Where the league is kept. sql: Azure SQL only. copying: makes the Cosmos DB account too, but the API stays on SQL while the data is copied. cosmos: the API uses Cosmos DB, and SQL stays as the way back.')
+@allowed(['sql', 'copying', 'cosmos'])
+param store string = 'sql'
+
 @description('API requests and errors in Application Insights. False: no monitoring resources.')
 param monitoring bool = true
 
@@ -67,18 +73,84 @@ resource sql 'Microsoft.Sql/servers@2023-08-01' = {
     name: name
     location: location
     sku: {
-      name: 'GP_S_Gen5'
-      tier: 'GeneralPurpose'
-      family: 'Gen5'
-      capacity: 2
+      name: 'Basic'
+      tier: 'Basic'
+      capacity: 5
     }
     properties: {
-      useFreeLimit: true
-      freeLimitExhaustionBehavior: 'AutoPause'
-      autoPauseDelay: 60
-      minCapacity: json('0.5')
+      maxSizeBytes: 2147483648
       zoneRedundant: false
       requestedBackupStorageRedundancy: 'Local'
+    }
+  }
+}
+
+// The free tier is chosen when the account is made, and a subscription can have only one. The limit on
+// throughput means it can't grow past what's free. Strong consistency: an app that hears a season has
+// changed must read the change, whichever copy of the API answers.
+resource cosmos 'Microsoft.DocumentDB/databaseAccounts@2024-11-15' = if (store != 'sql') {
+  name: '${name}-cosmos-${suffix}'
+  location: location
+  kind: 'GlobalDocumentDB'
+  properties: {
+    databaseAccountOfferType: 'Standard'
+    enableFreeTier: true
+    capacity: {
+      totalThroughputLimit: 1000
+    }
+    locations: [
+      { locationName: location, failoverPriority: 0, isZoneRedundant: false }
+    ]
+    consistencyPolicy: {
+      defaultConsistencyLevel: 'Strong'
+    }
+    // Restores to any second of the last 7 days. This tier has no storage charge (a restore does).
+    backupPolicy: {
+      type: 'Continuous'
+      continuousModeProperties: {
+        tier: 'Continuous7Days'
+      }
+    }
+    minimalTlsVersion: 'Tls12'
+    // Unused allowance from quiet minutes covers a busy one.
+    enableBurstCapacity: true
+    // The API's key reads and writes items. It can't delete the container.
+    disableKeyBasedMetadataWriteAccess: true
+  }
+
+  resource database 'sqlDatabases' = {
+    name: name
+    properties: {
+      resource: {
+        id: name
+      }
+    }
+
+    resource league 'containers' = {
+      name: 'league'
+      properties: {
+        resource: {
+          id: 'league'
+          partitionKey: {
+            kind: 'Hash'
+            paths: ['/pk']
+          }
+          // Only what queries filter on, the same as CosmosServices.cs: indexing the rest would make every save dearer.
+          indexingPolicy: {
+            indexingMode: 'consistent'
+            includedPaths: [
+              { path: '/pk/?' }
+              { path: '/type/?' }
+            ]
+            excludedPaths: [
+              { path: '/*' }
+            ]
+          }
+        }
+        options: {
+          throughput: 1000
+        }
+      }
     }
   }
 }
@@ -148,10 +220,14 @@ resource web 'Microsoft.Web/staticSites@2024-04-01' = {
     name: 'appsettings'
     properties: union(
       {
-        // Connection Timeout is long because the database may be waking from auto-pause.
+        // Connection Timeout is long because the first call after a quiet spell also starts the API.
         // The password is double-quoted (inner quotes doubled), so ; ' and " in it can't break the string.
         ConnectionStrings__Rff: 'Server=tcp:${sql.properties.fullyQualifiedDomainName},1433;Database=${name};User ID=${sqlAppLogin};Password="${replace(sqlAppPassword, '"', '""')}";Encrypt=True;Connection Timeout=60'
       },
+      // The API uses this one when it's there. SQL's stays, so going back is one setting.
+      store == 'cosmos'
+        ? { ConnectionStrings__Cosmos: 'AccountEndpoint=${cosmos!.properties.documentEndpoint};AccountKey=${cosmos!.listKeys().primaryMasterKey};' }
+        : {},
       reduce(range(0, length(adminEmails)), {}, (all, i) => union(all, { 'League__AdminEmails__${i}': adminEmails[i] })),
       reduce(range(0, length(agentTokenHashes)), {}, (all, i) => union(all, { 'League__AgentTokenHashes__${i}': agentTokenHashes[i] })),
       liveUpdates ? { ConnectionStrings__SignalR: live!.listKeys().primaryConnectionString } : {},
@@ -165,3 +241,4 @@ output webName string = web.name
 output webUrl string = 'https://${web.properties.defaultHostname}'
 output sqlServer string = sql.properties.fullyQualifiedDomainName
 output databaseName string = name
+output cosmosName string = store == 'sql' ? '' : cosmos!.name

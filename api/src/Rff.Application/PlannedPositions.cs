@@ -1,3 +1,4 @@
+using Rff.Domain.Commands;
 using Rff.Domain.Draft;
 
 namespace Rff.Application;
@@ -56,4 +57,17 @@ public sealed class InMemoryPlannedPositions : IPlannedPositions
 
         return Task.CompletedTask;
     }
+}
+
+/// <summary>
+/// For a store that doesn't keep planned positions: the wish list has them now. Only an app left open
+/// since before it did still asks, and it's told, so nothing is lost without a word.
+/// </summary>
+public sealed class NoPlannedPositions : IPlannedPositions
+{
+    public Task<IReadOnlyList<PlannedPosition>> ListAsync(int year, string coachId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<PlannedPosition>>([]);
+
+    public Task SaveAsync(int year, string coachId, PlannedPosition plan, CancellationToken cancellationToken) =>
+        throw new CommandException("Positions are in your wish list now. Refresh RFF to see them.");
 }

@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Options;
 using Rff.Domain.Commands;
 using Rff.Domain.Draft;
+using Rff.Domain.Fixtures;
+using Rff.Domain.Lineups;
 using Rff.Domain.Players;
 
 namespace Rff.Application;
@@ -31,6 +33,9 @@ public sealed record ImportPreview(ImportDiff Diff, IReadOnlyList<ImportError> E
 /// </summary>
 public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptions<LeagueOptions> options, ILiveUpdates? live = null, IVisitLog? visits = null, IPlannedPositions? plans = null, IAflSquads? squads = null, IJottings? jottings = null)
 {
+    /// <summary>How often a change is tried when others keep saving first.</summary>
+    private const int MostTries = 10;
+
     private readonly ILiveUpdates live = live ?? NoLiveUpdates.Instance;
 
     private readonly IVisitLog visits = visits ?? new InMemoryVisitLog();
@@ -61,11 +66,10 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
         var seasons = new List<MySeason>();
         if (member)
         {
-            foreach (var year in await store.YearsAsync(cancellationToken))
+            foreach (var season in await store.HeadsAsync(cancellationToken))
             {
-                var season = (await LoadAsync(year, cancellationToken)).Season;
-                var access = LeagueAccess.For(season, user, Options);
-                seasons.Add(new MySeason(year, season.Status, access.Coach?.Id, access.IsAdmin));
+                var (coach, isAdmin) = LeagueAccess.RoleOf(season.Coaches, user, Options);
+                seasons.Add(new MySeason(season.Year, season.Status, coach?.Id, isAdmin));
             }
         }
 
@@ -82,10 +86,7 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
     public async Task<IReadOnlyList<SeasonSummary>> SeasonsAsync(LeagueUser user, CancellationToken cancellationToken)
     {
         await RequireMemberAsync(user, cancellationToken);
-        var seasons = new List<SeasonSummary>();
-        foreach (var year in await store.YearsAsync(cancellationToken))
-            seasons.Add(new SeasonSummary(year, (await LoadAsync(year, cancellationToken)).Season.Status));
-        return seasons;
+        return [.. (await store.HeadsAsync(cancellationToken)).Select(s => new SeasonSummary(s.Year, s.Status))];
     }
 
     public async Task<Season> GetSeasonAsync(int year, LeagueUser user, CancellationToken cancellationToken)
@@ -116,7 +117,7 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
     /// <summary>Where the caller plans to play their players. Nobody else sees it, admins included.</summary>
     public async Task<IReadOnlyList<PlannedPosition>> PlannedPositionsAsync(int year, LeagueUser user, CancellationToken cancellationToken)
     {
-        var (_, coachId) = await CoachingAsync(year, user, cancellationToken);
+        var coachId = await CoachIdAsync(year, user, cancellationToken);
         return await plans.ListAsync(year, coachId, cancellationToken);
     }
 
@@ -127,8 +128,8 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
     public async Task<IReadOnlyList<PlannedPosition>> SavePlannedPositionAsync(int year, LeagueUser user, PlannedPosition plan, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        var (season, coachId) = await CoachingAsync(year, user, cancellationToken);
-        PlannedPositionRules.Check(season, plan);
+        var coachId = await CoachIdAsync(year, user, cancellationToken);
+        PlannedPositionRules.Check((await LoadAsync(year, cancellationToken)).Season, plan);
         await plans.SaveAsync(year, coachId, plan, cancellationToken);
         return await plans.ListAsync(year, coachId, cancellationToken);
     }
@@ -136,7 +137,7 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
     /// <summary>The caller's wish list and notes for the draft. Nobody else sees them, admins included.</summary>
     public async Task<IReadOnlyList<Jotting>> JottingsAsync(int year, LeagueUser user, CancellationToken cancellationToken)
     {
-        var (_, coachId) = await CoachingAsync(year, user, cancellationToken);
+        var coachId = await CoachIdAsync(year, user, cancellationToken);
         return await jottings.ListAsync(year, coachId, cancellationToken);
     }
 
@@ -146,22 +147,42 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
     /// </summary>
     public async Task<IReadOnlyList<Jotting>> SaveJottingsAsync(int year, LeagueUser user, IReadOnlyList<JottingChange> changes, CancellationToken cancellationToken)
     {
-        var (_, coachId) = await CoachingAsync(year, user, cancellationToken);
+        var coachId = await CoachIdAsync(year, user, cancellationToken);
         JottingRules.Check(changes);
         await jottings.SaveAsync(year, coachId, changes, cancellationToken);
         return await jottings.ListAsync(year, coachId, cancellationToken);
     }
 
-    private async Task<(Season Season, string CoachId)> CoachingAsync(int year, LeagueUser user, CancellationToken cancellationToken)
+    /// <summary>The caller's coach in a season. Notes are saved every few seconds, so this doesn't read the whole season.</summary>
+    private async Task<string> CoachIdAsync(int year, LeagueUser user, CancellationToken cancellationToken)
     {
         await RequireMemberAsync(user, cancellationToken);
-        var season = (await LoadAsync(year, cancellationToken)).Season;
-        var coach = LeagueAccess.For(season, user, Options).Coach ?? throw new ForbiddenException($"You're not a coach in {year}.");
-        return (season, coach.Id);
+        var season = (await store.HeadsAsync(cancellationToken)).FirstOrDefault(s => s.Year == year) ?? throw NoSeason(year);
+        var (coach, _) = LeagueAccess.RoleOf(season.Coaches, user, Options);
+        return (coach ?? throw new ForbiddenException($"You're not a coach in {year}.")).Id;
     }
 
     /// <summary>Runs one command against a season and saves it.</summary>
-    public async Task<Season> RunAsync(int year, LeagueUser user, ISeasonCommand command, CancellationToken cancellationToken)
+    public Task<Season> RunAsync(int year, LeagueUser user, ISeasonCommand command, CancellationToken cancellationToken) =>
+        CanRunAgain(command)
+            ? OnLatestAsync(() => RunOnceAsync(year, user, command, cancellationToken), cancellationToken)
+            : RunOnceAsync(year, user, command, cancellationToken);
+
+    /// <summary>
+    /// Whether a change still means the same once someone else has saved. It does when it says what it was
+    /// changed from (the rules then refuse it if that has gone), or changes only what it names. One that
+    /// replaces something without having seen it is refused instead, for the person to look first.
+    /// </summary>
+    private static bool CanRunAgain(ISeasonCommand command) => command switch
+    {
+        UndoPick { Overall: null } or MakePick { Overall: null } => false,
+        SaveSettings { Was: null } or SetDraftOrder { Was: null } or SubmitLineup { Was: null } => false,
+        SaveScores scores => scores.Edits.All(e => e.Was is not null),
+        ResetDraft or MakeFixture or ImportPlayers => false,
+        _ => true,
+    };
+
+    private async Task<Season> RunOnceAsync(int year, LeagueUser user, ISeasonCommand command, CancellationToken cancellationToken)
     {
         var stored = await LoadAsync(year, cancellationToken);
         var access = LeagueAccess.For(stored.Season, user, Options);
@@ -177,12 +198,15 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
     /// that's how someone new says who they are.
     /// </summary>
     public async Task<IReadOnlyList<UnclaimedCoach>> UnclaimedCoachesAsync(CancellationToken cancellationToken) =>
-        CoachClaims.Unclaimed([.. (await LoadAllAsync(cancellationToken)).Select(s => s.Season)]);
+        CoachClaims.Unclaimed(await store.HeadsAsync(cancellationToken));
 
     /// <summary>Links the caller's sign-in to a coach nobody signs in as yet, which lets them into the league.</summary>
     /// <exception cref="ForbiddenException">Their sign-in already has a coach.</exception>
     /// <exception cref="CommandException">The coach isn't there to claim: someone has them, or an admin must link them.</exception>
-    public async Task<Season> ClaimCoachAsync(int year, LeagueUser user, string coachId, CancellationToken cancellationToken)
+    public Task<Season> ClaimCoachAsync(int year, LeagueUser user, string coachId, CancellationToken cancellationToken) =>
+        OnLatestAsync(() => ClaimCoachOnceAsync(year, user, coachId, cancellationToken), cancellationToken);
+
+    private async Task<Season> ClaimCoachOnceAsync(int year, LeagueUser user, string coachId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
         if (user.IsAgent || await store.IsMemberAsync(user.Email, cancellationToken))
@@ -191,10 +215,9 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
         }
 
         // They're not in the league yet, so a refusal says nothing about a coach they weren't offered.
-        var all = await LoadAllAsync(cancellationToken);
-        var coach = CoachClaims.Unclaimed([.. all.Select(s => s.Season)]).FirstOrDefault(c => c.Year == year && c.CoachId == coachId)
+        var coach = CoachClaims.Unclaimed(await store.HeadsAsync(cancellationToken)).FirstOrDefault(c => c.Year == year && c.CoachId == coachId)
             ?? throw new CommandException("That coach can't be claimed any more. Pick another, or ask an admin to link your sign-in.");
-        var stored = all.First(s => s.Season.Year == year);
+        var stored = await LoadAsync(year, cancellationToken);
         var command = new ClaimCoach(coachId, user.Email.Trim());
         LeagueAccess.For(stored.Season, user, Options).Authorize(command);
 
@@ -210,7 +233,10 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
     /// from the season being looked at. Every season is checked before any is saved: the name must
     /// be free in each, and the caller an admin of each one that changes.
     /// </summary>
-    public async Task<Season> RenameCoachAsync(int year, LeagueUser user, string coachId, string name, CancellationToken cancellationToken)
+    public Task<Season> RenameCoachAsync(int year, LeagueUser user, string coachId, string name, CancellationToken cancellationToken) =>
+        OnLatestAsync(() => RenameCoachOnceAsync(year, user, coachId, name, cancellationToken), cancellationToken);
+
+    private async Task<Season> RenameCoachOnceAsync(int year, LeagueUser user, string coachId, string name, CancellationToken cancellationToken)
     {
         await RequireMemberAsync(user, cancellationToken);
         var all = await LoadAllAsync(cancellationToken);
@@ -218,7 +244,7 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
         var coach = viewed.Season.Coaches.FirstOrDefault(c => c.Id == coachId) ?? throw new CommandException("No such coach.");
 
         // A name is one person's across the league: the honour roll and records keep names as text.
-        var other = LeaguePeople.Of(all.Select(s => s.Season))
+        var other = LeaguePeople.Of(all.Select(s => s.Season.Head))
             .FirstOrDefault(p => p.PersonId != coach.PersonId && string.Equals(p.Name, name?.Trim(), StringComparison.OrdinalIgnoreCase));
         if (other is not null)
         {
@@ -261,18 +287,21 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
     public async Task<IReadOnlyList<LeaguePerson>> PeopleAsync(LeagueUser user, CancellationToken cancellationToken)
     {
         await RequireMemberAsync(user, cancellationToken);
-        return LeaguePeople.Of((await LoadAllAsync(cancellationToken)).Select(s => s.Season));
+        return LeaguePeople.Of(await store.HeadsAsync(cancellationToken));
     }
 
     /// <summary>Adds a coach to a season being set up: someone new, or a former coach rejoining.</summary>
-    public async Task<Season> AddCoachAsync(int year, LeagueUser user, AddCoach command, CancellationToken cancellationToken)
+    public Task<Season> AddCoachAsync(int year, LeagueUser user, AddCoach command, CancellationToken cancellationToken) =>
+        OnLatestAsync(() => AddCoachOnceAsync(year, user, command, cancellationToken), cancellationToken);
+
+    private async Task<Season> AddCoachOnceAsync(int year, LeagueUser user, AddCoach command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
         var all = await LoadAllAsync(cancellationToken);
         var stored = all.FirstOrDefault(s => s.Season.Year == year) ?? throw new NotFoundException($"There's no {year} season.");
         var access = LeagueAccess.For(stored.Season, user, Options);
         access.Authorize(command);
-        var people = LeaguePeople.Of(all.Select(s => s.Season));
+        var people = LeaguePeople.Of(all.Select(s => s.Season.Head));
         var next = WithSignIns(SeasonCommandRunner.Run(stored.Season, command with { People = people }, access.DisplayName(user), clock.GetUtcNow()), all);
         var saved = await store.SaveAsync(stored, next, cancellationToken);
         await live.SeasonChangedAsync(year, cancellationToken);
@@ -303,7 +332,7 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
             throw new ConflictException($"There's already a {command.Year} season.");
         }
 
-        var next = SeasonCommandRunner.Run(previous.Season, command with { People = LeaguePeople.Of(all.Select(s => s.Season)) }, access.DisplayName(user), clock.GetUtcNow());
+        var next = SeasonCommandRunner.Run(previous.Season, command with { People = LeaguePeople.Of(all.Select(s => s.Season.Head)) }, access.DisplayName(user), clock.GetUtcNow());
 
         // Everyone keeps their sign-in, and last season's admins stay admins.
         next = WithSignIns(next with
@@ -355,7 +384,28 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
     }
 
     private async Task<StoredSeason> LoadAsync(int year, CancellationToken cancellationToken) =>
-        await store.GetAsync(year, cancellationToken) ?? throw new NotFoundException($"There's no {year} season.");
+        await store.GetAsync(year, cancellationToken) ?? throw NoSeason(year);
+
+    private static NotFoundException NoSeason(int year) => new($"There's no {year} season.");
+
+    /// <summary>
+    /// Runs a change again, on the season as it now is, when someone else saved first: both changes stay.
+    /// The rules and permissions are checked afresh each time.
+    /// </summary>
+    private static async Task<T> OnLatestAsync<T>(Func<Task<T>> change, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await change();
+            }
+            catch (ConflictException) when (attempt < MostTries)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.Next(10, 40) * attempt), cancellationToken);
+            }
+        }
+    }
 
     private async Task<bool> IsMemberAsync(LeagueUser user, CancellationToken cancellationToken) =>
         user.IsAgent || Options.AdminEmails.Any(e => LeagueAccess.SameEmail(e, user.Email)) || await store.IsMemberAsync(user.Email, cancellationToken);

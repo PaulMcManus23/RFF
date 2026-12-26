@@ -58,19 +58,31 @@ public sealed class SqlJottings(IDbContextFactory<RffDbContext> contexts) : IJot
                     db.Jottings.Add(row);
                 }
 
-                // Only columns that differ are written, so another device's change to the rest stays.
-                row.Note = after.Note;
-                row.Positions = string.Join(',', after.Positions);
-                row.Smokie = after.Smokie;
-                row.Wished = after.Wished;
-                row.Rank = after.Rank;
+                Write(row, after);
             }
 
             await db.SaveChangesAsync(cancellationToken);
         }
     }
 
-    private static Jotting Read(JottingRow row) => new(
+    internal static JottingRow Row(int year, string coachId, Jotting jotting)
+    {
+        var row = new JottingRow { Year = year, CoachId = coachId, Player = jotting.Player, Club = jotting.Club ?? "" };
+        Write(row, jotting);
+        return row;
+    }
+
+    // Only columns that differ are written, so another device's change to the rest stays.
+    private static void Write(JottingRow row, Jotting jotting)
+    {
+        row.Note = jotting.Note;
+        row.Positions = string.Join(',', jotting.Positions);
+        row.Smokie = jotting.Smokie;
+        row.Wished = jotting.Wished;
+        row.Rank = jotting.Rank;
+    }
+
+    internal static Jotting Read(JottingRow row) => new(
         row.Player,
         row.Club.Length == 0 ? null : row.Club,
         row.Note,

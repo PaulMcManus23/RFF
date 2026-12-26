@@ -51,11 +51,14 @@ export const scoringFixed = (status: SeasonStatus) => isUnderWay(status)
 const POSITIONS: Position[] = ['F', 'M', 'T', 'R']
 const worth = (settings: SeasonSettings, pos: Position, stat: Stat) => settings.statPoints[pos]?.[stat] ?? 0
 
+/** Every stat is worth the same at every position. One left out is worth nothing. */
+export const sameWorth = (a: SeasonSettings, b: SeasonSettings) => POSITIONS.every((p) => STATS.every((s) => worth(a, p, s) === worth(b, p, s)))
+
 /** Same scoring: the same entry and the same worth for every stat (a stat left out is 0). */
 export const sameScoring = (a: SeasonSettings, b: SeasonSettings) =>
-  a.scoreEntry === b.scoreEntry && POSITIONS.every((p) => STATS.every((s) => worth(a, p, s) === worth(b, p, s)))
+  a.scoreEntry === b.scoreEntry && sameWorth(a, b)
 
-type ScoreEdits = Omit<ScoreEdit, 'match' | 'side' | 'slot'>
+type ScoreEdits = Pick<ScoreEdit, 'points' | 'stats' | 'dnp'>
 
 /** How one score edit lands on a slot, by the season's scoreEntry (strategy). */
 export const scoreEntries: Record<ScoreEntry, (slot: Slot, edit: ScoreEdits, settings: SeasonSettings) => Slot> = {

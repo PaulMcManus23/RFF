@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
-import { createDemoGateway, demoByeSeason, demoStatsSeason } from '@/test-fixtures/demo-season'
+import { toast } from 'sonner'
+import type { ScoreEdit } from '@/lib/rff/season-commands'
+import { createDemoGateway, demoByeSeason, demoSeason, demoStatsSeason } from '@/test-fixtures/demo-season'
 import { renderWithLeague } from '@/test-utils/league'
 import { useAuthStore } from '@/stores/auth-store'
 import { useScoreEntry } from './use-score-entry'
@@ -145,5 +147,71 @@ describe('the best scores', () => {
     const slots = sides.flatMap((s) => s.slots)
     expect(slots.some((s) => s.beaten && !s.isEmergency)).toBe(true)
     expect(slots.some((s) => s.counts && s.isEmergency)).toBe(true)
+  })
+})
+
+describe('someone else saving first', () => {
+  const start = async (season = demoSeason) => {
+    const { result, gateway } = await renderWithLeague(useScoreEntry, { season })
+    await expect.poll(() => result.current.ready).toBe(true)
+    const vm = () => ready(result.current)
+    const mi = vm().matches.findIndex((m) => m.home.slots[0].named && !m.home.carriedNote && m.home.slots[0].points === '')
+    const slot = (i: number) => vm().matches[mi].home.slots[i]
+    const saved = async (i: number) => (await gateway.getSeason(2026)).rounds.find((r) => r.round === 21)!.matches[mi].homeLineup[i]
+    /** What another person, with the same page open, saves. */
+    const other = (edit: Partial<ScoreEdit>) => gateway.saveScores(2026, 21, [{ match: mi, side: 'home', slot: 0, ...edit }])
+    return { vm, slot, saved, other }
+  }
+  const points = { ...demoSeason, settings: { ...demoSeason.settings, scoreEntry: 'points' as const } }
+
+  it('keeps both when the scores are for different players', async () => {
+    const { vm, slot, saved, other } = await start(points)
+    act(() => slot(1).setPoints('22'))
+    await other({ points: 11 })
+    await act(() => vm().save())
+    expect([(await saved(0)).points, (await saved(1)).points]).toEqual([11, 22])
+  })
+
+  it('shows their score, then lets you keep yours', async () => {
+    const error = vi.spyOn(toast, 'error')
+    const { vm, slot, saved, other } = await start(points)
+    act(() => slot(0).setPoints('22'))
+    await other({ points: 11 })
+
+    await act(() => vm().save())
+    expect(error).toHaveBeenLastCalledWith(expect.stringContaining(`${slot(0).player} (now 11)`))
+    expect((await saved(0)).points).toBe(11)
+    expect(slot(0)).toMatchObject({ points: 22, dirty: true, theirs: { text: 'Someone else entered 11' } })
+
+    await act(() => vm().save())
+    expect((await saved(0)).points).toBe(22)
+    expect(slot(0).theirs).toBeNull()
+  })
+
+  it('lets you take theirs instead', async () => {
+    const { vm, slot, saved, other } = await start(points)
+    act(() => slot(0).setPoints('22'))
+    await other({ points: 11 })
+    await act(() => vm().save())
+
+    act(() => slot(0).theirs!.use())
+    expect(slot(0)).toMatchObject({ points: 11, dirty: false, theirs: null })
+    expect(vm().canSave).toBe(false)
+    expect((await saved(0)).points).toBe(11)
+  })
+
+  it('merges stats, and going over one leaves their others', async () => {
+    const { vm, slot, saved, other } = await start(demoStatsSeason())
+    act(() => slot(0).stats[1].set('2'))
+    await other({ stats: { goals: 3 } })
+    await act(() => vm().save())
+    expect((await saved(0)).stats).toEqual({ goals: 3, behinds: 2 })
+
+    act(() => slot(0).stats[0].set('4'))
+    await other({ stats: { goals: 5, behinds: 1 } })
+    await act(() => vm().save())
+    expect(slot(0).theirs?.text).toBe('Someone else entered 31')
+    await act(() => vm().save())
+    expect((await saved(0)).stats).toEqual({ goals: 4, behinds: 1 })
   })
 })

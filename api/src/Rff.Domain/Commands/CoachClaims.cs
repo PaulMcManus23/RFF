@@ -13,7 +13,7 @@ public static class CoachClaims
     /// Everyone without a sign-in who coaches in the latest season, or in one that isn't over. A sign-in
     /// is the person's in every season, so being an admin in any season keeps them off the list.
     /// </summary>
-    public static IReadOnlyList<UnclaimedCoach> Unclaimed(IReadOnlyCollection<Season> seasons)
+    public static IReadOnlyList<UnclaimedCoach> Unclaimed(IReadOnlyCollection<SeasonHead> seasons)
     {
         ArgumentNullException.ThrowIfNull(seasons);
         var latest = seasons.Select(s => s.Year).DefaultIfEmpty().Max();

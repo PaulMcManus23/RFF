@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
-import { createDemoGateway } from '@/test-fixtures/demo-season'
+import { createDemoGateway, demoSeason } from '@/test-fixtures/demo-season'
 import { renderWithLeague } from '@/test-utils/league'
 import { useSeasonSetup } from './use-season-setup'
 
@@ -67,7 +67,7 @@ describe('season setup', () => {
     act(() => vm().status.set('finals'))
     await act(() => vm().save())
 
-    expect(saveSettings).toHaveBeenLastCalledWith(2026, expect.objectContaining({ pointsWin: 6 }), 'finals')
+    expect(saveSettings).toHaveBeenLastCalledWith(2026, expect.objectContaining({ pointsWin: 6 }), 'finals', { settings: demoSeason.settings, status: 'in-season' })
     expect(success).toHaveBeenLastCalledWith('Season settings saved.')
     await expect.poll(() => vm().season.settings.pointsWin).toBe(6)
     expect(vm().canSave).toBe(false)
@@ -78,5 +78,32 @@ describe('season setup', () => {
     expect(error).toHaveBeenLastCalledWith('No.')
     expect(vm().settings.pointsWin).toBe(8)
     expect(vm().canSave).toBe(true)
+  })
+
+  it("keeps another admin's change to a different setting", async () => {
+    const { vm, gateway } = await setup()
+    const { settings, status } = demoSeason
+    act(() => vm().ladder.setWin(6))
+    await gateway.saveSettings(2026, { ...settings, entryFee: 75 }, status, { settings, status })
+
+    await act(() => vm().save())
+
+    expect((await gateway.getSeason(2026)).settings).toMatchObject({ pointsWin: 6, entryFee: 75 })
+  })
+
+  it('says when another admin changed the same setting, and saves over it only when asked again', async () => {
+    const error = vi.spyOn(toast, 'error')
+    const { vm, gateway } = await setup()
+    const { settings, status } = demoSeason
+    act(() => vm().money.setEntryFee(80))
+    await gateway.saveSettings(2026, { ...settings, entryFee: 75, pointsWin: 6 }, status, { settings, status })
+
+    await act(() => vm().save())
+    expect(error).toHaveBeenLastCalledWith(expect.stringContaining('entry fee'))
+    expect((await gateway.getSeason(2026)).settings.entryFee).toBe(75)
+    expect(vm().settings).toMatchObject({ entryFee: 80, pointsWin: 6 })
+
+    await act(() => vm().save())
+    expect((await gateway.getSeason(2026)).settings).toMatchObject({ entryFee: 80, pointsWin: 6 })
   })
 })

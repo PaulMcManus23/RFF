@@ -8,6 +8,8 @@ import {
   draftState,
   undoablePick,
   draftReset,
+  type DraftPick,
+  type DraftSlot,
   type MakePick,
 } from '@/lib/rff/draft'
 import type { PoolPlayer } from '@/lib/rff/list-rules'
@@ -39,14 +41,16 @@ export function useDraftPage() {
   const query = useSeason(undefined, { pollWhenNotLive: true })
   const role = useSeasonRole()
   const liveStatus = useLiveStore((s) => s.status)
-  const [confirming, setConfirming] = useState<PoolPlayer | null>(null)
-  const [undoOpen, setUndoOpen] = useState(false)
+  /** The player being confirmed, and the pick it's for: it stays that pick if the draft moves on. */
+  const [confirming, setConfirming] = useState<{ player: PoolPlayer; slot: DraftSlot } | null>(null)
+  /** The pick the undo dialog was opened for: it stays that pick if the draft moves on. */
+  const [undoing, setUndoing] = useState<DraftPick | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const year = query.data?.season ?? 0
   const open = useLeagueCommand((g, _: void) => g.openDraft(year))
   const pick = useLeagueCommand((g, args: MakePick) => g.makePick(year, args))
-  const undo = useLeagueCommand((g, _: void) => g.undoPick(year))
+  const undo = useLeagueCommand((g, pick: DraftPick) => g.undoPick(year, pick))
   const reset = useLeagueCommand((g, _: void) => g.resetDraft(year))
   const [resetOpen, setResetOpen] = useState(false)
   const fullScreen = useFullScreen()
@@ -71,7 +75,7 @@ export function useDraftPage() {
   const onClockName = next ? name(next.coachId) : null
   const mine = !!next && next.coachId === myId
   const canPick = !!next && (mine || isAdmin)
-  const lastPick = undoablePick(season)
+  const lastPick = undoing ?? undoablePick(season)
   const resettable = draftReset(season)
   const upcoming =
     next && myId && !mine
@@ -87,12 +91,13 @@ export function useDraftPage() {
         : `Snake order: 1 to ${n}, then ${n} to 1. ${state.picks.length} picks.`
 
   const makePick = async () => {
-    if (!next || !confirming) return
+    if (!confirming) return
+    const { player, slot } = confirming
     setError(null)
     try {
-      await pick.mutateAsync({ coachId: next.coachId, player: confirming })
+      await pick.mutateAsync({ coachId: slot.coachId, player, overall: slot.overall })
       toast.success(
-        `${name(next.coachId)} took ${confirming.player} with pick ${next.overall}.`
+        `${name(slot.coachId)} took ${player.player} with pick ${slot.overall}.`
       )
       setConfirming(null)
     } catch (e) {
@@ -185,17 +190,17 @@ export function useDraftPage() {
         ? {
             label: `Undo pick ${lastPick.overall}`,
             description: `${name(lastPick.coachId)}'s pick of ${lastPick.player} (${lastPick.club}) is taken back, and ${lastPick.player} goes back in the pool.`,
-            open: undoOpen,
-            setOpen: setUndoOpen,
+            open: undoing !== null,
+            setOpen: (open: boolean) => setUndoing(open ? lastPick : null),
             confirm: async () => {
               if (
                 await run(
-                  () => undo.mutateAsync(),
+                  () => undo.mutateAsync(lastPick),
                   `Pick ${lastPick.overall} undone.`,
                   'Could not undo the pick.'
                 )
               )
-                setUndoOpen(false)
+                setUndoing(null)
             },
             busy: undo.isPending,
           }
@@ -235,17 +240,16 @@ export function useDraftPage() {
 
     /** The pick being confirmed. */
     confirm: {
-      player: confirming,
-      title: confirming && next ? `Draft ${confirming.player}?` : '',
-      description:
-        confirming && next
-          ? `${confirming.player} (${confirming.club}) goes to ${onClockName} with pick ${next.overall}, round ${next.round}.`
-          : '',
+      player: confirming?.player ?? null,
+      title: confirming ? `Draft ${confirming.player.player}?` : '',
+      description: confirming
+        ? `${confirming.player.player} (${confirming.player.club}) goes to ${name(confirming.slot.coachId)} with pick ${confirming.slot.overall}, round ${confirming.slot.round}.`
+        : '',
       error,
       busy: pick.isPending,
       choose: (p: PoolPlayer) => {
         setError(null)
-        setConfirming(p)
+        if (next) setConfirming({ player: p, slot: next })
       },
       cancel: () => setConfirming(null),
       submit: makePick,

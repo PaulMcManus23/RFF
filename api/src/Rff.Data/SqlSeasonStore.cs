@@ -18,6 +18,16 @@ public sealed class SqlSeasonStore(IDbContextFactory<RffDbContext> contexts) : I
         return await db.Seasons.OrderBy(s => s.Year).Select(s => s.Year).ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<SeasonHead>> HeadsAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        var seasons = await db.Seasons.OrderBy(s => s.Year).Select(s => new { s.Year, s.Status }).ToListAsync(cancellationToken);
+        var coaches = (await db.Coaches.AsNoTracking().OrderBy(c => c.Ordinal)
+            .Join(db.People, c => c.PersonId, p => p.Id, (c, p) => new { Coach = c, p.Email })
+            .ToListAsync(cancellationToken)).ToLookup(c => c.Coach.Year, c => SeasonRows.Coach(c.Coach, c.Email));
+        return [.. seasons.Select(s => new SeasonHead(s.Year, SeasonRows.Parse<SeasonStatus>(s.Status), [.. coaches[s.Year]]))];
+    }
+
     public async Task<StoredSeason?> GetAsync(int year, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);

@@ -316,6 +316,8 @@ public class LeagueServiceTests
 
         public Task<IReadOnlyList<int>> YearsAsync(CancellationToken cancellationToken) => inner.YearsAsync(cancellationToken);
 
+        public Task<IReadOnlyList<SeasonHead>> HeadsAsync(CancellationToken cancellationToken) => inner.HeadsAsync(cancellationToken);
+
         public Task<StoredSeason?> GetAsync(int year, CancellationToken cancellationToken) => inner.GetAsync(year, cancellationToken);
 
         public Task<StoredSeason> AddAsync(Season season, CancellationToken cancellationToken) => inner.AddAsync(season, cancellationToken);

@@ -1,0 +1,77 @@
+using Rff.Application;
+using Rff.Cosmos;
+using Rff.Data;
+
+/// <summary>Copies the whole league between a store and a file.</summary>
+internal static class Backups
+{
+    public static ILeagueBackups For(Dictionary<string, string> options) => Cli.Required(options, "store") switch
+    {
+        "sql" => new SqlBackups(new Cli.Contexts(Cli.Options(options))),
+        "cosmos" => new CosmosBackups(CosmosServices.Client(CosmosConnection(options)).GetContainer(CosmosServices.Database, CosmosServices.Container)),
+        var other => throw new ArgumentException($"--store is sql or cosmos, not {other}."),
+    };
+
+    public static async Task SaveAsync(string file, ILeagueBackups store)
+    {
+        RefuseInRepo(file);
+        var backup = await store.ReadAsync(CancellationToken.None);
+        var folder = Path.GetDirectoryName(Path.GetFullPath(file))!;
+        Directory.CreateDirectory(folder);
+        await File.WriteAllTextAsync(file, backup.Write());
+        if (!OperatingSystem.IsWindows())
+        {
+            // It has emails and private notes: for whoever ran this only.
+            File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+
+        Console.WriteLine($"Saved {Path.GetFullPath(file)}: {Summary(backup)}.");
+    }
+
+    public static async Task<bool> RestoreAsync(string file, ILeagueBackups store, bool replace)
+    {
+        var backup = LeagueBackup.Read(await File.ReadAllTextAsync(file));
+        if (replace)
+        {
+            await store.EmptyAsync(CancellationToken.None);
+        }
+
+        await store.RestoreAsync(backup, CancellationToken.None);
+        Console.WriteLine($"Restored {Summary(backup)}. Checking it...");
+        return Report(backup.DifferencesFrom(await store.ReadAsync(CancellationToken.None)));
+    }
+
+    public static async Task<bool> CompareAsync(string file, ILeagueBackups store) =>
+        Report(LeagueBackup.Read(await File.ReadAllTextAsync(file)).DifferencesFrom(await store.ReadAsync(CancellationToken.None)));
+
+    public static async Task SetUpEmulatorAsync(Dictionary<string, string> options)
+    {
+        using var client = CosmosServices.Client(CosmosConnection(options));
+        await client.CreateAsync(CosmosServices.Database, CancellationToken.None);
+        Console.WriteLine("The Cosmos DB emulator has RFF's container.");
+    }
+
+    private static bool Report(IReadOnlyList<string> differences)
+    {
+        Console.WriteLine(differences.Count == 0 ? "The two are the same." : $"Different: {string.Join(", ", differences)}.");
+        return differences.Count == 0;
+    }
+
+    /// <summary>How much there is, never what: this is printed where others may read it.</summary>
+    private static string Summary(LeagueBackup b) =>
+        $"{b.Seasons.Count} seasons, {b.People.Count} people, {b.Jottings.Sum(j => j.Jottings.Count)} draft notes, {b.Visitors.Count} visitors, {b.Stats.Count} rounds of stats";
+
+    private static string CosmosConnection(Dictionary<string, string> options) =>
+        options.GetValueOrDefault("connection") ?? Environment.GetEnvironmentVariable("RFF_COSMOS") ?? throw new ArgumentException("Give --connection or set RFF_COSMOS.");
+
+    private static void RefuseInRepo(string file)
+    {
+        for (var folder = Directory.GetParent(Path.GetFullPath(file)); folder is not null; folder = folder.Parent)
+        {
+            if (Path.Exists(Path.Combine(folder.FullName, ".git")))
+            {
+                throw new ArgumentException("A backup has emails and private notes, and the repo is public. Save it outside the repo.");
+            }
+        }
+    }
+}

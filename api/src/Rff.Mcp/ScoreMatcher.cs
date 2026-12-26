@@ -61,7 +61,13 @@ internal static class ScoreMatcher
                 continue;
             }
 
-            var edit = new ScoreEdit(seat.Match, seat.Side, seat.Index) { Dnp = score.Dnp };
+            var edit = new ScoreEdit(seat.Match, seat.Side, seat.Index)
+            {
+                Dnp = score.Dnp,
+                Player = seat.Slot.Player,
+                Club = seat.Slot.Club,
+                Was = new ScoreSeen(seat.Slot.Points, seat.Slot.Stats),
+            };
             var stats = score.Stats();
             int? points;
             if (stats is not null)

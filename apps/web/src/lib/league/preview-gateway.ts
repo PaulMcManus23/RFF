@@ -110,8 +110,8 @@ export function createPreviewGateway({
     submitLineup: (y, lineup) => run(y, (s, at) => submitLineup(s, lineup, at)),
     saveScores: (y, round, edits) =>
       run(y, (s) => commands.saveScores(s, round, edits)),
-    saveSettings: (y, settings, status) =>
-      run(y, (s) => commands.saveSettings(s, settings, status)),
+    saveSettings: (y, settings, status, was) =>
+      run(y, (s) => commands.saveSettings(s, settings, status, was)),
     setRoundLock: (y, round, locked) =>
       run(y, (s) => commands.setRoundLock(s, round, locked)),
     makeFixture: (y, rounds) => run(y, (s) => fixture.makeFixture(s, rounds)),
@@ -150,11 +150,11 @@ export function createPreviewGateway({
       return get(y)
     },
     removeCoach: (y, id) => run(y, (s) => commands.removeCoach(s, id)),
-    setDraftOrder: (y, order) =>
-      run(y, (s) => commands.setDraftOrder(s, order)),
+    setDraftOrder: (y, order, was) =>
+      run(y, (s) => commands.setDraftOrder(s, order, was)),
     openDraft: (y) => run(y, draft.openDraft),
     makePick: (y, pick) => run(y, (s) => draft.makePick(s, pick)),
-    undoPick: (y) => run(y, draft.undoPick),
+    undoPick: (y, pick) => run(y, (s) => draft.undoPick(s, pick)),
     resetDraft: (y) => run(y, draft.resetDraft),
     getJottings: async (y, coachId) => jottingsOf(y, coachId),
     saveJottings: async (y, coachId, changes) => {

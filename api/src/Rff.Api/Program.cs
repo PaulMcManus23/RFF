@@ -3,8 +3,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Rff.Api;
-using Rff.Data;
-using Rff.Domain.Serialization;
 
 var builder = FunctionsApplication.CreateBuilder(args);
 builder.ConfigureFunctionsWebApplication();
@@ -31,23 +29,6 @@ else
     builder.Services.AddSingleton<ILiveUpdates>(NoLiveUpdates.Instance);
 }
 
-// Azure SQL in production. Without a connection string (offline dev) seasons live in memory,
-// seeded from the season-*.json exports in League:SeedFolder if there are any.
-if (builder.Configuration.GetConnectionString("Rff") is { Length: > 0 } connectionString)
-{
-    builder.Services.AddSqlSeasonStore(connectionString);
-}
-else
-{
-    var folder = builder.Configuration["League:SeedFolder"];
-    var seed = folder is not null && Directory.Exists(folder)
-        ? Directory.GetFiles(folder, "season-*.json").Where(f => !f.EndsWith(".expected.json", StringComparison.Ordinal)).Select(f => SeasonJson.Read(File.ReadAllText(f)))
-        : [];
-    builder.Services.AddSingleton<ISeasonStore>(new InMemorySeasonStore(seed));
-    builder.Services.AddSingleton<IVisitLog, InMemoryVisitLog>();
-    builder.Services.AddSingleton<IPlannedPositions, InMemoryPlannedPositions>();
-    builder.Services.AddSingleton<IJottings, InMemoryJottings>();
-    builder.Services.AddSingleton<IPlayerStats, InMemoryPlayerStats>();
-}
+builder.Services.AddLeagueStorage(builder.Configuration);
 
 await builder.Build().RunAsync();

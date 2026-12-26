@@ -7,9 +7,19 @@ using Rff.Domain.Scoring;
 
 namespace Rff.Domain.Commands;
 
-public sealed record SaveSettings(SeasonSettings Settings, SeasonStatus Status) : ISeasonCommand
+/// <summary>A season's settings as someone saw them before changing any.</summary>
+public sealed record SettingsSeen(SeasonSettings Settings, SeasonStatus Status);
+
+/// <param name="Was">
+/// What the form started from. Only what differs from it is saved, so two admins changing different
+/// settings both keep their changes. Without it, every setting is saved.
+/// </param>
+public sealed record SaveSettings(SeasonSettings Settings, SeasonStatus Status, SettingsSeen? Was = null) : ISeasonCommand
 {
-    public CommandResult Apply(Season season)
+    public CommandResult Apply(Season season) =>
+        (Was is null ? this : SettingsMerge.Onto(season, this, Was)).ApplyAll(season);
+
+    private CommandResult ApplyAll(Season season)
     {
         var split = (int)Math.Round(Settings.PrizeSplit.Sum() * 100);
         if (split != 100)
@@ -218,7 +228,8 @@ public sealed record RenameCoach(string PersonId, string Name, IReadOnlyList<str
 }
 
 /// <summary><paramref name="Order"/> is every coach id, first pick first.</summary>
-public sealed record SetDraftOrder(IReadOnlyList<string> Order) : ISeasonCommand
+/// <param name="Was">The order the caller saw. If it has changed since, nothing is saved.</param>
+public sealed record SetDraftOrder(IReadOnlyList<string> Order, IReadOnlyList<string>? Was = null) : ISeasonCommand
 {
     public CommandResult Apply(Season season)
     {
@@ -226,6 +237,12 @@ public sealed record SetDraftOrder(IReadOnlyList<string> Order) : ISeasonCommand
         if (!Order.Order(StringComparer.Ordinal).SequenceEqual(season.Coaches.Select(c => c.Id).Order(StringComparer.Ordinal)))
         {
             throw new CommandException("The draft order must list every coach once.");
+        }
+
+        var now = season.Coaches.OrderBy(c => c.DraftPosition).Select(c => c.Id).ToList();
+        if (Was is not null && !now.SequenceEqual(Was) && !now.SequenceEqual(Order))
+        {
+            throw new ChangedException("Someone else changed the draft order. Check it, then try again.");
         }
 
         var order = Order.ToList();
@@ -263,7 +280,18 @@ public sealed record ScoreEdit(int Match, MatchSide Side, int Slot)
     public IReadOnlyDictionary<Stat, int>? Stats { get; init; }
 
     public bool? Dnp { get; init; }
+
+    /// <summary>Whose score it is. The edit follows them if their team changed since, and never lands on anyone else.</summary>
+    public string? Player { get; init; }
+
+    public string? Club { get; init; }
+
+    /// <summary>The score as the caller saw it. If someone else has changed it since, nothing is saved.</summary>
+    public ScoreSeen? Was { get; init; }
 }
+
+/// <summary>A player's score as someone saw it before changing it. All null: it was blank.</summary>
+public sealed record ScoreSeen(int? Points = null, IReadOnlyDictionary<Stat, int>? Stats = null);
 
 public sealed record SaveScores(int Round, IReadOnlyList<ScoreEdit> Edits) : ISeasonCommand
 {
@@ -282,13 +310,14 @@ public sealed record SaveScores(int Round, IReadOnlyList<ScoreEdit> Edits) : ISe
         // Rule 2.6: a coach who didn't name a team plays last round's, so scores go against that team.
         var (withTeams, carried) = LineupRules.CarryOver(season, Round);
         var round = withTeams.Rounds.First(r => r.Number == Round);
+        var edits = ScoreMerge.Onto(round, Edits);
         var entry = ScoreEntries.For(season.Settings.ScoreEntry);
         var updated = round with
         {
             Matches = [.. round.Matches.Select((m, mi) => m with
             {
-                HomeLineup = ApplyTo(m.HomeLineup, mi, MatchSide.Home, entry, season.Settings),
-                AwayLineup = ApplyTo(m.AwayLineup, mi, MatchSide.Away, entry, season.Settings),
+                HomeLineup = ApplyTo(edits, m.HomeLineup, mi, MatchSide.Home, entry, season.Settings),
+                AwayLineup = ApplyTo(edits, m.AwayLineup, mi, MatchSide.Away, entry, season.Settings),
             })],
         };
         var rulings = Edits.Count(e => e.Dnp is not null);
@@ -302,10 +331,10 @@ public sealed record SaveScores(int Round, IReadOnlyList<ScoreEdit> Edits) : ISe
             detail);
     }
 
-    private IReadOnlyList<Slot> ApplyTo(IReadOnlyList<Slot> slots, int match, MatchSide side, IScoreEntry entry, SeasonSettings settings) =>
+    private static IReadOnlyList<Slot> ApplyTo(IReadOnlyList<ScoreEdit> edits, IReadOnlyList<Slot> slots, int match, MatchSide side, IScoreEntry entry, SeasonSettings settings) =>
         [.. slots.Select((slot, si) =>
         {
-            var edit = Edits.FirstOrDefault(e => e.Match == match && e.Side == side && e.Slot == si);
+            var edit = edits.FirstOrDefault(e => e.Match == match && e.Side == side && e.Slot == si);
             if (edit is null)
             {
                 return slot;

@@ -171,6 +171,9 @@ public sealed record HonourRollEntry(int Year, string Winner, string? RunnerUp);
 
 public sealed record RecordScore(string Round, int Year, string Coach, int Score);
 
+/// <summary>A season's status and coaches: enough to say who someone is, without reading the rest.</summary>
+public sealed record SeasonHead(int Year, SeasonStatus Status, IReadOnlyList<Coach> Coaches);
+
 public sealed record Season(
     [property: JsonPropertyName("season")] int Year,
     SeasonStatus Status,
@@ -184,6 +187,9 @@ public sealed record Season(
     IReadOnlyList<RecordScore> Records,
     IReadOnlyList<AuditEntry> Audit)
 {
+    [JsonIgnore]
+    public SeasonHead Head => new(Year, Status, Coaches);
+
     public string CoachName(string id) => Coaches.FirstOrDefault(c => c.Id == id)?.Name ?? id;
 
     [JsonIgnore]

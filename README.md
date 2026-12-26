@@ -2,12 +2,12 @@
 
 The app for our AFL fantasy league: ladder, scores, lists, teams, finals, money and history, with
 admin screens for running a season. It's a PWA on Azure Static Web Apps with a C# Functions API and
-an Azure SQL database, all on free tiers.
+an Azure SQL database.
 
 | Folder | What's in it |
 | --- | --- |
 | `apps/web` | The web app: React, Vite, TanStack Router and Query, shadcn/ui, Tailwind |
-| `api` | The C# side: league rules (`Rff.Domain`), API, SQL storage, workbook importer, `rff` tool |
+| `api` | The C# side: league rules (`Rff.Domain`), API, storage (SQL and Cosmos DB), workbook importer, `rff` tool |
 | `infra` | Bicep for Azure, and the deploy script the workflow runs |
 | `.github/workflows` | Build, test and deploy (GitHub Actions) |
 | `dev.ps1` | Run it all locally |
@@ -24,6 +24,7 @@ You need Node 22, the .NET 10 SDK, PowerShell 7 and Docker. To run the API as we
 ./dev.ps1 -Setup     # once
 ./dev.ps1 -Preview   # just the web app, in memory on the exported seasons
 ./dev.ps1 -Sql       # a local SQL Server in Docker
+./dev.ps1 -Cosmos    # a local Cosmos DB emulator in Docker
 ./dev.ps1 -Seed      # import the workbooks in apps/web/public/data into it
 ./dev.ps1            # site and API together at http://localhost:4280
 ./dev.ps1 -Check     # every check the pipeline runs

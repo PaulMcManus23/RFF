@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
+import { useLatestSeason, useLeagueCommand, useSeason } from '@/lib/league/hooks'
+import { isChanged } from '@/lib/league/http-gateway'
 import { useSeasonRole } from '@/lib/league/season-scope'
 import { useNow } from '@/lib/league/use-now'
 import { positionLabel } from '@/lib/rff/compute'
@@ -13,9 +14,18 @@ import {
   teamRounds,
   type SubmitLineup,
 } from '@/lib/rff/lineup-rules'
-import type { Position, Round, SlotCode } from '@/lib/rff/types'
+import type { Position, Round, Season, SlotCode } from '@/lib/rff/types'
 
 const keyOf = (p: { player: string; club: string | null }) => (p.player ? `${p.player}|${p.club}` : '')
+
+type Team = NonNullable<SubmitLineup['was']>
+
+/** The team a coach has named for a round, slot by slot. Empty when they haven't. */
+function teamIn(season: Season, round: number, coachId: string): Team {
+  const r = season.rounds.find((x) => x.round === round)
+  const named = r ? lineupOf(r, coachId) : null
+  return isNamed(named) ? named!.map((s) => (s.player ? { player: s.player, club: s.club } : null)) : []
+}
 
 const roundName = (r: Round) => (r.stage === 'regular' ? `Round ${r.round}` : r.name)
 
@@ -39,7 +49,8 @@ export function useMyTeam() {
   const now = useNow()
   const [chosenCoach, setChosenCoach] = useState<string | null>(null)
   const [chosenRound, setChosenRound] = useState<number | null>(null)
-  const [picks, setPicks] = useState<string[] | null>(null)
+  const [draft, setDraft] = useState<{ picks: string[]; was: Team } | null>(null)
+  const latest = useLatestSeason()
   const submit = useLeagueCommand((g, a: { year: number; lineup: SubmitLineup }) => g.submitLineup(a.year, a.lineup))
   const season = query.data
   if (!season) return { ready: false as const, isLoading: query.isLoading, error: query.error }
@@ -56,7 +67,7 @@ export function useMyTeam() {
         onChange: (id: string) => {
           setChosenCoach(id)
           setChosenRound(null)
-          setPicks(null)
+          setDraft(null)
         },
       }
     : null
@@ -82,7 +93,7 @@ export function useMyTeam() {
           })),
           onChange: (v: string) => {
             setChosenRound(Number(v))
-            setPicks(null)
+            setDraft(null)
           },
         }
       : null
@@ -93,10 +104,11 @@ export function useMyTeam() {
   const byKey = new Map(players.map((p) => [keyOf(p), p]))
   // A player named before they left the list (delisted since) starts blank, to be picked again.
   const start = (isNamed(named) ? named! : fallback.slots).map((s) => (byKey.has(keyOf(s)) ? keyOf(s) : ''))
-  const current = picks ?? start
+  const current = draft?.picks ?? start
   const slots = season.settings.slots
   const startersPicked = slots.every((pos, i) => pos.length === 2 || current[i])
-  const set = (i: number, value: string) => setPicks(current.map((v, j) => (j === i ? value : v)))
+  const set = (i: number, value: string) =>
+    setDraft({ picks: current.map((v, j) => (j === i ? value : v)), was: draft?.was ?? teamIn(season, round.round, coachId) })
 
   /** The team's slots of the codes `which` picks, each with its choice of players. */
   const slotsOf = (which: (code: SlotCode) => boolean) =>
@@ -170,22 +182,26 @@ export function useMyTeam() {
       }),
     },
     emergencies: { ...EMERGENCIES, slots: slotsOf((code) => code.length === 2) },
-    canReset: picks !== null,
-    reset: () => setPicks(null),
-    canSave: picks !== null && startersPicked && !submit.isPending,
+    canReset: draft !== null,
+    reset: () => setDraft(null),
+    canSave: draft !== null && startersPicked && !submit.isPending,
     saving: submit.isPending,
     save: async () => {
       const lineup: SubmitLineup = {
         round: round.round,
         coachId,
         override: override || undefined,
+        was: draft?.was,
         picks: current.map((k) => (k ? { player: byKey.get(k)!.player, club: byKey.get(k)!.club } : null)),
       }
       try {
         await submit.mutateAsync({ year: season.season, lineup })
-        setPicks(null)
+        setDraft(null)
         toast.success(mine ? `Team saved for ${rn}.` : `${name}'s team saved for ${rn}.`)
       } catch (e) {
+        // Told the team was changed: saving again goes over it, and Reset shows it.
+        const now = isChanged(e) && latest(season.season)
+        if (now) setDraft((cur) => cur && { ...cur, was: teamIn(now, round.round, coachId) })
         toast.error(e instanceof Error ? e.message : 'Could not save the team.')
       }
     },

@@ -132,7 +132,8 @@ public static class LineupRules
 /// left blank (null).
 /// </summary>
 /// <param name="Override">Admins may name a team after the round's lockout time (rulings), until the round is locked or scored.</param>
-public sealed record SubmitLineup(int Round, string CoachId, IReadOnlyList<PoolPlayer?> Picks, bool Override = false) : IClockedSeasonCommand
+/// <param name="Was">The team as the caller saw it (empty: none named). If it has changed since, nothing is saved.</param>
+public sealed record SubmitLineup(int Round, string CoachId, IReadOnlyList<PoolPlayer?> Picks, bool Override = false, IReadOnlyList<PoolPlayer?>? Was = null) : IClockedSeasonCommand
 {
     CommandResult ISeasonCommand.Apply(Season season) =>
         throw new InvalidOperationException("A team is checked against the round's lockout: run it with the time it was sent.");
@@ -142,7 +143,7 @@ public sealed record SubmitLineup(int Round, string CoachId, IReadOnlyList<PoolP
     {
         var round = season.Rounds.FirstOrDefault(r => r.Number == Round) ?? throw new CommandException("No such round.");
         var name = round.Stage == Stage.Regular ? $"round {Round}" : round.Name;
-        if (LineupRules.SeatOf(round, CoachId) is null)
+        if (LineupRules.SeatOf(round, CoachId) is not { } seat)
         {
             throw new CommandException($"{season.CoachName(CoachId)} has no game in {name}.");
         }
@@ -185,9 +186,23 @@ public sealed record SubmitLineup(int Round, string CoachId, IReadOnlyList<PoolP
             return seen.Add(key) ? new Slot(pos, pick.Player, pick.Club, null) : throw new CommandException($"{pick.Player} is named twice.");
         }).ToList();
 
+        var match = round.Matches[seat.Match];
+        var named = Keys((seat.Side == MatchSide.Home ? match.HomeLineup : match.AwayLineup).Select(s => new PoolPlayer(s.Player, s.Club)));
+        if (Was is not null && !named.SequenceEqual(Keys(Was)) && !named.SequenceEqual(Keys(Picks)))
+        {
+            throw new ChangedException($"{season.CoachName(CoachId)}'s team for {name} was changed while you had it open. Save again to use yours.");
+        }
+
         return new(
             LineupRules.WithLineup(season, Round, CoachId, team),
             AuditAction.Lineup,
             $"{season.CoachName(CoachId)}: team named for {name}{(Override ? " (admin override)" : "")}");
+    }
+
+    /// <summary>A team as player keys in slot order, a blank slot as "". Empty when nobody is named.</summary>
+    private static List<string> Keys(IEnumerable<PoolPlayer?> team)
+    {
+        var keys = team.Select(p => p is { Player.Length: > 0 } ? ListRules.PlayerKey(p.Player, p.Club) : "").ToList();
+        return keys.TrueForAll(k => k.Length == 0) ? [] : keys;
     }
 }

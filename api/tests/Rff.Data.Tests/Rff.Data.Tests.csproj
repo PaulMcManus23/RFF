@@ -9,6 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Rff.Data\Rff.Data.csproj" />
     <Compile Include="..\Rff.Domain.Tests\TestSeason.cs" Link="TestSeason.cs" />
+    <Compile Include="..\Rff.Domain.Tests\SameSeason.cs" Link="SameSeason.cs" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

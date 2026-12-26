@@ -2,7 +2,7 @@ import { coachesIn } from './compute'
 // Naming a team for a round (rule 2.6). A coach picks from their own active list; a coach who
 // doesn't name a team plays the last team they named, which is also where picking starts.
 // Mirrors api/src/Rff.Domain/Lineups; the API enforces the same rules.
-import { CommandError, type CommandResult } from './command'
+import { ChangedError, CommandError, type CommandResult } from './command'
 import type { ListEntry, Round, Season, Slot } from './types'
 
 export type Side = 'home' | 'away'
@@ -128,7 +128,12 @@ export type SubmitLineup = {
   picks: (LineupPick | null)[]
   /** Admins may name a team after the round has started (rulings). */
   override?: boolean
+  /** The team as it was before this change (empty: none named). If it has changed since, nothing is saved. */
+  was?: (LineupPick | null)[]
 }
+
+/** A team as player keys in slot order. Nothing when nobody is named. */
+const teamKey = (team: (LineupPick | null)[]) => (team.some((p) => p?.player) ? team.map((p) => (p?.player ? key(p) : '')).join('/') : '')
 
 /** `now` is when the team is sent: after the round's lockout only an admin's override gets in. */
 export function submitLineup(season: Season, input: SubmitLineup, now: Date): CommandResult {
@@ -157,6 +162,9 @@ export function submitLineup(season: Season, input: SubmitLineup, now: Date): Co
     seen.add(k)
     return { pos, player: pick.player, club: pick.club, points: null }
   })
+  const named = teamKey(lineupOf(r, input.coachId) ?? [])
+  if (input.was && named !== teamKey(input.was) && named !== teamKey(input.picks))
+    throw new ChangedError(`${coachLabel(season, input.coachId)}'s team for ${roundName(r)} was changed while you had it open. Save again to use yours.`)
   return {
     season: setLineup(season, input.round, input.coachId, team),
     action: 'lineup',

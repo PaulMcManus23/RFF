@@ -11,6 +11,7 @@
     <PackageReference Include="Microsoft.Azure.SignalR.Management" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Rff.Cosmos\Rff.Cosmos.csproj" />
     <ProjectReference Include="..\Rff.Data\Rff.Data.csproj" />
   </ItemGroup>
   <ItemGroup>

@@ -86,22 +86,34 @@ function PlayerCell({ slot }: { slot: SlotVm }) {
           </Badge>
         )}
       </span>
+      {slot.theirs && (
+        <span className='flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400'>
+          {slot.theirs.text}
+          <UseButton label={`Use the saved score for ${slot.player}`} onClick={slot.theirs.use} />
+        </span>
+      )}
       {slot.note && (
         <span className={cn('flex items-center gap-1.5 text-xs text-muted-foreground', slot.note.warn && 'text-amber-700 dark:text-amber-400')}>
           {slot.note.text}
           {slot.useAfl && (
-            <button
-              type='button'
-              onClick={slot.useAfl}
-              aria-label={`Use the AFL's score for ${slot.player}`}
-              className='rounded border bg-background px-1.5 text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring'
-            >
-              Use
-            </button>
+            <UseButton label={`Use the AFL's score for ${slot.player}`} onClick={slot.useAfl} />
           )}
         </span>
       )}
     </span>
+  )
+}
+
+function UseButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type='button'
+      onClick={onClick}
+      aria-label={label}
+      className='rounded border bg-background px-1.5 text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring'
+    >
+      Use
+    </button>
   )
 }
 

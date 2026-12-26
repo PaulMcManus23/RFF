@@ -65,7 +65,7 @@ public static class ApiResults
         {
             return Problem(StatusCodes.Status404NotFound, e.Message);
         }
-        catch (ConflictException e)
+        catch (Exception e) when (e is ConflictException or ChangedException)
         {
             return Problem(StatusCodes.Status409Conflict, e.Message);
         }

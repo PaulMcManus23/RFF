@@ -1,4 +1,5 @@
 using Rff.Domain.Serialization;
+using Rff.Domain.Tests;
 
 namespace Rff.Data.Tests;
 

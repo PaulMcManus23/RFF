@@ -9,8 +9,12 @@ using Rff.Import;
 //   rff migrate [--connection "..."]
 //   rff load <season-2025.json>... [--replace] [--connection "..."]
 //   rff app-user --name rff_app [--connection "..."]   (password from RFF_SQL_APP_PASSWORD)
+//   rff backup <file> --store sql|cosmos
+//   rff restore <file> --store sql|cosmos [--replace]
+//   rff compare <file> --store sql|cosmos
+//   rff cosmos-setup   (the emulator only: main.bicep makes the real one)
 //   rff agent-token   (a new API token for Claude, and the hash to configure)
-// The connection string defaults to RFF_SQL. Workbooks, exports and people.json are league data:
+// The connection string defaults to RFF_SQL, or RFF_COSMOS. Workbooks, exports, backups and people.json are league data:
 // keep them out of git (apps/web/public/data is ignored).
 return await Cli.RunAsync(args);
 
@@ -25,12 +29,23 @@ internal static partial class Cli
             Brings the database schema up to date.
         rff load <season.json>... [--replace] [--connection <sql>]
             Stores exported seasons in the database. --replace overwrites a year that's already there.
-        rff app-user --name <user> [--connection <sql>]
+        rff app-user --name <user> [--read-only] [--connection <sql>]
             Creates or updates the database user the API signs in as (read and write data, no schema
             changes). The password comes from RFF_SQL_APP_PASSWORD. Azure SQL only (contained users).
+            --read-only stops it writing, so nothing changes while the league is copied elsewhere.
+        rff backup <file.json> --store sql|cosmos
+            Copies everything the league keeps into a file. It has emails and private notes: keep it
+            out of the repo.
+        rff restore <file.json> --store sql|cosmos [--replace]
+            Puts a backup into a store, then reads it back and checks it's the same. --replace deletes
+            everything the store has first.
+        rff compare <file.json> --store sql|cosmos
+            Says what differs between a backup and a store.
+        rff cosmos-setup
+            Makes the database and container on a Cosmos DB emulator. (main.bicep makes the real one.)
         rff agent-token [--json]
             Makes an API token for an assistant (the RFF MCP server) and the hash the API is configured with.
-        The connection string defaults to the RFF_SQL environment variable.
+        The connection string defaults to the RFF_SQL environment variable, or RFF_COSMOS for --store cosmos.
         """;
 
     public static async Task<int> RunAsync(string[] args)
@@ -56,6 +71,16 @@ internal static partial class Cli
                     return 0;
                 case "app-user":
                     await AppUserAsync(options);
+                    return 0;
+                case "backup" when positional is [var file]:
+                    await Backups.SaveAsync(file, Backups.For(options));
+                    return 0;
+                case "restore" when positional is [var file]:
+                    return await Backups.RestoreAsync(file, Backups.For(options), options.ContainsKey("replace")) ? 0 : 1;
+                case "compare" when positional is [var file]:
+                    return await Backups.CompareAsync(file, Backups.For(options)) ? 0 : 1;
+                case "cosmos-setup":
+                    await Backups.SetUpEmulatorAsync(options);
                     return 0;
                 case "load" when positional.Count > 0:
                     await LoadAsync(positional, options);
@@ -154,20 +179,21 @@ internal static partial class Cli
         var password = Environment.GetEnvironmentVariable("RFF_SQL_APP_PASSWORD") is { Length: >= 12 } p
             ? p.Replace("'", "''", StringComparison.Ordinal)
             : throw new ArgumentException("Set RFF_SQL_APP_PASSWORD (at least 12 characters).");
+        var writes = options.ContainsKey("read-only") ? "DROP" : "ADD";
         var sql = $"""
             IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'{name}')
                 CREATE USER [{name}] WITH PASSWORD = N'{password}';
             ELSE
                 ALTER USER [{name}] WITH PASSWORD = N'{password}';
             ALTER ROLE db_datareader ADD MEMBER [{name}];
-            ALTER ROLE db_datawriter ADD MEMBER [{name}];
+            ALTER ROLE db_datawriter {writes} MEMBER [{name}];
             """;
         await using var db = new RffDbContext(Options(options));
         await db.Database.ExecuteSqlRawAsync(sql);
-        Console.WriteLine($"Database user {name} can read and write league data.");
+        Console.WriteLine($"Database user {name} can read{(writes == "ADD" ? " and write" : "")} league data.");
     }
 
-    private static DbContextOptions<RffDbContext> Options(Dictionary<string, string> options)
+    internal static DbContextOptions<RffDbContext> Options(Dictionary<string, string> options)
     {
         var connection = options.GetValueOrDefault("connection") ?? Environment.GetEnvironmentVariable("RFF_SQL")
             ?? throw new ArgumentException("Give --connection or set RFF_SQL.");
@@ -176,7 +202,7 @@ internal static partial class Cli
         return builder.Options;
     }
 
-    private static string Required(Dictionary<string, string> options, string name) =>
+    internal static string Required(Dictionary<string, string> options, string name) =>
         options.GetValueOrDefault(name) ?? throw new ArgumentException($"--{name} is required.");
 
     private static (string? Command, List<string> Positional, Dictionary<string, string> Options) Parse(string[] args)
@@ -188,7 +214,7 @@ internal static partial class Cli
             if (args[i].StartsWith("--", StringComparison.Ordinal))
             {
                 var name = args[i][2..];
-                options[name] = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) && name != "replace" ? args[++i] : "true";
+                options[name] = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) && name is not ("replace" or "read-only") ? args[++i] : "true";
             }
             else
             {
@@ -199,7 +225,7 @@ internal static partial class Cli
         return (args.FirstOrDefault(), positional, options);
     }
 
-    private sealed class Contexts(DbContextOptions<RffDbContext> options) : IDbContextFactory<RffDbContext>
+    internal sealed class Contexts(DbContextOptions<RffDbContext> options) : IDbContextFactory<RffDbContext>
     {
         public RffDbContext CreateDbContext() => new(options);
     }

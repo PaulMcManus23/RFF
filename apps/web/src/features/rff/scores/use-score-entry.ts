@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { useFetchRoundStats, useLeagueCommand, useSeason } from '@/lib/league/hooks'
+import { useFetchRoundStats, useLatestSeason, useLeagueCommand, useSeason } from '@/lib/league/hooks'
+import { isChanged } from '@/lib/league/http-gateway'
 import { useSeasonRole } from '@/lib/league/season-scope'
 import { aflEdit, aflScores, compareWithAfl, type AflScore } from '@/lib/rff/afl-scores'
 import { profileUrls } from '@/lib/rff/afl-profile'
@@ -13,10 +14,7 @@ import type { RoundStats } from '@/lib/rff/player-stats'
 import type { Round, Season, Slot, Stat, StatLine } from '@/lib/rff/types'
 import { countingRules, standingOf } from '../components/counting'
 import { countOf } from '../format'
-
-type Side = 'home' | 'away'
-type Edits = Record<string, Omit<ScoreEdit, 'match' | 'side' | 'slot'>>
-const keyOf = (match: number, side: Side, slot: number) => `${match}-${side}-${slot}`
+import { afterRefusal, editOf, isBeaten, keyOf, landing, toSend, withChange, without, type Change, type Edits, type Side } from './score-edits'
 
 const roundLabel = (r: Round) => (r.stage === 'regular' ? `Round ${r.round}` : r.name)
 
@@ -90,6 +88,7 @@ export function useScoreEntry() {
   const { isAdmin } = useSeasonRole()
   const [roundNo, setRoundNo] = useState<number | null>(null)
   const [edits, setEdits] = useState<Edits>({})
+  const latest = useLatestSeason()
   const [fetched, setFetched] = useState<{ key: string; stats: RoundStats } | null>(null)
   const save = useLeagueCommand((g, a: { year: number; round: number; edits: ScoreEdit[] }) => g.saveScores(a.year, a.round, a.edits))
   const lock = useLeagueCommand((g, a: { year: number; round: number; locked: boolean }) => g.setRoundLock(a.year, a.round, a.locked))
@@ -110,13 +109,15 @@ export function useScoreEntry() {
   const locked = season.lockedRounds.includes(current)
   const changed = Object.keys(edits).length
   const coach = (id: string) => season.coaches.find((c) => c.id === id)!
-  const edit = (k: string, e: Edits[string]) => setEdits((cur) => ({ ...cur, [k]: { ...cur[k], ...e } }))
+  const edit = (k: string, saved: Slot, change: Change) => setEdits((cur) => withChange(cur, k, saved, change))
 
   const { settings } = season
   const entry = scoreEntries[settings.scoreEntry]
   // The slot as it will be saved (same rules as the command), so totals update as you type.
-  const applied = (s: Slot, e: Edits[string] | undefined): Slot => {
-    if (!e) return s
+  const applied = (s: Slot, k: string): Slot => {
+    const edit = editOf(edits, k, s)
+    if (!edit) return s
+    const e = landing(edit, s)
     try {
       return { ...entry(s, e, settings), ...('dnp' in e ? { dnp: e.dnp } : {}) }
     } catch {
@@ -126,16 +127,22 @@ export function useScoreEntry() {
 
   // A coach who didn't name a team plays last round's (rule 2.6); saving scores carries it over.
   const lineupOf = (coachId: string) => effectiveLineup(season, round, coachId)
+  /** A round's teams by match and side, in the season given. */
+  const lineupsIn = (s: Season) => (match: number, side: Side) => {
+    const r = s.rounds.find((x) => x.round === current)
+    const coachId = r?.matches[match]?.[side]
+    return r && coachId ? effectiveLineup(s, r, coachId) : []
+  }
   const stats = fetched?.key === roundKey ? fetched.stats : null
   const aflOf = stats && aflScores(season, stats)
   const profileUrl = profileUrls(season)
   const checks: Check[] = []
 
-  const checkOf = (s: Slot, k: string): Check | null => {
+  const checkOf = (s: Slot, dirty: boolean): Check | null => {
     if (!aflOf || !s.player) return null
     const afl = aflOf(s)
     const result = compareWithAfl(season, s, afl)
-    const check = { afl, result, ruledOut: !!s.dnp, filled: k in edits && result === 'same' && afl.kind === 'played' }
+    const check = { afl, result, ruledOut: !!s.dnp, filled: dirty && result === 'same' && afl.kind === 'played' }
     checks.push(check)
     return check
   }
@@ -143,7 +150,7 @@ export function useScoreEntry() {
   /** Fills blank scores from the AFL's stats. Anything typed or saved stays. */
   const fillFrom = (fresh: RoundStats) => {
     const of = aflScores(season, fresh)
-    const fills: Edits = {}
+    let fills: Edits = {}
     round.matches.forEach((m, mi) =>
       (['home', 'away'] as const).forEach((side) => {
         const coachId = m[side]
@@ -151,7 +158,7 @@ export function useScoreEntry() {
         lineupOf(coachId).forEach((s, si) => {
           const afl = s.player && !s.dnp && s.points === null ? of(s) : null
           const e = afl?.kind === 'played' ? aflEdit(season, afl) : null
-          if (e) fills[keyOf(mi, side, si)] = e
+          if (e) fills = withChange(fills, keyOf(mi, side, si), s, e)
         })
       })
     )
@@ -160,14 +167,14 @@ export function useScoreEntry() {
 
   const setDnp = (k: string, saved: Slot, dnp: boolean) =>
     setEdits((cur) => {
-      const { dnp: _, ...rest } = cur[k] ?? {}
+      const { dnp: _, ...rest } = editOf(cur, k, saved)?.change ?? {}
       const next = dnp === !!saved.dnp ? rest : { ...rest, dnp }
-      const { [k]: __, ...others } = cur
-      return Object.keys(next).length ? { ...others, [k]: next } : others
+      const others = without(cur, k)
+      return Object.keys(next).length ? withChange(others, k, saved, next) : others
     })
 
   const sideVm = (mi: number, side: Side, coachId: string, lineup: Slot[], carried: boolean) => {
-    const slots = lineup.map((s, si) => applied(s, edits[keyOf(mi, side, si)]))
+    const slots = lineup.map((s, si) => applied(s, keyOf(mi, side, si)))
     const scored = scoreLineup(slots, season.settings.teamScoring)
     return {
       coach: coach(coachId),
@@ -175,7 +182,9 @@ export function useScoreEntry() {
       total: scored.total,
       slots: slots.map((s, si) => {
         const k = keyOf(mi, side, si)
-        const check = checkOf(s, k)
+        const saved = lineup[si]
+        const mine = editOf(edits, k, saved)
+        const check = checkOf(s, !!mine)
         const use = check && !locked && (check.result === 'different' || check.result === 'blank') ? aflEdit(season, check.afl) : null
         return {
           key: k,
@@ -190,19 +199,24 @@ export function useScoreEntry() {
             short: statLabels[stat].short,
             label: statLabels[stat].many,
             value: s.stats?.[stat] ?? '',
-            set: (v: string) => edit(k, { stats: withStat(edits[k]?.stats ?? s.stats ?? {}, stat, v) }),
+            set: (v: string) => edit(k, saved, { stats: withStat(mine?.change.stats ?? saved.stats ?? {}, stat, v) }),
           })),
           dnp: !!s.dnp,
-          dirty: k in edits,
-          setPoints: (v: string) => edit(k, { points: v === '' ? null : Number(v) }),
+          dirty: !!mine,
+          setPoints: (v: string) => edit(k, saved, { points: v === '' ? null : Number(v) }),
           note: check && noteOf(check),
-          useAfl: use ? () => edit(k, use) : null,
+          useAfl: use ? () => edit(k, saved, use) : null,
+          /** Someone else saved another score here while this one was being typed. */
+          theirs:
+            mine && isBeaten(mine, saved)
+              ? { text: saved.points === null ? 'Someone else cleared this' : `Someone else entered ${saved.points}`, use: () => setEdits((cur) => without(cur, k)) }
+              : null,
           /** What an admin can do from the player's name. */
           menu:
             isAdmin && !locked && s.player
               ? {
                   rule: s.dnp ? 'Undo did not play' : 'Rule as did not play',
-                  toggleDnp: () => setDnp(k, lineup[si], !s.dnp),
+                  toggleDnp: () => setDnp(k, saved, !s.dnp),
                   profile: profileUrl({ player: s.player, club: s.club ?? '' }) ?? null,
                 }
               : null,
@@ -261,15 +275,12 @@ export function useScoreEntry() {
     canSave: changed > 0 && !locked && !save.isPending && !fetchStats.isPending,
     saving: save.isPending,
     save: async () => {
-      const list: ScoreEdit[] = Object.entries(edits).map(([k, e]) => {
-        const [match, side, slot] = k.split('-')
-        return { match: Number(match), side: side as Side, slot: Number(slot), ...e }
-      })
       try {
-        await save.mutateAsync({ year: season.season, round: current, edits: list })
+        await save.mutateAsync({ year: season.season, round: current, edits: toSend(edits, lineupsIn(season)) })
         setEdits({})
         toast.success('Scores saved. The ladder is up to date.')
       } catch (e) {
+        if (isChanged(e)) setEdits((cur) => afterRefusal(cur, lineupsIn(latest(season.season) ?? season)))
         toast.error(e instanceof Error ? e.message : 'Could not save scores.')
       }
     },

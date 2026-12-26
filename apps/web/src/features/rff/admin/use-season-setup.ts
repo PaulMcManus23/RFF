@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
+import { useLatestSeason, useLeagueCommand, useSeason } from '@/lib/league/hooks'
+import { isChanged } from '@/lib/league/http-gateway'
 import { money, statusLabels } from '@/lib/rff/labels'
 import { prizeFor } from '@/lib/rff/money'
+import type { SettingsSeen } from '@/lib/rff/season-commands'
 import { scoringFixed, STATS, statLabels } from '@/lib/rff/stat-scoring'
 import type { Position, ScoreEntry, SeasonSettings, SeasonStatus, SlotCode, Stat, StatLine } from '@/lib/rff/types'
 
@@ -25,21 +27,27 @@ const worth = (line: StatLine, stat: Stat, n: number): StatLine => {
   return n ? { ...rest, [stat]: n } : rest
 }
 
-type SaveArgs = { year: number; settings: SeasonSettings; status: SeasonStatus }
+type SaveArgs = { year: number; settings: SeasonSettings; status: SeasonStatus; was: SettingsSeen }
 
-/** Season setup form: an editable copy of the settings, a live money preview and save. */
+/** Unsaved changes, and what those settings were when each was first changed. */
+type Changes = { mine: Partial<SeasonSettings>; seen: Partial<SeasonSettings> }
+const NO_CHANGES: Changes = { mine: {}, seen: {} }
+
+/** Season setup form: the settings with unsaved changes on top, a live money preview and save. */
 export function useSeasonSetup() {
   const query = useSeason()
-  const [draft, setDraft] = useState<SeasonSettings | null>(null)
-  const [status, setStatus] = useState<SeasonStatus | null>(null)
+  const [changes, setChanges] = useState(NO_CHANGES)
+  const [status, setStatus] = useState<{ mine: SeasonStatus; seen: SeasonStatus } | null>(null)
+  const latest = useLatestSeason()
   const [newSeasonOpen, setNewSeasonOpen] = useState(false)
-  const save = useLeagueCommand((g, a: SaveArgs) => g.saveSettings(a.year, a.settings, a.status))
+  const save = useLeagueCommand((g, a: SaveArgs) => g.saveSettings(a.year, a.settings, a.status, a.was))
   const season = query.data
   if (!season) return { ready: false as const, isLoading: query.isLoading, error: query.error }
 
-  const s = draft ?? season.settings
-  const st = status ?? season.status
-  const set = <K extends keyof SeasonSettings>(key: K, value: SeasonSettings[K]) => setDraft({ ...s, [key]: value })
+  const s = { ...season.settings, ...changes.mine }
+  const st = status?.mine ?? season.status
+  const set = <K extends keyof SeasonSettings>(key: K, value: SeasonSettings[K]) =>
+    setChanges((cur) => ({ mine: { ...cur.mine, [key]: value }, seen: { [key]: season.settings[key], ...cur.seen } }))
   const counts = Object.fromEntries(POSITIONS.map(({ pos }) => [pos, s.slots.filter((x) => x === pos).length])) as Record<Position, number>
   const emergencies = s.slots.some((x) => x.startsWith('E'))
   const regularRounds = season.rounds.filter((r) => r.stage === 'regular').length
@@ -61,7 +69,7 @@ export function useSeasonSetup() {
       year: String(season.season),
       value: st,
       options: Object.entries(statusLabels).map(([value, label]) => ({ value, label })),
-      set: (v: string) => setStatus(v as SeasonStatus),
+      set: (v: string) => setStatus((cur) => ({ mine: v as SeasonStatus, seen: cur?.seen ?? season.status })),
       badges: [`${season.coaches.length} coaches`, `${regularRounds} rounds`, `${season.players.length} AFL players`],
     },
     money: {
@@ -128,15 +136,22 @@ export function useSeasonSetup() {
       season.status === 'complete'
         ? `${season.season} is complete. Changing its rules recalculates the ladder and money for that season.`
         : null,
-    canSave: (draft !== null || status !== null) && splitTotal === 100 && !save.isPending,
+    canSave: (Object.keys(changes.mine).length > 0 || status !== null) && splitTotal === 100 && !save.isPending,
     saving: save.isPending,
     save: async () => {
       try {
-        await save.mutateAsync({ year: season.season, settings: s, status: st })
-        setDraft(null)
+        const was = { settings: { ...season.settings, ...changes.seen }, status: status?.seen ?? season.status }
+        await save.mutateAsync({ year: season.season, settings: s, status: st, was })
+        setChanges(NO_CHANGES)
         setStatus(null)
         toast.success('Season settings saved.')
       } catch (e) {
+        // Told what someone else changed: saving again goes over it.
+        const now = isChanged(e) && latest(season.season)
+        if (now) {
+          setChanges((cur) => ({ ...cur, seen: now.settings }))
+          setStatus((cur) => cur && { ...cur, seen: now.status })
+        }
         toast.error(e instanceof Error ? e.message : 'Could not save.')
       }
     },

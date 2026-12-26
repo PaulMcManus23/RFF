@@ -157,6 +157,12 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
         Handle(request, async user => ApiResults.Json(await league.RunAsync(year, user, new UndoPick(), cancellationToken)));
 
     /// <summary>Where the caller plans to play their players: private to them.</summary>
+    /// <summary>Undoes the pick it names. <see cref="UndoPickAsync"/> stays for apps opened before this one.</summary>
+    [Function("UndoNamedPick")]
+    public Task<IActionResult> UndoNamedPickAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/draft/undo")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Run<UndoPick>(request, year, pick => pick, cancellationToken);
+
     [Function("PlannedPositions")]
     public Task<IActionResult> PlannedPositionsAsync(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "seasons/{year:int}/draft/plan")] HttpRequest request, int year, CancellationToken cancellationToken) =>

@@ -1,7 +1,8 @@
 // Pure season commands: each takes a season and returns the changed season plus what to log.
 // No I/O and no React. The gateway stamps who and when; the API runs the same commands in C#.
-import { CommandError, type CommandResult } from './command'
+import { ChangedError, CommandError, type CommandResult } from './command'
 import { carryOverLineups } from './lineup-rules'
+import { mergeSettings, placeScoreEdits } from './merges'
 import { type LeaguePerson, requireNewName, takenIds, uniqueId } from './people'
 import { isUnderWay } from './seasons'
 import { sameScoring, scoreEntries, scoringFixed, STANDARD_STAT_POINTS } from './stat-scoring'
@@ -29,7 +30,12 @@ export const defaultSettings: SeasonSettings = {
 
 const coachName = (s: Season, id: string) => s.coaches.find((c) => c.id === id)?.name ?? id
 
-export function saveSettings(season: Season, settings: SeasonSettings, status: SeasonStatus): CommandResult {
+/** A season's settings as someone saw them before changing any. */
+export type SettingsSeen = { settings: SeasonSettings; status: SeasonStatus }
+
+/** Saves only what differs from `was`, what the form started from: two admins' changes both stay. */
+export function saveSettings(season: Season, sent: SeasonSettings, sentStatus: SeasonStatus, was?: SettingsSeen): CommandResult {
+  const { settings, status } = was ? mergeSettings(season, { settings: sent, status: sentStatus }, was) : { settings: sent, status: sentStatus }
   const split = Math.round(settings.prizeSplit.reduce((a, b) => a + b, 0) * 100)
   if (split !== 100) throw new CommandError(`Prize split adds up to ${split}%, needs 100%.`)
   if (Object.values(settings.statPoints).some((p) => Object.values(p).some((v) => (v ?? 0) < 0)))
@@ -163,12 +169,18 @@ export function renameCoach(season: Season, personId: string, name: string, oldN
 export const renameTouches = (before: Season, after: Season) =>
   before.coaches !== after.coaches || before.honourRoll !== after.honourRoll || before.records !== after.records
 
-/** `order` is every coach id, first pick first. */
-export function setDraftOrder(season: Season, order: string[]): CommandResult {
+/** Every coach id, first pick first. */
+export const draftOrder = (season: Season) => [...season.coaches].sort((a, b) => a.draftPosition - b.draftPosition).map((c) => c.id)
+
+/** `order` is every coach id, first pick first; `was` is the order it was changed from. */
+export function setDraftOrder(season: Season, order: string[], was?: string[]): CommandResult {
   requireSetup(season)
   const ids = season.coaches.map((c) => c.id).sort()
   if (order.length !== ids.length || [...order].sort().join() !== ids.join())
     throw new CommandError('The draft order must list every coach once.')
+  const now = draftOrder(season).join()
+  if (was && now !== was.join() && now !== order.join())
+    throw new ChangedError('Someone else changed the draft order. Check it, then try again.')
   return {
     season: { ...season, coaches: season.coaches.map((c) => ({ ...c, draftPosition: order.indexOf(c.id) + 1 })) },
     action: 'coaches',
@@ -185,15 +197,21 @@ export type ScoreEdit = {
   /** For a season that takes stats. Empty clears the score. */
   stats?: StatLine
   dnp?: boolean
+  /** Whose score it is. The edit follows them if their team changed since, and never lands on anyone else. */
+  player?: string
+  club?: string | null
+  /** The score as it was before this edit. If someone else has changed it since, nothing is saved. */
+  was?: { points?: number | null; stats?: StatLine }
 }
 
-export function saveScores(before: Season, round: number, edits: ScoreEdit[]): CommandResult {
+export function saveScores(before: Season, round: number, sent: ScoreEdit[]): CommandResult {
   if (before.lockedRounds.includes(round)) throw new CommandError(`Round ${round} is locked.`)
   if (!before.rounds.some((x) => x.round === round)) throw new CommandError('No such round.')
   // Rule 2.6: a coach who didn't name a team plays last round's, so scores go against that team.
   const carried = carryOverLineups(before, round)
   const season = carried.season
   const r = season.rounds.find((x) => x.round === round)!
+  const edits = placeScoreEdits(r, sent)
   const entry = scoreEntries[season.settings.scoreEntry]
   const apply = (slots: Slot[], mi: number, side: ScoreEdit['side']) =>
     slots.map((s, si) => {

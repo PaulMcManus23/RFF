@@ -144,6 +144,20 @@ describe('http gateway', () => {
       { lockouts: [{ round: 1, aflRound: 1, locksAt: '2030-03-14T08:40:00.000Z' }] },
     ],
     [
+      'undoPick',
+      (g: ReturnType<typeof createHttpGateway>) => g.undoPick(2031, { overall: 6, player: 'Pat Demo' }),
+      'POST',
+      '/api/seasons/2031/draft/undo',
+      { overall: 6, player: 'Pat Demo' },
+    ],
+    [
+      'setDraftOrder',
+      (g: ReturnType<typeof createHttpGateway>) => g.setDraftOrder(2031, ['billie', 'alex'], ['alex', 'billie']),
+      'PUT',
+      '/api/seasons/2031/draft-order',
+      { order: ['billie', 'alex'], was: ['alex', 'billie'] },
+    ],
+    [
       'addCoach',
       (g: ReturnType<typeof createHttpGateway>) => g.addCoach(2030, { personId: 'robin' }),
       'POST',
@@ -224,12 +238,6 @@ describe('http gateway', () => {
       '/api/seasons/2031/draft/open',
     ],
     [
-      'undoPick',
-      (g: ReturnType<typeof createHttpGateway>) => g.undoPick(2031),
-      'DELETE',
-      '/api/seasons/2031/draft/picks/last',
-    ],
-    [
       'resetDraft',
       (g: ReturnType<typeof createHttpGateway>) => g.resetDraft(2031),
       'POST',
@@ -281,7 +289,7 @@ describe('http gateway', () => {
     const { gateway } = gatewayWith(new Response('', { status: 409 }))
 
     await expect(gateway.addCoach(2030, { name: 'Erin' })).rejects.toThrow(
-      'Someone else changed this season'
+      'Someone else is changing this season too'
     )
   })
 })

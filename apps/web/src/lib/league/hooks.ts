@@ -1,11 +1,13 @@
 import { useEffect } from 'react'
-import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useLiveStore } from '@/stores/live-store'
 import type { UnclaimedCoach } from '@/lib/rff/coach-claims'
 import type { RoundStats, StatRound } from '@/lib/rff/player-stats'
+import type { SeasonSummary } from '@/lib/rff/seasons'
 import type { Season } from '@/lib/rff/types'
 import type { LeagueGateway } from './gateway'
 import { useLeagueGateway } from './gateway-context'
+import { isChanged } from './http-gateway'
 import { SEASONS_KEY, useSeasonYear } from './season-scope'
 
 export const seasonKey = (year: number) => ['season', year] as const
@@ -146,6 +148,19 @@ export function useStatRounds(year: number) {
 }
 
 /**
+ * Fetches a season that changed, then the list of seasons only if it's out of date: the season is new,
+ * or has moved on (drafting to in-season). Most changes are neither, and a draft makes hundreds.
+ */
+async function refetchChanged(qc: QueryClient, year: number) {
+  await qc.invalidateQueries({ queryKey: seasonKey(year) })
+  const listed = qc.getQueryData<SeasonSummary[]>(SEASONS_KEY)?.find((s) => s.year === year)
+  const now = qc.getQueryState<Season>(seasonKey(year))
+  // Still invalidated: nothing on this device shows it, or it didn't load, so its status isn't known.
+  if (!listed || now?.isInvalidated !== false || now.data?.status !== listed.status)
+    await qc.invalidateQueries({ queryKey: SEASONS_KEY })
+}
+
+/**
  * Keeps every open season current: when the gateway says a season changed, fetch it again.
  * Mounted once, in the signed-in layout.
  */
@@ -158,11 +173,10 @@ export function useLiveUpdates() {
       gateway.watch({
         status: setStatus,
         changed: (year) => {
-          void qc.invalidateQueries({
-            queryKey: year === undefined ? ['season'] : seasonKey(year),
-          })
-          // A season may have moved on (drafting to in-season), or a new one appeared.
-          void qc.invalidateQueries({ queryKey: SEASONS_KEY })
+          if (year === undefined) {
+            void qc.invalidateQueries({ queryKey: ['season'] })
+            void qc.invalidateQueries({ queryKey: SEASONS_KEY })
+          } else void refetchChanged(qc, year)
           void qc.invalidateQueries({ queryKey: PEOPLE_KEY })
           // Someone may have claimed a coach, so their visits are now the coach's.
           void qc.invalidateQueries({ queryKey: ['visits'] })
@@ -183,6 +197,10 @@ export function useLeagueCommand<TArgs>(
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (args: TArgs) => run(gateway, args),
+    // Someone else got in first: show theirs before the caller hears about it.
+    onError: async (error) => {
+      if (isChanged(error)) await qc.invalidateQueries({ queryKey: ['season'] })
+    },
     onSuccess: (season) => {
       const before = qc.getQueryData<Season>(seasonKey(season.season))
       qc.setQueryData(seasonKey(season.season), season)
@@ -193,6 +211,12 @@ export function useLeagueCommand<TArgs>(
       if (before?.coaches !== season.coaches) void qc.invalidateQueries({ queryKey: PEOPLE_KEY })
     },
   })
+}
+
+/** A season as the app last read it, for after a save was refused: a render's own copy is older. */
+export function useLatestSeason() {
+  const qc = useQueryClient()
+  return (year: number) => qc.getQueryData<Season>(seasonKey(year))
 }
 
 /** Links the signed-in person to a coach, which lets them into the league. */

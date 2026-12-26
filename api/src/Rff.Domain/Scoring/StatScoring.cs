@@ -37,8 +37,11 @@ public static class StatScoring
 
     /// <summary>Same scoring: the same entry and the same worth for every stat (a stat left out is 0).</summary>
     public static bool SameScoring(SeasonSettings a, SeasonSettings b) =>
-        a.ScoreEntry == b.ScoreEntry
-        && Enum.GetValues<Position>().All(p => Enum.GetValues<Stat>().All(st => Worth(a, p, st) == Worth(b, p, st)));
+        a.ScoreEntry == b.ScoreEntry && SameWorth(a, b);
+
+    /// <summary>Whether every stat is worth the same at every position. One left out is worth nothing.</summary>
+    public static bool SameWorth(SeasonSettings a, SeasonSettings b) =>
+        Enum.GetValues<Position>().All(p => Enum.GetValues<Stat>().All(st => Worth(a, p, st) == Worth(b, p, st)));
 
     private static int Worth(SeasonSettings settings, Position position, Stat stat) =>
         settings.StatPoints.GetValueOrDefault(position)?.GetValueOrDefault(stat) ?? 0;

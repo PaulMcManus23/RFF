@@ -6,6 +6,12 @@ public sealed record CommandResult(Season Season, AuditAction Action, string Det
 /// <summary>The input breaks a league rule. The message is shown to the coach as is.</summary>
 public class CommandException(string message) : Exception(message);
 
+/// <summary>
+/// Someone else changed the same thing since the caller saw it. Nothing is saved: they're told what it is
+/// now, and saving again goes over it knowingly.
+/// </summary>
+public sealed class ChangedException(string message) : CommandException(message);
+
 /// <summary>One change to a season. Pure: no I/O, no clock, no current user.</summary>
 public interface ISeasonCommand
 {

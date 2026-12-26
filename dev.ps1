@@ -5,8 +5,10 @@
 .EXAMPLE
   ./dev.ps1 -Setup     # once: install packages and tools, create api/src/Rff.Api/local.settings.json
   ./dev.ps1 -Sql       # start a local SQL Server in Docker (made on first run)
+  ./dev.ps1 -Cosmos    # start a local Cosmos DB emulator in Docker (made on first run)
   ./dev.ps1 -Seed      # import the workbooks in apps/web/public/data and store them in local SQL
   ./dev.ps1            # the site and API together at http://localhost:4280 (SWA CLI + Functions)
+  ./dev.ps1 -Store cosmos          # the same, on the Cosmos DB emulator (-Seed -Store cosmos fills it)
   ./dev.ps1 -Preview   # the web app alone, in memory on the exported seasons (no API, no SQL)
   ./dev.ps1 -Check     # every check the pipeline runs
   ./dev.ps1 -Mcp       # install rff-mcp (Claude's tools for the league) and print the Claude config
@@ -23,7 +25,8 @@
 param(
     [Parameter(ParameterSetName = 'Setup')] [switch] $Setup,
     [Parameter(ParameterSetName = 'Sql')] [switch] $Sql,
-    [Parameter(ParameterSetName = 'Seed')] [switch] $Seed,
+    [Parameter(ParameterSetName = 'Cosmos')] [switch] $Cosmos,
+    [Parameter(ParameterSetName = 'Seed', Mandatory)] [switch] $Seed,
     [Parameter(ParameterSetName = 'Preview')] [switch] $Preview,
     [Parameter(ParameterSetName = 'Check')] [switch] $Check,
     [Parameter(ParameterSetName = 'Mcp')] [switch] $Mcp,
@@ -34,6 +37,11 @@ param(
     # The sign-in that is admin when you run the API locally. Type it into the SWA sign-in emulator.
     [Parameter(ParameterSetName = 'Run')] [string] $AdminEmail = 'admin@localhost',
 
+    # Where the league is kept when you run the site or seed it.
+    [Parameter(ParameterSetName = 'Run')] [Parameter(ParameterSetName = 'Seed')]
+    [ValidateSet('sql', 'cosmos')] [string] $Store = 'sql',
+
+    [string] $CosmosContainer = 'rff-cosmos',
     [string] $SqlContainer = 'rff-sql',
     [int] $SqlPort = 14333,
     [string] $Database = 'Rff'
@@ -116,6 +124,40 @@ function StartSql {
     Write-Host "SQL Server is up on localhost,$SqlPort."
 }
 
+# The emulator's own address and key, the same for everyone.
+$cosmosEmulator = 'AccountEndpoint=https://localhost:8081/;AccountKey=C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw==;DisableServerCertificateValidation=true'
+
+function StartCosmos {
+    Require docker 'Install Docker Desktop (or Docker Engine) and start it.'
+    $state = docker ps -a --filter "name=^$CosmosContainer$" --format '{{.State}}'
+    if (-not $state) {
+        Write-Host "Creating Cosmos DB emulator container $CosmosContainer on port 8081..."
+        docker run -d --name $CosmosContainer -p 127.0.0.1:8081:8081 -p 127.0.0.1:8080:8080 `
+            -e PROTOCOL=https -e ENABLE_EXPLORER=false -e ENABLE_TELEMETRY=false `
+            mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-latest | Out-Null
+    }
+    elseif ($state -ne 'running') {
+        docker start $CosmosContainer | Out-Null
+    }
+
+    Write-Host 'Waiting for the Cosmos DB emulator...'
+    Invoke-RestMethod http://localhost:8080/ready -MaximumRetryCount 30 -RetryIntervalSec 2 | Out-Null
+    $env:RFF_COSMOS = $cosmosEmulator
+    try { Rff cosmos-setup } finally { Remove-Item Env:RFF_COSMOS }
+}
+
+# Seasons are loaded into SQL, then copied: a store takes a whole league at once.
+function CopySqlToCosmos {
+    $copy = Join-Path $rffHome 'local-copy.json'
+    $env:RFF_SQL = SqlServer $Database
+    $env:RFF_COSMOS = $cosmosEmulator
+    try {
+        Rff backup $copy --store sql
+        Rff restore $copy --store cosmos --replace
+    }
+    finally { Remove-Item Env:RFF_SQL, Env:RFF_COSMOS; Remove-Item $copy -ErrorAction SilentlyContinue }
+}
+
 function SeedSql {
     $people = Join-Path $data 'people.json'
     $workbooks = Get-ChildItem $data -Filter 'RFF_*.xlsx' -ErrorAction SilentlyContinue
@@ -154,7 +196,12 @@ switch ($PSCmdlet.ParameterSetName) {
         }
     }
     'Sql' { StartSql }
-    'Seed' { StartSql; SeedSql }
+    'Cosmos' { StartCosmos }
+    'Seed' {
+        StartSql
+        SeedSql
+        if ($Store -eq 'cosmos') { StartCosmos; CopySqlToCosmos }
+    }
     'Preview' {
         Push-Location $web
         try { pnpm dev } finally { Pop-Location }
@@ -171,13 +218,14 @@ switch ($PSCmdlet.ParameterSetName) {
         Push-Location $api
         try {
             dotnet format --verify-no-changes
-            # The SQL store tests run when the local SQL Server is up, and skip otherwise.
-            $running = (Get-Command docker -ErrorAction SilentlyContinue) -and (docker ps --filter "name=^$SqlContainer$" --format '{{.Names}}')
-            if ($running) { $env:RFF_SQL_TESTS = SqlServer '' }
+            # The storage tests run when the local SQL Server or Cosmos DB emulator is up, and skip otherwise.
+            $running = if (Get-Command docker -ErrorAction SilentlyContinue) { @(docker ps --format '{{.Names}}') }
+            if ($running -contains $SqlContainer) { $env:RFF_SQL_TESTS = SqlServer '' }
+            if ($running -contains $CosmosContainer) { $env:RFF_COSMOS_TESTS = $cosmosEmulator }
             dotnet test
         }
         finally {
-            Remove-Item Env:RFF_SQL_TESTS -ErrorAction SilentlyContinue
+            Remove-Item Env:RFF_SQL_TESTS, Env:RFF_COSMOS_TESTS -ErrorAction SilentlyContinue
             Pop-Location
         }
     }
@@ -201,12 +249,13 @@ switch ($PSCmdlet.ParameterSetName) {
     }
     'Run' {
         Require func 'Install Azure Functions Core Tools v4: https://aka.ms/func-core-tools'
-        StartSql
+        if ($Store -eq 'cosmos') { StartCosmos } else { StartSql }
         $settings = Join-Path $functions 'local.settings.json'
         if (-not (Test-Path $settings)) { Copy-Item (Join-Path $functions 'local.settings.sample.json') $settings }
 
         # The Functions host passes these on to the API (they override local.settings.json).
-        $env:ConnectionStrings__Rff = SqlServer $Database
+        if ($Store -eq 'cosmos') { $env:ConnectionStrings__Cosmos = $cosmosEmulator }
+        else { $env:ConnectionStrings__Rff = SqlServer $Database }
         $env:League__AdminEmails__0 = $AdminEmail
         $env:League__AgentTokenHashes__0 = (LocalAgentToken).hash
         Write-Host "Open http://localhost:4280 and sign in as $AdminEmail in the sign-in emulator to be admin."
@@ -217,7 +266,7 @@ switch ($PSCmdlet.ParameterSetName) {
                 --api-location $functions
         }
         finally {
-            Remove-Item Env:ConnectionStrings__Rff, Env:League__AdminEmails__0, Env:League__AgentTokenHashes__0 -ErrorAction SilentlyContinue
+            Remove-Item Env:ConnectionStrings__Rff, Env:ConnectionStrings__Cosmos, Env:League__AdminEmails__0, Env:League__AgentTokenHashes__0 -ErrorAction SilentlyContinue
             Pop-Location
         }
     }

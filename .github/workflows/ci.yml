@@ -1,11 +1,12 @@
 # RFF: build, test and deploy every push to main to Azure
-# (Static Web Apps Free + Azure SQL free offer + SignalR Free).
+# (Static Web Apps Free + Azure SQL Basic or Cosmos DB free tier + SignalR Free).
 #
 # One-off setup (see docs/deploy.md):
 #  - an Entra app registration with a federated credential for this repo's `production` environment,
 #    and Contributor on the resource group
 #  - a GitHub environment `production` holding:
-#      variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, RFF_RESOURCE_GROUP
+#      variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, RFF_RESOURCE_GROUP,
+#                 and optionally RFF_STORE
 #      secrets:   RFF_SQL_ADMIN_PASSWORD, RFF_SQL_APP_PASSWORD, RFF_ADMIN_EMAILS,
 #                 and optionally RFF_AGENT_TOKEN_HASHES and RFF_LIVE_UPDATES
 
@@ -72,17 +73,30 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 12
+      # The same for Cosmos DB. The key is the emulator's own, the same for everyone.
+      cosmos:
+        image: mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-latest
+        ports:
+          - 8081:8081
+          - 8080:8080
+        env:
+          PROTOCOL: https
+          ENABLE_EXPLORER: 'false'
+          ENABLE_TELEMETRY: 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: api/global.json
+      - name: Wait for the Cosmos DB emulator
+        run: curl --silent --fail --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8080/ready
       - name: Check formatting
         run: dotnet tool restore && dotnet format --verify-no-changes
       - name: Test
         run: dotnet test
         env:
           RFF_SQL_TESTS: Server=localhost,1433;User Id=sa;Password=Ci-only-throwaway-1;TrustServerCertificate=true
+          RFF_COSMOS_TESTS: AccountEndpoint=https://localhost:8081/;AccountKey=C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw==;DisableServerCertificateValidation=true
       - name: Check the Bicep
         working-directory: infra
         run: az bicep build --file main.bicep --stdout > /dev/null
@@ -144,6 +158,7 @@ jobs:
           RFF_ADMIN_EMAILS: ${{ secrets.RFF_ADMIN_EMAILS }}
           RFF_AGENT_TOKEN_HASHES: ${{ secrets.RFF_AGENT_TOKEN_HASHES }}
           RFF_LIVE_UPDATES: ${{ secrets.RFF_LIVE_UPDATES }}
+          RFF_STORE: ${{ vars.RFF_STORE }}
       - name: Site and API
         uses: Azure/static-web-apps-deploy@v1
         with:
