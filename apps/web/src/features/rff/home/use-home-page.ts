@@ -1,7 +1,7 @@
 import { useSeasons, useSeasonYear } from '@/lib/league/season-scope'
 import { isUnderWay } from '@/lib/rff/seasons'
 
-/** Shown until the app knows which page to open. */
+/** Shown until the page to open is there. */
 const OPENING = { title: 'Opening RFF…', message: 'Checking where the season is up to.' }
 
 /**
@@ -15,6 +15,8 @@ export function useHomePage() {
   if (!season) return { ready: false as const, opening: OPENING, error }
   return {
     ready: true as const,
+    opening: OPENING,
+    error: null,
     to: isUnderWay(season.status) ? ('/ladder' as const) : ('/draft' as const),
   }
 }

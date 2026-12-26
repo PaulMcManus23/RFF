@@ -6,18 +6,17 @@ import { AuthenticatedLayout } from './authenticated-layout'
 
 type Props = { season: number | undefined; fullScreen?: boolean }
 
-/** The signed-in app, showing the season the address names (if any). */
+/**
+ * The signed-in app, showing the season the address names (if any). A full-screen page is on its
+ * own, without the sidebar. Live updates and the sign-in check start here, not in either layout, so
+ * going from one to the other doesn't start them again.
+ */
 export function SignedInLayout({ season, fullScreen = false }: Props) {
-  return (
-    <ChosenSeasonProvider year={season}>
-      {fullScreen ? <FullScreen /> : <AuthenticatedLayout />}
-    </ChosenSeasonProvider>
-  )
-}
-
-/** A page on its own, kept as current as the rest of the app. */
-function FullScreen() {
   useLiveUpdates()
   useRefreshSession()
-  return <Outlet />
+  return (
+    <ChosenSeasonProvider year={season}>
+      {fullScreen ? <Outlet /> : <AuthenticatedLayout />}
+    </ChosenSeasonProvider>
+  )
 }

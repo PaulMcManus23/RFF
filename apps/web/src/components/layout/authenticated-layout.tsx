@@ -1,7 +1,5 @@
 import { Outlet } from '@tanstack/react-router'
 import { getCookie } from '@/lib/cookies'
-import { useLiveUpdates } from '@/lib/league/hooks'
-import { useRefreshSession } from '@/lib/auth/use-refresh-session'
 import { cn } from '@/lib/utils'
 import { useFullScreenStore } from '@/stores/full-screen-store'
 import { LayoutProvider } from '@/context/layout-provider'
@@ -15,11 +13,10 @@ type AuthenticatedLayoutProps = {
   children?: React.ReactNode
 }
 
+/** The sidebar, with the page beside it. */
 export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
   const defaultOpen = getCookie('sidebar_state') !== 'false'
   const fullScreen = useFullScreenStore((s) => s.on)
-  useLiveUpdates()
-  useRefreshSession()
   return (
     <SearchProvider>
       <LayoutProvider>
