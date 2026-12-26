@@ -9,16 +9,16 @@ export default meta
 type Story = StoryObj
 
 export const Ladder: Story = {
-  parameters: { path: '/' },
+  parameters: { path: '/ladder' },
   render: () => <LadderPage />,
 }
 export const LadderBeforeTheSeason: Story = {
   name: 'Before the season',
-  parameters: { path: '/', season: demoSetupSeason() },
+  parameters: { path: '/ladder', season: demoSetupSeason() },
   render: () => <LadderPage />,
 }
 export const LadderWithByes: Story = {
   name: 'With byes',
-  parameters: { path: '/', season: demoByeSeason() },
+  parameters: { path: '/ladder', season: demoByeSeason() },
   render: () => <LadderPage />,
 }

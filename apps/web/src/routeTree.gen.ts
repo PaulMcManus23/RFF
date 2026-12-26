@@ -24,6 +24,7 @@ import { Route as AuthenticatedRoundsIndexRouteImport } from './routes/_authenti
 import { Route as AuthenticatedMyTeamIndexRouteImport } from './routes/_authenticated/my-team/index'
 import { Route as AuthenticatedMoneyIndexRouteImport } from './routes/_authenticated/money/index'
 import { Route as AuthenticatedListsIndexRouteImport } from './routes/_authenticated/lists/index'
+import { Route as AuthenticatedLadderIndexRouteImport } from './routes/_authenticated/ladder/index'
 import { Route as AuthenticatedHistoryIndexRouteImport } from './routes/_authenticated/history/index'
 import { Route as AuthenticatedFinalsIndexRouteImport } from './routes/_authenticated/finals/index'
 import { Route as AuthenticatedDraftIndexRouteImport } from './routes/_authenticated/draft/index'
@@ -111,6 +112,12 @@ const AuthenticatedListsIndexRoute = AuthenticatedListsIndexRouteImport.update({
   path: '/lists/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedLadderIndexRoute =
+  AuthenticatedLadderIndexRouteImport.update({
+    id: '/ladder/',
+    path: '/ladder/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHistoryIndexRoute =
   AuthenticatedHistoryIndexRouteImport.update({
     id: '/history/',
@@ -178,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/draft/': typeof AuthenticatedDraftIndexRoute
   '/finals/': typeof AuthenticatedFinalsIndexRoute
   '/history/': typeof AuthenticatedHistoryIndexRoute
+  '/ladder/': typeof AuthenticatedLadderIndexRoute
   '/lists/': typeof AuthenticatedListsIndexRoute
   '/money/': typeof AuthenticatedMoneyIndexRoute
   '/my-team/': typeof AuthenticatedMyTeamIndexRoute
@@ -202,6 +210,7 @@ export interface FileRoutesByTo {
   '/draft': typeof AuthenticatedDraftIndexRoute
   '/finals': typeof AuthenticatedFinalsIndexRoute
   '/history': typeof AuthenticatedHistoryIndexRoute
+  '/ladder': typeof AuthenticatedLadderIndexRoute
   '/lists': typeof AuthenticatedListsIndexRoute
   '/money': typeof AuthenticatedMoneyIndexRoute
   '/my-team': typeof AuthenticatedMyTeamIndexRoute
@@ -229,6 +238,7 @@ export interface FileRoutesById {
   '/_authenticated/draft/': typeof AuthenticatedDraftIndexRoute
   '/_authenticated/finals/': typeof AuthenticatedFinalsIndexRoute
   '/_authenticated/history/': typeof AuthenticatedHistoryIndexRoute
+  '/_authenticated/ladder/': typeof AuthenticatedLadderIndexRoute
   '/_authenticated/lists/': typeof AuthenticatedListsIndexRoute
   '/_authenticated/money/': typeof AuthenticatedMoneyIndexRoute
   '/_authenticated/my-team/': typeof AuthenticatedMyTeamIndexRoute
@@ -256,6 +266,7 @@ export interface FileRouteTypes {
     | '/draft/'
     | '/finals/'
     | '/history/'
+    | '/ladder/'
     | '/lists/'
     | '/money/'
     | '/my-team/'
@@ -280,6 +291,7 @@ export interface FileRouteTypes {
     | '/draft'
     | '/finals'
     | '/history'
+    | '/ladder'
     | '/lists'
     | '/money'
     | '/my-team'
@@ -306,6 +318,7 @@ export interface FileRouteTypes {
     | '/_authenticated/draft/'
     | '/_authenticated/finals/'
     | '/_authenticated/history/'
+    | '/_authenticated/ladder/'
     | '/_authenticated/lists/'
     | '/_authenticated/money/'
     | '/_authenticated/my-team/'
@@ -435,6 +448,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedListsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/ladder/': {
+      id: '/_authenticated/ladder/'
+      path: '/ladder'
+      fullPath: '/ladder/'
+      preLoaderRoute: typeof AuthenticatedLadderIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/history/': {
       id: '/_authenticated/history/'
       path: '/history'
@@ -530,6 +550,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDraftIndexRoute: typeof AuthenticatedDraftIndexRoute
   AuthenticatedFinalsIndexRoute: typeof AuthenticatedFinalsIndexRoute
   AuthenticatedHistoryIndexRoute: typeof AuthenticatedHistoryIndexRoute
+  AuthenticatedLadderIndexRoute: typeof AuthenticatedLadderIndexRoute
   AuthenticatedListsIndexRoute: typeof AuthenticatedListsIndexRoute
   AuthenticatedMoneyIndexRoute: typeof AuthenticatedMoneyIndexRoute
   AuthenticatedMyTeamIndexRoute: typeof AuthenticatedMyTeamIndexRoute
@@ -545,6 +566,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDraftIndexRoute: AuthenticatedDraftIndexRoute,
   AuthenticatedFinalsIndexRoute: AuthenticatedFinalsIndexRoute,
   AuthenticatedHistoryIndexRoute: AuthenticatedHistoryIndexRoute,
+  AuthenticatedLadderIndexRoute: AuthenticatedLadderIndexRoute,
   AuthenticatedListsIndexRoute: AuthenticatedListsIndexRoute,
   AuthenticatedMoneyIndexRoute: AuthenticatedMoneyIndexRoute,
   AuthenticatedMyTeamIndexRoute: AuthenticatedMyTeamIndexRoute,

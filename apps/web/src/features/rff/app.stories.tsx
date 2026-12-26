@@ -12,7 +12,7 @@ type Story = StoryObj
 
 export const SeasonSwitcherMenu: Story = {
   name: 'Season switcher',
-  parameters: { path: '/', years: [2024, 2025, 2026] },
+  parameters: { path: '/ladder', years: [2024, 2025, 2026] },
   render: () => <LadderPage />,
   play: async ({ canvas, userEvent }) => {
     // On a phone the sidebar is closed: open it first (it opens in a sheet outside the canvas).
@@ -24,13 +24,13 @@ export const SeasonSwitcherMenu: Story = {
 }
 export const PastSeason: Story = {
   name: 'Past season',
-  parameters: { path: '/', years: [2024, 2025, 2026], chosen: 2025 },
+  parameters: { path: '/ladder', years: [2024, 2025, 2026], chosen: 2025 },
   render: () => <LadderPage />,
 }
 /** A cold start: the free database is waking up, so the first call is slow. */
 export const WakingUp: Story = {
   name: 'Waking up',
-  parameters: { path: '/' },
+  parameters: { path: '/ladder' },
   beforeEach: () => {
     useSlowRequests.setState({ slow: 1 })
     return () => useSlowRequests.setState({ slow: 0 })

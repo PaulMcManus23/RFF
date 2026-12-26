@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest'
+import { createDemoGateway } from '@/test-fixtures/demo-season'
+import { renderWithLeague } from '@/test-utils/league'
+import { useHomePage } from './use-home-page'
+
+describe('the page the app opens on', () => {
+  it.each(['setup', 'drafting'] as const)('is the draft while the season is in %s', async (status) => {
+    const { result } = await renderWithLeague(useHomePage, {
+      years: [2026, 2027],
+      season: { season: 2027, status },
+    })
+    await expect.poll(() => result.current).toEqual({ ready: true, to: '/draft' })
+  })
+
+  it.each(['in-season', 'finals', 'complete'] as const)('is the ladder once the season is %s', async (status) => {
+    const { result } = await renderWithLeague(useHomePage, { season: { status } })
+    await expect.poll(() => result.current).toEqual({ ready: true, to: '/ladder' })
+  })
+
+  it('is the ladder of a past season the address names, while the next is set up', async () => {
+    const { result } = await renderWithLeague(useHomePage, {
+      years: [2026, 2027],
+      season: { season: 2027, status: 'setup' },
+      chosen: 2026,
+    })
+    await expect.poll(() => result.current).toEqual({ ready: true, to: '/ladder' })
+  })
+
+  it("says so when the seasons can't be loaded", async () => {
+    const gateway = createDemoGateway()
+    gateway.listSeasons = () => Promise.reject(new Error('No connection.'))
+    const { result } = await renderWithLeague(useHomePage, { gateway })
+    await expect.poll(() => result.current).toMatchObject({ ready: false, isLoading: false, error: { message: 'No connection.' } })
+  })
+})

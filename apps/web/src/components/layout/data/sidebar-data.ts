@@ -22,7 +22,7 @@ export const navGroups: NavGroup[] = [
   {
     title: 'Season',
     items: [
-      { title: 'Ladder', url: '/', icon: ListOrdered },
+      { title: 'Ladder', url: '/ladder', icon: ListOrdered },
       { title: 'Rounds', url: '/rounds', icon: CalendarDays },
       { title: 'Enter scores', url: '/scores', icon: PencilLine },
       { title: 'Finals', url: '/finals', icon: Trophy },
