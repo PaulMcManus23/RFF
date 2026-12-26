@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Rff.Data.Rows;
+using Rff.Domain.Draft;
 
 namespace Rff.Data;
 
@@ -10,6 +11,8 @@ public sealed class RffDbContext(DbContextOptions<RffDbContext> options) : DbCon
     public DbSet<VisitorRow> Visitors => Set<VisitorRow>();
 
     public DbSet<PlannedPositionRow> PlannedPositions => Set<PlannedPositionRow>();
+
+    public DbSet<JottingRow> Jottings => Set<JottingRow>();
 
     public DbSet<SeasonRow> Seasons => Set<SeasonRow>();
 
@@ -63,6 +66,18 @@ public sealed class RffDbContext(DbContextOptions<RffDbContext> options) : DbCon
         });
 
         // Tied to the season, not the coach's row: saving a season rewrites its coaches.
+        modelBuilder.Entity<JottingRow>(e =>
+        {
+            e.ToTable("DraftJottings").HasKey(j => j.Id);
+            e.HasIndex(j => new { j.Year, j.CoachId, j.Player, j.Club }).IsUnique();
+            e.Property(j => j.CoachId).HasMaxLength(64);
+            e.Property(j => j.Player).HasMaxLength(JottingRules.PlayerLength);
+            e.Property(j => j.Club).HasMaxLength(JottingRules.ClubLength);
+            e.Property(j => j.Note).HasMaxLength(JottingRules.NoteLength);
+            e.Property(j => j.Positions).HasMaxLength(40);
+            e.HasOne<SeasonRow>().WithMany().HasForeignKey(j => j.Year).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<PlannedPositionRow>(e =>
         {
             e.ToTable("PlannedPositions").HasKey(n => n.Id);

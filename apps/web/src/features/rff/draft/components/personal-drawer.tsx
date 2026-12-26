@@ -12,7 +12,9 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { LoadError } from '../../components/load-error'
 import type { Drawer } from '../use-drawers'
 import type { PersonalView } from '../use-personal-view'
 import { MyPlayers } from './my-players'
@@ -83,7 +85,7 @@ export function SheetDrawer(props: Props) {
       >
         <SheetHeader>
           <SheetTitle>Personal view</SheetTitle>
-          <SheetDescription>Only you can see this.</SheetDescription>
+          <SheetDescription>Other coaches can't see this.</SheetDescription>
         </SheetHeader>
         <DrawerTabs {...props} {...sheet} />
       </SheetContent>
@@ -127,15 +129,34 @@ function DrawerTabs({
         </TabsList>
         {children}
       </div>
-      {tabs.map((t) => (
-        <TabsContent
-          key={t.id}
-          value={t.id}
-          className='flex min-h-0 flex-col data-[state=inactive]:hidden'
+      {personal.problem && (
+        <div className='p-4'>
+          <LoadError message={personal.problem} />
+        </div>
+      )}
+      {!personal.ready && !personal.problem && (
+        <div className='p-4' role='status' aria-label='Loading your wish list'>
+          <Skeleton className='h-40' />
+        </div>
+      )}
+      {personal.ready &&
+        tabs.map((t) => (
+          <TabsContent
+            key={t.id}
+            value={t.id}
+            className='flex min-h-0 flex-col data-[state=inactive]:hidden'
+          >
+            {panels[t.id]}
+          </TabsContent>
+        ))}
+      {personal.ready && (
+        <p
+          role='status'
+          className='border-t px-4 py-2 text-xs text-muted-foreground'
         >
-          {panels[t.id]}
-        </TabsContent>
-      ))}
+          {personal.saved}
+        </p>
+      )}
     </Tabs>
   )
 }

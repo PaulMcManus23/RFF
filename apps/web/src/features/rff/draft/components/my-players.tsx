@@ -10,8 +10,7 @@ export function MyPlayers({ positions }: Props) {
     <>
       <div className='px-4 pb-2'>
         <p className='text-sm text-muted-foreground'>
-          The positions each player could fill. Only you can see this. Saved in
-          this browser only.
+          The positions each player could fill.
         </p>
         <ul className='flex flex-wrap gap-1.5 pt-2'>
           {positions.coverage.map((c) => (

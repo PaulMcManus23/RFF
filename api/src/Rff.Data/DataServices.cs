@@ -6,7 +6,7 @@ namespace Rff.Data;
 public static class DataServices
 {
     /// <summary>
-    /// Stores seasons, visits, planned positions and player stats in SQL. Retries on transient faults, which include the free tier's
+    /// Stores seasons, visits, planned positions, draft jottings and player stats in SQL. Retries on transient faults, which include the free tier's
     /// "database is resuming" error after it auto-pauses.
     /// </summary>
     public static IServiceCollection AddSqlSeasonStore(this IServiceCollection services, string connectionString)
@@ -15,6 +15,7 @@ public static class DataServices
         services.AddSingleton<ISeasonStore, SqlSeasonStore>();
         services.AddSingleton<IVisitLog, SqlVisitLog>();
         services.AddSingleton<IPlannedPositions, SqlPlannedPositions>();
+        services.AddSingleton<IJottings, SqlJottings>();
         services.AddSingleton<IPlayerStats, SqlPlayerStats>();
         return services;
     }

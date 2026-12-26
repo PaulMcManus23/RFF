@@ -46,6 +46,7 @@ else
     builder.Services.AddSingleton<ISeasonStore>(new InMemorySeasonStore(seed));
     builder.Services.AddSingleton<IVisitLog, InMemoryVisitLog>();
     builder.Services.AddSingleton<IPlannedPositions, InMemoryPlannedPositions>();
+    builder.Services.AddSingleton<IJottings, InMemoryJottings>();
     builder.Services.AddSingleton<IPlayerStats, InMemoryPlayerStats>();
 }
 

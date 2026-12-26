@@ -42,6 +42,17 @@ describe('http gateway', () => {
     expect(init?.headers).toMatchObject({ 'x-test': '1' })
   })
 
+  it('changes the draft wish list with a PATCH, and fills in a missing club', async () => {
+    const { send, gateway } = gatewayWith(ok([{ player: 'A', note: '', positions: [], smokie: false, wished: true, rank: 1 }]))
+
+    const all = await gateway.saveJottings(2030, 'alex', [{ player: 'A', club: null, wished: true, rank: 1 }])
+
+    expect(all[0].club).toBeNull()
+    const [url, init] = send.mock.calls[0]
+    expect(url).toBe('/api/seasons/2030/draft/jottings')
+    expect(init?.method).toBe('PATCH')
+  })
+
   it("fetches the AFL's club lists", async () => {
     const rows = [{ player: 'Sam Lee', club: 'GCS', aflId: 3 }]
     const { send, gateway } = gatewayWith(ok(rows))

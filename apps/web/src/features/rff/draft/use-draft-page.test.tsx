@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useAuthStore } from '@/stores/auth-store'
 import { useDraftDrawerStore } from '@/stores/draft-drawer-store'
 import { useFullScreenStore } from '@/stores/full-screen-store'
-import { useWishListStore } from '@/stores/wish-list-store'
+import { useJottingOutbox } from '@/stores/jotting-outbox-store'
 import { availablePlayers } from '@/lib/rff/list-rules'
 import { useDraftPage } from './use-draft-page'
 
@@ -141,12 +141,36 @@ describe('useDraftPage', () => {
 
   describe('personal view', () => {
     beforeEach(() => {
-      localStorage.removeItem('rff.wish-lists')
-      useWishListStore.setState({ lists: {} })
+      sessionStorage.removeItem('rff.jotting-outbox')
+      useJottingOutbox.setState({ boxes: {} })
       localStorage.removeItem('rff.draft-drawers')
       useDraftDrawerStore.setState({
         sides: { wishes: 'right', players: 'right' },
       })
+    })
+
+    /** The draft page with the personal view on and its list fetched. */
+    async function renderPersonal(season?: Parameters<typeof render>[0]) {
+      const r = await render(season)
+      await r.act(() => ready(r.result.current).personal!.toggle())
+      await expect
+        .poll(() => ready(r.result.current).personal!.ready)
+        .toBe(true)
+      return r
+    }
+
+    it("shows another device's changes when it's opened again", async () => {
+      const { result, act, gateway } = await renderPersonal()
+      const personal = () => ready(result.current).personal!
+      const [player] = availablePlayers(ready(result.current).season)
+      await act(() => personal().toggle())
+      await gateway.saveJottings(2026, 'alex', [
+        { ...player, wished: true, rank: 1 },
+      ])
+      await act(() => personal().toggle())
+      await expect
+        .poll(() => personal().wishes.available.map((w) => w.player))
+        .toEqual([player.player])
     })
 
     it('starts off, and is only for people coaching this season', async () => {
@@ -193,10 +217,11 @@ describe('useDraftPage', () => {
     })
 
     it('shows the positions a pick could fill on the board only while it is on', async () => {
-      const { result, act, gateway } = await render(demoDraftSeason(2, 3))
+      const { result, act, gateway } = await renderPersonal(
+        demoDraftSeason(2, 3)
+      )
       const personal = () => ready(result.current).personal!
       const cell = () => ready(result.current).rows[0].cells[0]
-      await act(() => personal().toggle())
       expect(personal().positions.players).toHaveLength(1)
       expect(cell().tags).toBeUndefined()
 
@@ -218,7 +243,7 @@ describe('useDraftPage', () => {
     })
 
     it('filters the wish list by the positions players are tagged with', async () => {
-      const { result, act } = await render()
+      const { result, act } = await renderPersonal()
       const wishes = () => ready(result.current).personal!.wishes
       expect(wishes().filters).toEqual([])
       const three = availablePlayers(ready(result.current).season).slice(0, 3)
@@ -250,15 +275,19 @@ describe('useDraftPage', () => {
 
       // S marks a smokie, and filters like the positions do.
       await act(() => wishes().clearFilter!())
-      expect(wishes().available[0].tags.map((t) => t.code).join('')).toBe('FMTRS')
+      expect(
+        wishes()
+          .available[0].tags.map((t) => t.code)
+          .join('')
+      ).toBe('FMTRS')
       await act(() => wishes().available[0].tags[4].toggle())
       await filter(4)
       expect(ranks()).toEqual([1])
       expect(wishes().available[0].tags[4].on).toBe(true)
     })
 
-    it('keeps a wish list in the browser and drafts from it', async () => {
-      const { result, act } = await render()
+    it('keeps a wish list for the coach and drafts from it', async () => {
+      const { result, act, gateway } = await renderPersonal()
       const wishes = () => ready(result.current).personal!.wishes
       const [first, second] = availablePlayers(ready(result.current).season)
       await act(() => wishes().toggle(first))
@@ -272,7 +301,14 @@ describe('useDraftPage', () => {
         second.player,
         first.player,
       ])
-      expect(localStorage.getItem('rff.wish-lists')).toContain('Must have')
+      expect(ready(result.current).personal!.saved).toBe('Saving…')
+      await expect
+        .poll(() => ready(result.current).personal!.saved, { timeout: 3000 })
+        .toBe('Saved to your account.')
+      expect(await gateway.getJottings(2026, 'alex')).toMatchObject([
+        { player: second.player, note: 'Must have', positions: ['M'] },
+        { player: first.player },
+      ])
       expect(ready(result.current).canPickWish).toBe(true)
 
       await act(() =>
@@ -291,7 +327,10 @@ describe('useDraftPage', () => {
       // The note and tags follow a player from the wish list to My players.
       const mine = () => ready(result.current).personal!.positions.players[0]
       expect(mine()).toMatchObject({ player: second.player, note: 'Must have' })
-      const on = () => mine().tags.filter((t) => t.on).map((t) => t.code)
+      const on = () =>
+        mine()
+          .tags.filter((t) => t.on)
+          .map((t) => t.code)
       expect(mine().tags.map((t) => t.code)).toEqual(['F', 'M', 'T', 'R'])
       expect(on()).toEqual(['M'])
       await act(() => mine().tags[0].toggle())

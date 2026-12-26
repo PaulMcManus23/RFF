@@ -165,4 +165,22 @@ public class DraftFunctionsTests
         Assert.Equal(401, Read(await functions.PlannedPositionsAsync(Request(null), 2031, Ct)).Status);
         Assert.Equal(400, Read(await functions.SavePlannedPositionAsync(Request(BillieEmail, "{}"), 2031, Ct)).Status);
     }
+
+    [Fact]
+    public async Task Jottings_are_changed_a_part_at_a_time_and_seen_only_by_their_coach()
+    {
+        await functions.SaveJottingsAsync(Request(BillieEmail, """[{"player":"A","club":"ADE","wished":true,"rank":1.5,"positions":["F","M"]}]"""), 2031, Ct);
+        var (status, saved) = Read(await functions.SaveJottingsAsync(Request(BillieEmail, """[{"player":"A","club":"ADE","note":"Quick"}]"""), 2031, Ct));
+
+        Assert.Equal(200, status);
+        Assert.Equal(
+            """{"player":"A","club":"ADE","note":"Quick","positions":["F","M"],"smokie":false,"wished":true,"rank":1.5}""",
+            JsonSerializer.Serialize(Assert.Single(saved.EnumerateArray())));
+        Assert.Equal(1, Read(await functions.JottingsAsync(Request(BillieEmail), 2031, Ct)).Body.GetArrayLength());
+        Assert.Equal(0, Read(await functions.JottingsAsync(Request(AlexEmail), 2031, Ct)).Body.GetArrayLength());
+        Assert.Equal(403, Read(await functions.JottingsAsync(Request("stranger@example.com"), 2031, Ct)).Status);
+        Assert.Equal(401, Read(await functions.JottingsAsync(Request(null), 2031, Ct)).Status);
+        Assert.Equal(400, Read(await functions.SaveJottingsAsync(Request(BillieEmail, "[{}]"), 2031, Ct)).Status);
+        Assert.Equal(400, Read(await functions.SaveJottingsAsync(Request(BillieEmail, "[null]"), 2031, Ct)).Status);
+    }
 }

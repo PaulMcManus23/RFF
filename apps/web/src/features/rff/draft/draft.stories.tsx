@@ -5,7 +5,6 @@ import { screen } from 'storybook/test'
 import { useDraftDrawerStore } from '@/stores/draft-drawer-store'
 import { useLiveStore } from '@/stores/live-store'
 import type { Wish } from '@/lib/rff/wish-list'
-import { useWishListStore, wishListKey } from '@/stores/wish-list-store'
 import type { Season, SlotCode } from '@/lib/rff/types'
 import { DraftPage } from '.'
 import { SpectatorPage } from './spectator'
@@ -63,35 +62,37 @@ export const DraftResetDialog: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Reset draft' }))
   },
 }
-/**
- * Wish lists in memory only. The deployed Storybook shares the app's browser storage, so saving
- * here could overwrite someone's own list.
- */
-const keepWishes = (lists: Record<string, Wish[]>) =>
-  useWishListStore.setState({
-    lists,
-    update: (key, change) =>
-      useWishListStore.setState((s) => ({ lists: { ...s.lists, [key]: change(s.lists[key] ?? []) } })),
-  })
-const wishFor = (season: Season, picks: [index: number, note: string, positions?: SlotCode[], smokie?: true][]) =>
-  keepWishes({
-    [wishListKey(season.season, 'alex')]: picks.map(([i, note, positions, smokie]) => ({ ...season.players[i], note, positions, smokie })),
-  })
-const personalWishes = () =>
-  wishFor(demoDraftSeason(16), [
-    [3, 'Best tackler going', ['M', 'T']],
-    [40, 'Wait for round 3 if he slides', ['F']],
-    [0, ''],
-    [25, '', ['F', 'M', 'T'], true],
-    [31, 'Ruck cover', ['R']],
-  ])
+/** Made-up jottings on some of a season's players, in wish list order. */
+const wishesFor = (season: Season, picks: [index: number, note: string, positions?: SlotCode[], smokie?: true][]): Wish[] =>
+  picks.map(([i, note, positions = [], smokie = false], n) => ({
+    player: season.players[i].player,
+    club: season.players[i].club,
+    note,
+    positions,
+    smokie,
+    wished: true,
+    rank: n + 1,
+  }))
+const personalWishes = wishesFor(demoDraftSeason(16), [
+  [3, 'Best tackler going', ['M', 'T']],
+  [40, 'Wait for round 3 if he slides', ['F']],
+  [0, ''],
+  [25, '', ['F', 'M', 'T'], true],
+  [31, 'Ruck cover', ['R']],
+])
+const myPlayerNotes = (): Wish[] => {
+  const [first, second] = demoDraftSeason(16).lists.alex
+  return [
+    { player: first.player, club: first.club, note: 'Goes forward when rested', positions: ['F', 'M'], smokie: false, wished: true, rank: 1 },
+    { player: second.player, club: second.club, note: '', positions: ['T'], smokie: false, wished: false, rank: 0 },
+  ]
+}
 /** Alex is on the clock: a wish list with some players gone, and a pick tagged. */
 export const DraftPersonal: Story = {
   name: 'Personal view',
-  parameters: { path: '/draft', season: demoDraftSeason(16) },
+  parameters: { path: '/draft', season: demoDraftSeason(16), jottings: personalWishes },
   beforeEach: () => {
     useDraftDrawerStore.setState({ sides: { wishes: 'right', players: 'right' } })
-    personalWishes()
   },
   render: () => <DraftPage />,
   play: async ({ canvas, userEvent }) => {
@@ -106,8 +107,7 @@ export const DraftPersonal: Story = {
 /** Before the draft opens a coach can already build their wish list. */
 export const DraftPersonalBeforeItOpens: Story = {
   name: 'Personal view before it opens',
-  parameters: { path: '/draft', season: demoSetupSeason() },
-  beforeEach: () => wishFor(demoSetupSeason(), [[3, 'First choice'], [12, '']]),
+  parameters: { path: '/draft', season: demoSetupSeason(), jottings: wishesFor(demoSetupSeason(), [[3, 'First choice'], [12, '']]) },
   render: () => <DraftPage />,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
@@ -136,17 +136,7 @@ export const DraftTagTooltip: Story = {
 export const DraftMyPlayers: Story = {
   ...DraftPersonal,
   name: 'My players',
-  beforeEach: () => {
-    useDraftDrawerStore.setState({ sides: { wishes: 'right', players: 'right' } })
-    const season = demoDraftSeason(16)
-    const [first, second] = season.lists.alex
-    keepWishes({
-      [wishListKey(season.season, 'alex')]: [
-        { player: first.player, club: first.club, note: 'Goes forward when rested', positions: ['F', 'M'] },
-        { player: second.player, club: second.club, note: '', positions: ['T'], wished: false },
-      ],
-    })
-  },
+  parameters: { ...DraftPersonal.parameters, jottings: myPlayerNotes() },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
     await userEvent.click(await screen.findByRole('tab', { name: 'My players' }))
@@ -157,7 +147,6 @@ export const DraftFullScreen: Story = {
   ...DraftPersonal,
   name: 'Personal view, full screen',
   beforeEach: () => {
-    personalWishes()
     useDraftDrawerStore.setState({ sides: { wishes: 'left', players: 'right' } })
   },
   play: async ({ canvas, userEvent }) => {

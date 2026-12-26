@@ -9,6 +9,7 @@ import type { PlayerGame, StatRound } from '@/lib/rff/player-stats'
 import { applyListChange } from '@/lib/rff/list-rules'
 import * as commands from '@/lib/rff/season-commands'
 import type { Season } from '@/lib/rff/types'
+import { applyWishChanges, type Wish } from '@/lib/rff/wish-list'
 import type { LeagueGateway, LiveListener, SeasonVisits } from './gateway'
 
 type Options = {
@@ -21,6 +22,8 @@ type Options = {
   now?: () => Date
   /** Who has opened the app (nobody, unless a story or test says). */
   visits?: SeasonVisits
+  /** Coaches' draft jottings to start with (none, unless a story or test says). */
+  jottings?: (coachId: string) => Wish[]
   /** The AFL's rounds before any are loaded here (also from the API only). */
   statRounds?: (year: number) => Promise<StatRound[]>
   /** The player games of an AFL round (none, unless a story or test says). */
@@ -41,6 +44,7 @@ export function createPreviewGateway({
   currentUser,
   now = () => new Date(),
   visits = { coaches: [], unlinked: [] },
+  jottings = () => [],
   roundGames = () => [],
   form = { all: (year) => ({ year, rounds: 0, players: [] }), one: (year) => ({ year, rounds: [] }) },
   statRounds = async () => {
@@ -53,6 +57,8 @@ export function createPreviewGateway({
   const seasons = new Map<number, Season>()
   const loadedStats = new Map<string, StatRound>()
   const statsOf = async (year: number) => (await statRounds(year)).map((r) => loadedStats.get(`${year}|${r.round}`) ?? r)
+  const savedJottings = new Map<string, Wish[]>()
+  const jottingsOf = (year: number, coachId: string) => savedJottings.get(`${year}|${coachId}`) ?? jottings(coachId)
   const listeners = new Set<LiveListener>()
 
   const get = async (year: number) => {
@@ -126,6 +132,12 @@ export function createPreviewGateway({
     makePick: (y, pick) => run(y, (s) => draft.makePick(s, pick)),
     undoPick: (y) => run(y, draft.undoPick),
     resetDraft: (y) => run(y, draft.resetDraft),
+    getJottings: async (y, coachId) => jottingsOf(y, coachId),
+    saveJottings: async (y, coachId, changes) => {
+      const all = applyWishChanges(jottingsOf(y, coachId), changes)
+      savedJottings.set(`${y}|${coachId}`, all)
+      return all
+    },
     // Everything happens in this tab, so changes are always "live".
     watch: (listener) => {
       listeners.add(listener)

@@ -153,6 +153,22 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
             return ApiResults.Json(await league.SavePlannedPositionAsync(year, user, plan, cancellationToken));
         });
 
+    /// <summary>The caller's wish list and notes for the draft: private to them.</summary>
+    [Function("Jottings")]
+    public Task<IActionResult> JottingsAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "seasons/{year:int}/draft/jottings")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Handle(request, async user => ApiResults.Json(await league.JottingsAsync(year, user, cancellationToken)));
+
+    /// <summary>Changes them. Each change says only what's different about a player.</summary>
+    [Function("SaveJottings")]
+    public Task<IActionResult> SaveJottingsAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "patch", Route = "seasons/{year:int}/draft/jottings")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Handle(request, async user =>
+        {
+            var changes = await ApiResults.BodyAsync<IReadOnlyList<JottingChange>>(request, cancellationToken);
+            return ApiResults.Json(await league.SaveJottingsAsync(year, user, changes, cancellationToken));
+        });
+
     /// <summary>Admin: clears every draft pick and puts the season back to setting up.</summary>
     [Function("ResetDraft")]
     public Task<IActionResult> ResetDraftAsync(

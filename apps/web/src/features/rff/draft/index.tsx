@@ -107,7 +107,11 @@ export function DraftPage() {
               note={vm.clock.note}
               canPick={vm.clock.canPick}
               onChoose={vm.confirm.choose}
-              wishes={vm.personal?.open ? vm.personal.wishes : undefined}
+              wishes={
+                vm.personal?.open && vm.personal.ready
+                  ? vm.personal.wishes
+                  : undefined
+              }
             />
           )}
           {vm.browse && (
@@ -117,7 +121,7 @@ export function DraftPage() {
               note={vm.browse.note}
               canPick={false}
               onChoose={vm.confirm.choose}
-              wishes={vm.personal?.wishes}
+              wishes={vm.personal?.ready ? vm.personal.wishes : undefined}
             />
           )}
           <DraftBoard

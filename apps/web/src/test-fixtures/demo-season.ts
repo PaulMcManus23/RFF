@@ -7,6 +7,7 @@ import { createPreviewGateway } from '@/lib/league/preview-gateway'
 import { demoForm, demoPlayerSeason, demoRoundGames } from './demo-form'
 import type { StatRound } from '@/lib/rff/player-stats'
 import type { Coach, ListEntry, Match, Round, Season, Slot, SlotCode, StatLine } from '@/lib/rff/types'
+import type { Wish } from '@/lib/rff/wish-list'
 
 function rng(seed: number) {
   return () => {
@@ -214,7 +215,7 @@ const demoStatRounds = Array.from({ length: 22 }, (_, i): StatRound => {
  */
 export function createDemoGateway(
   overrides: Partial<Season> = {},
-  { years }: { years?: number[] } = {}
+  { years, jottings }: { years?: number[]; jottings?: Wish[] } = {}
 ) {
   const main = overrides.season ?? demoSeason.season
   const formYear = (year: number) => (overrides.status === 'setup' || overrides.status === 'drafting' ? year - 1 : year)
@@ -228,6 +229,7 @@ export function createDemoGateway(
     now: () => new Date('2026-08-20T10:00:00Z'),
     aflPlayers: async () => demoAflPlayers,
     statRounds: async () => demoStatRounds,
+    jottings: (coachId) => (coachId === 'alex' ? (jottings ?? []) : []),
     roundGames: (_, round) => demoRoundGames(round, pool),
     // Before the season there's only last year's form.
     form: {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useWishListStore, wishListKey } from '@/stores/wish-list-store'
+import { useJottings } from '@/lib/league/use-jottings'
 import { coachName, positionLabel } from '@/lib/rff/compute'
 import { draftState } from '@/lib/rff/draft'
 import { playerKey, type PoolPlayer } from '@/lib/rff/list-rules'
@@ -20,12 +20,19 @@ import { useDrawers } from './use-drawers'
 
 const NO_WISHES: Wish[] = []
 
+/** Where the coach's changes are up to. */
+const saveLabels = {
+  saved: 'Saved to your account.',
+  saving: 'Saving…',
+  failed: 'Not saved yet.',
+}
+
 /** What a wish can be tagged with: positions, or S for a smokie (a long shot worth a look). */
 type WishTag = SlotCode | 'S'
 
 /**
  * A coach's own planning during the draft: their wish list, and a note and the positions they could
- * fill for any player (all kept in this browser). Off until they turn it on, so sharing the draft
+ * fill for any player (the API keeps them for the coach alone, on all their devices). Off until they turn it on, so sharing the draft
  * page doesn't give it away. Null for someone who doesn't coach this season.
  */
 export function usePersonalView(
@@ -37,17 +44,19 @@ export function usePersonalView(
   /** Tags the wish list is narrowed to (none: everyone). */
   const [filter, setFilter] = useState<WishTag[]>([])
   const coaching = !!season?.coaches.some((c) => c.id === coachId)
-  const storeKey = wishListKey(season?.season ?? 0, coachId ?? '')
-  const list = useWishListStore((s) => s.lists[storeKey]) ?? NO_WISHES
-  const updateStore = useWishListStore((s) => s.update)
+  const jottings = useJottings(
+    season?.season ?? 0,
+    coachId ?? '',
+    coaching && open
+  )
+  const list = jottings.list ?? NO_WISHES
 
   if (!season || !coachId || !coaching) return null
 
   const positions = startingPositions(season)
-  const update = (change: (l: Wish[]) => Wish[]) =>
-    updateStore(storeKey, change)
+  const { update } = jottings
   const couldFill = (p: PoolPlayer) => {
-    const tagged = jottingOn(list, p).positions ?? []
+    const tagged = jottingOn(list, p).positions
     return positions.filter((x) => tagged.includes(x))
   }
   const mine = draftState(season).picks.filter((p) => p.coachId === coachId)
@@ -56,8 +65,8 @@ export function usePersonalView(
   /** Tagged with any of the filter's tags. */
   const shown = (w: Wish) =>
     !filter.length ||
-    (!!w.smokie && filter.includes('S')) ||
-    !!w.positions?.some((p) => filter.includes(p))
+    (w.smokie && filter.includes('S')) ||
+    w.positions.some((p) => filter.includes(p))
   /** A coach's note on a player, and the positions they could fill. The same in both tabs. */
   const jotting = (p: PoolPlayer) => {
     const { note } = jottingOn(list, p)
@@ -65,7 +74,7 @@ export function usePersonalView(
     return {
       player: p.player,
       note,
-      setNote: (text: string) => update((l) => noteWish(l, p, text)),
+      setNote: (text: string) => update(() => noteWish(p, text)),
       tags: positions.map((position) => ({
         code: position as WishTag,
         name: positionLabel[position],
@@ -82,7 +91,7 @@ export function usePersonalView(
       code: 'S' as const,
       name: 'Smokie',
       tip: 'Smokie: a long shot worth a look',
-      on: !!w.smokie,
+      on: w.smokie,
       toggle: () => update((l) => toggleSmokie(l, w)),
     }
     return { ...shared, tags: [...shared.tags, smokie] }
@@ -122,6 +131,11 @@ export function usePersonalView(
       setOpen(!open)
       drawers.show()
     },
+    /** There's something to show and change. */
+    ready: !!jottings.list,
+    /** Why there isn't. */
+    problem: jottings.error?.message ?? null,
+    saved: saveLabels[jottings.state],
     /** Closing them leaves the stars and planned positions showing. */
     drawers,
 

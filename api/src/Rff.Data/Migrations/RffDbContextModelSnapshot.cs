@@ -120,6 +120,59 @@ namespace Rff.Data.Migrations
                     b.ToTable("HonourRoll", (string)null);
                 });
 
+            modelBuilder.Entity("Rff.Data.Rows.JottingRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Club")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<string>("CoachId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Player")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Positions")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<double>("Rank")
+                        .HasColumnType("float");
+
+                    b.Property<bool>("Smokie")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("Wished")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Year", "CoachId", "Player", "Club")
+                        .IsUnique();
+
+                    b.ToTable("DraftJottings", (string)null);
+                });
+
             modelBuilder.Entity("Rff.Data.Rows.ListEntryRow", b =>
                 {
                     b.Property<int>("Year")
@@ -558,6 +611,15 @@ namespace Rff.Data.Migrations
                     b.HasOne("Rff.Data.Rows.SeasonRow", null)
                         .WithMany()
                         .HasForeignKey("SeasonYear")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Rff.Data.Rows.JottingRow", b =>
+                {
+                    b.HasOne("Rff.Data.Rows.SeasonRow", null)
+                        .WithMany()
+                        .HasForeignKey("Year")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -5,6 +5,7 @@ import type { PlayerGame, StatRound } from '@/lib/rff/player-stats'
 import { fromJson } from '@/lib/rff/season-json'
 import type { SeasonSummary } from '@/lib/rff/seasons'
 import type { Season } from '@/lib/rff/types'
+import type { Wish } from '@/lib/rff/wish-list'
 import type { LeagueGateway, SeasonVisits } from './gateway'
 import { watchSeasons } from './live-connection'
 
@@ -75,6 +76,12 @@ export function createHttpGateway({
   const seasonCall = async (method: string, path: string, body?: unknown) =>
     fromJson(await call<Season>(method, path, body))
 
+  // The API leaves nulls out, and a player may have no club.
+  const jottings = async (method: string, year: number, body?: unknown) =>
+    (await call<Wish[]>(method, season(year, '/draft/jottings'), body)).map(
+      (w) => ({ ...w, club: w.club ?? null })
+    )
+
   return {
     listSeasons: () => call<SeasonSummary[]>('GET', '/seasons'),
     getSeason: (y) => seasonCall('GET', season(y)),
@@ -111,6 +118,8 @@ export function createHttpGateway({
     makePick: (y, pick) => seasonCall('POST', season(y, '/draft/picks'), pick),
     undoPick: (y) => seasonCall('DELETE', season(y, '/draft/picks/last')),
     resetDraft: (y) => seasonCall('POST', season(y, '/draft/reset')),
+    getJottings: (y) => jottings('GET', y),
+    saveJottings: (y, _, changes) => jottings('PATCH', y, changes),
     watch: (listener) => watchSeasons(listener, { baseUrl }),
     fetchAflPlayers: (y) => call<ImportRow[]>('GET', season(y, '/players/afl')),
     getStatRounds: (y) => call<StatRound[]>('GET', season(y, '/player-stats')),

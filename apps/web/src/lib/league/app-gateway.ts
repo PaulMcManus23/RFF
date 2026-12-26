@@ -6,6 +6,7 @@ import { STANDARD_STAT_POINTS } from '@/lib/rff/stat-scoring'
 import type { Season } from '@/lib/rff/types'
 import type { LeagueGateway } from './gateway'
 import { createHttpGateway } from './http-gateway'
+import { withLocalWishLists } from './local-wish-lists'
 import { createPreviewGateway } from './preview-gateway'
 import { trackedFetch } from './slow-requests'
 
@@ -29,13 +30,13 @@ async function loadSeasonYears(): Promise<number[]> {
 /** VITE_LEAGUE_GATEWAY=http talks to the API; anything else runs in memory on exported data. */
 export function createAppGateway(): LeagueGateway {
   if (import.meta.env.VITE_LEAGUE_GATEWAY === 'http') {
-    return createHttpGateway({
+    return withLocalWishLists(createHttpGateway({
       fetch: trackedFetch,
       headers: () => {
         const session = useAuthStore.getState().session
         return session ? authProvider.authHeaders(session) : {}
       },
-    })
+    }))
   }
   return createPreviewGateway({
     load: loadSeasonJson,

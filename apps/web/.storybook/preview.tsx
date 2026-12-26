@@ -28,6 +28,7 @@ import '../src/styles/index.css'
  * parameters.path to the page's URL so the sidebar marks it as the current page.
  * parameters.years lists the seasons in the switcher (other years are played-out copies), and
  * parameters.chosen shows one of them as if picked in the switcher.
+ * parameters.jottings is Alex's draft wish list and notes.
  * parameters.people adds former coaches (made-up LeaguePerson entries) to everyone in the season.
  */
 const withApp: Decorator = (Story, ctx) => {
@@ -41,7 +42,7 @@ const withApp: Decorator = (Story, ctx) => {
     SEASONS_KEY,
     years.map((year) => ({ year, status: year === season.season ? season.status : 'complete' }))
   )
-  const gateway = createDemoGateway(season === demoSeason ? {} : season, { years })
+  const gateway = createDemoGateway(season === demoSeason ? {} : season, { years, jottings: ctx.parameters.jottings })
   if (ctx.parameters.people)
     qc.setQueryData(PEOPLE_KEY, [
       ...season.coaches.map((c: Coach) => ({ personId: c.personId, name: c.name, coachId: c.id, lastSeason: season.season })),

@@ -16,6 +16,7 @@ import type {
   ScoreEdit,
 } from '@/lib/rff/season-commands'
 import type { Lockout } from '@/lib/rff/fixture'
+import type { Wish, WishChange } from '@/lib/rff/wish-list'
 import type { SeasonSummary } from '@/lib/rff/seasons'
 import type { Season, SeasonSettings, SeasonStatus } from '@/lib/rff/types'
 
@@ -47,6 +48,18 @@ export interface LeagueGateway {
   submitLineup(year: number, lineup: SubmitLineup): Promise<Season>
   saveScores(year: number, round: number, edits: ScoreEdit[]): Promise<Season>
   makePick(year: number, pick: MakePick): Promise<Season>
+
+  /**
+   * The signed-in coach's own wish list and notes for the draft, in order. Private: never part of the
+   * season, and other people's apps don't hear about changes. The API goes by the sign-in, not `coachId`.
+   */
+  getJottings(year: number, coachId: string): Promise<Wish[]>
+  /** Changes them, saying only what's different, and returns them all. */
+  saveJottings(
+    year: number,
+    coachId: string,
+    changes: WishChange[]
+  ): Promise<Wish[]>
 
   /** Starts listening for changes. Returns a function that stops. */
   watch(listener: LiveListener): () => void

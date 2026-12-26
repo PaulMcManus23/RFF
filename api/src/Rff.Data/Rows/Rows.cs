@@ -39,6 +39,32 @@ public sealed class PlannedPositionRow
     public required string Position { get; set; }
 }
 
+/// <summary>What a coach has jotted on a player for the draft. Private to the coach.</summary>
+public sealed class JottingRow
+{
+    public int Id { get; set; }
+
+    public int Year { get; set; }
+
+    public required string CoachId { get; set; }
+
+    public required string Player { get; set; }
+
+    public required string Club { get; set; }
+
+    public string Note { get; set; } = "";
+
+    /// <summary>Position codes with commas between ("F,M"): nothing looks them up.</summary>
+    public string Positions { get; set; } = "";
+
+    public bool Smokie { get; set; }
+
+    public bool Wished { get; set; }
+
+    /// <summary>Place in the wish list, lowest first. Not whole: a move only changes the player moved.</summary>
+    public double Rank { get; set; }
+}
+
 public sealed class SeasonRow
 {
     public int Year { get; set; }

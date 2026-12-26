@@ -47,9 +47,7 @@ export function WishList({ wishes, canPick, onChoose }: Props) {
   return (
     <>
       <div className='px-4 pb-2'>
-        <p className='text-sm text-muted-foreground'>
-          {wishes.summary} Saved in this browser only.
-        </p>
+        <p className='text-sm text-muted-foreground'>{wishes.summary}</p>
         {wishes.filters.length > 0 && (
           <div className='flex items-center gap-2 pt-2 text-sm text-muted-foreground'>
             Show

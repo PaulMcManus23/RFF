@@ -114,4 +114,22 @@ public class DraftServiceTests
         Assert.Empty(await service.SavePlannedPositionAsync(2031, Billie, plan with { Position = null }, Ct));
         await Assert.ThrowsAsync<ForbiddenException>(() => service.PlannedPositionsAsync(2031, new LeagueUser("", "Claude", IsAgent: true), Ct));
     }
+
+    [Fact]
+    public async Task Jottings_are_private_and_kept_in_wish_list_order()
+    {
+        var audited = (await service.GetSeasonAsync(2031, Alex, Ct)).Audit.Count;
+        await service.SaveJottingsAsync(2031, Billie, [new("A", "ADE", Wished: true, Rank: 1), new("B", Wished: true, Rank: 2)], Ct);
+
+        var saved = await service.SaveJottingsAsync(2031, Billie, [new("B", Rank: 0.5, Note: "Quick")], Ct);
+
+        Assert.Equal(["B", "A"], saved.Select(j => j.Player));
+        Assert.True(saved[0].Wished);
+        Assert.Empty(live.Changed);
+        Assert.Equal(audited, (await service.GetSeasonAsync(2031, Alex, Ct)).Audit.Count);
+        // Alex is an admin, and still sees only their own.
+        Assert.Empty(await service.JottingsAsync(2031, Alex, Ct));
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.JottingsAsync(2031, new LeagueUser("", "Claude", IsAgent: true), Ct));
+        await Assert.ThrowsAsync<CommandException>(() => service.SaveJottingsAsync(2031, Billie, [new("")], Ct));
+    }
 }

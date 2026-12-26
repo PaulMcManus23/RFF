@@ -192,4 +192,28 @@ public class DraftRulesTests
         Assert.Throws<CommandException>(() => PlannedPositionRules.Check(season, new PlannedPosition("Nobody", player.Club, SlotCode.F)));
         Assert.Throws<CommandException>(() => PlannedPositionRules.Check(season, new PlannedPosition(player.Player, player.Club, SlotCode.R)));
     }
+
+    [Fact]
+    public void A_jotting_change_leaves_the_rest_alone_and_nothing_left_is_not_kept()
+    {
+        var wish = JottingRules.Apply(null, new JottingChange("A", "ADE", Wished: true, Rank: 2));
+        var noted = JottingRules.Apply(wish, new JottingChange("A", "ADE", Note: "Quick", Positions: [SlotCode.F, SlotCode.F]));
+
+        Assert.NotNull(noted);
+        Assert.Equal(("Quick", true, 2d), (noted.Note, noted.Wished, noted.Rank));
+        Assert.Equal([SlotCode.F], noted.Positions);
+        Assert.NotNull(JottingRules.Apply(noted, new JottingChange("A", "ADE", Wished: false)));
+        Assert.Null(JottingRules.Apply(wish, new JottingChange("A", "ADE", Wished: false)));
+        Assert.Null(JottingRules.Apply(null, new JottingChange("A", "ADE", Rank: 3)));
+    }
+
+    [Fact]
+    public void Jotting_changes_must_fit()
+    {
+        JottingRules.Check([new JottingChange("Not in the pool", null, new string('x', 200))]);
+        Assert.Throws<CommandException>(() => JottingRules.Check([new JottingChange("A", null, new string('x', 201))]));
+        Assert.Throws<CommandException>(() => JottingRules.Check([new JottingChange(" ")]));
+        Assert.Throws<CommandException>(() => JottingRules.Check([null!]));
+        Assert.Throws<CommandException>(() => JottingRules.Check([.. Enumerable.Repeat(new JottingChange("A"), 1001)]));
+    }
 }

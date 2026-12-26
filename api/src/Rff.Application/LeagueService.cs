@@ -29,13 +29,15 @@ public sealed record ImportPreview(ImportDiff Diff, IReadOnlyList<ImportError> E
 /// The API's one entry point to the league: checks who may do what, runs the pure season commands,
 /// stamps the activity log and saves.
 /// </summary>
-public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptions<LeagueOptions> options, ILiveUpdates? live = null, IVisitLog? visits = null, IPlannedPositions? plans = null, IAflSquads? squads = null)
+public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptions<LeagueOptions> options, ILiveUpdates? live = null, IVisitLog? visits = null, IPlannedPositions? plans = null, IAflSquads? squads = null, IJottings? jottings = null)
 {
     private readonly ILiveUpdates live = live ?? NoLiveUpdates.Instance;
 
     private readonly IVisitLog visits = visits ?? new InMemoryVisitLog();
 
     private readonly IPlannedPositions plans = plans ?? new InMemoryPlannedPositions();
+
+    private readonly IJottings jottings = jottings ?? new InMemoryJottings();
 
     private LeagueOptions Options => options.Value;
 
@@ -129,6 +131,25 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
         PlannedPositionRules.Check(season, plan);
         await plans.SaveAsync(year, coachId, plan, cancellationToken);
         return await plans.ListAsync(year, coachId, cancellationToken);
+    }
+
+    /// <summary>The caller's wish list and notes for the draft. Nobody else sees them, admins included.</summary>
+    public async Task<IReadOnlyList<Jotting>> JottingsAsync(int year, LeagueUser user, CancellationToken cancellationToken)
+    {
+        var (_, coachId) = await CoachingAsync(year, user, cancellationToken);
+        return await jottings.ListAsync(year, coachId, cancellationToken);
+    }
+
+    /// <summary>
+    /// Changes the caller's wish list and notes, and returns them all. They're private, so they aren't in the
+    /// activity log and no other app hears about it.
+    /// </summary>
+    public async Task<IReadOnlyList<Jotting>> SaveJottingsAsync(int year, LeagueUser user, IReadOnlyList<JottingChange> changes, CancellationToken cancellationToken)
+    {
+        var (_, coachId) = await CoachingAsync(year, user, cancellationToken);
+        JottingRules.Check(changes);
+        await jottings.SaveAsync(year, coachId, changes, cancellationToken);
+        return await jottings.ListAsync(year, coachId, cancellationToken);
     }
 
     private async Task<(Season Season, string CoachId)> CoachingAsync(int year, LeagueUser user, CancellationToken cancellationToken)
