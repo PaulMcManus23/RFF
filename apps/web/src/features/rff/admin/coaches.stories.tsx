@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { pageStories } from '@/test-utils/page-stories'
 import { demoSetupSeason } from '@/test-fixtures/demo-draft'
+import { demoSeason } from '@/test-fixtures/demo-season'
 import { makeFixture } from '@/lib/rff/fixture'
 import { screen } from 'storybook/test'
 import { AdminCoachesPage } from './coaches'
@@ -31,6 +32,18 @@ export const AdminCoachesRenameDialog: Story = {
     const [first] = await canvas.findAllByRole('button', { name: /^Actions for / })
     await userEvent.click(first)
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }))
+  },
+}
+export const AdminCoachesResetSignInDialog: Story = {
+  name: 'Reset sign-in dialog',
+  parameters: {
+    path: '/admin/coaches',
+    season: { ...demoSeason, coaches: demoSeason.coaches.map((c, i) => (i < 3 ? { ...c, email: `${c.id}@example.com` } : c)) },
+  },
+  render: () => <AdminCoachesPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Actions for Billie' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Reset sign-in' }))
   },
 }
 export const AdminCoachesRemoveDialog: Story = {

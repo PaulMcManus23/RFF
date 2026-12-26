@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { NotLinkedError, swaProvider } from './swa-provider'
+import { NotLinkedError } from './not-linked'
+import { swaProvider } from './swa-provider'
 
 const reply = (status: number, body?: unknown) =>
   vi
@@ -50,6 +51,8 @@ describe('Static Web Apps sign-in', () => {
       seasons: [],
     })
 
-    await expect(swaProvider.restore()).rejects.toBeInstanceOf(NotLinkedError)
+    const refused = swaProvider.restore()
+    await expect(refused).rejects.toBeInstanceOf(NotLinkedError)
+    await expect(refused).rejects.toMatchObject({ email: 'new@example.com' })
   })
 })

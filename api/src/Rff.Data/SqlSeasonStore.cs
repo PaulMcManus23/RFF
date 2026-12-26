@@ -52,7 +52,7 @@ public sealed class SqlSeasonStore(IDbContextFactory<RffDbContext> contexts) : I
             var row = new SeasonRow { Year = season.Year, Status = "", Settings = "", LockedRounds = "", UpdatedAt = DateTimeOffset.UtcNow };
             SeasonRows.Fill(row, season);
             db.Seasons.Add(row);
-            await UpsertPeopleAsync(db, season.Coaches, cancellationToken);
+            await UpsertPeopleAsync(db, [], season.Coaches, cancellationToken);
             db.Coaches.AddRange(SeasonRows.Coaches(season));
             db.Players.AddRange(SeasonRows.Players(season));
             db.ListEntries.AddRange(SeasonRows.Lists(season));
@@ -116,7 +116,7 @@ public sealed class SqlSeasonStore(IDbContextFactory<RffDbContext> contexts) : I
         if (!ReferenceEquals(before.Coaches, updated.Coaches))
         {
             await db.Coaches.Where(c => c.Year == year).ExecuteDeleteAsync(cancellationToken);
-            await UpsertPeopleAsync(db, updated.Coaches, cancellationToken);
+            await UpsertPeopleAsync(db, before.Coaches, updated.Coaches, cancellationToken);
             db.Coaches.AddRange(SeasonRows.Coaches(updated));
         }
 
@@ -207,9 +207,14 @@ public sealed class SqlSeasonStore(IDbContextFactory<RffDbContext> contexts) : I
         }
     }
 
-    /// <summary>A coach's person carries their name and sign-in email from season to season.</summary>
-    private static async Task UpsertPeopleAsync(RffDbContext db, IReadOnlyList<Coach> coaches, CancellationToken cancellationToken)
+    /// <summary>
+    /// A coach's person carries their name and sign-in email from season to season. A coach without an
+    /// email usually means nobody said, so the person keeps theirs. One who had it <paramref name="before"/>
+    /// this save has had it taken off them.
+    /// </summary>
+    private static async Task UpsertPeopleAsync(RffDbContext db, IReadOnlyList<Coach> before, IReadOnlyList<Coach> coaches, CancellationToken cancellationToken)
     {
+        var linkedBefore = before.Where(c => c.Email is not null).Select(c => c.PersonId).ToHashSet();
         var ids = coaches.Select(c => c.PersonId).Distinct().ToList();
         var people = await db.People.Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
         foreach (var coach in coaches)
@@ -218,7 +223,7 @@ public sealed class SqlSeasonStore(IDbContextFactory<RffDbContext> contexts) : I
             if (people.TryGetValue(coach.PersonId, out var person))
             {
                 person.Name = coach.Name;
-                person.Email = email ?? person.Email;
+                person.Email = email ?? (linkedBefore.Contains(coach.PersonId) ? null : person.Email);
             }
             else
             {

@@ -48,6 +48,24 @@ public class LeagueFunctionsTests
     }
 
     [Fact]
+    public async Task A_stranger_claims_a_coach_and_an_admin_resets_it()
+    {
+        const string casey = "casey@example.com";
+        Assert.Equal(401, Read(await functions.UnclaimedCoachesAsync(Request(null), Ct)).Status);
+        Assert.Equal(401, Read(await functions.ClaimCoachAsync(Request(null), 2030, "casey", Ct)).Status);
+        var unclaimed = Read(await functions.UnclaimedCoachesAsync(Request(casey), Ct)).Body;
+        Assert.Contains("""{"year":2030,"coachId":"casey","name":"Casey"}""", unclaimed.GetRawText(), StringComparison.Ordinal);
+
+        Assert.Equal(200, Read(await functions.ClaimCoachAsync(Request(casey), 2030, "casey", Ct)).Status);
+        Assert.Equal("casey", Read(await functions.MeAsync(Request(casey), Ct)).Body.GetProperty("seasons")[0].GetProperty("coachId").GetString());
+        Assert.Equal(400, Read(await functions.ClaimCoachAsync(Request("late@example.com"), 2030, "casey", Ct)).Status);
+
+        Assert.Equal(403, Read(await functions.ResetSignInAsync(Request(AlexEmail), 2030, "casey", Ct)).Status);
+        Assert.Equal(200, Read(await functions.ResetSignInAsync(Request(OwnerEmail), 2030, "casey", Ct)).Status);
+        Assert.False(Read(await functions.MeAsync(Request(casey), Ct)).Body.GetProperty("isMember").GetBoolean());
+    }
+
+    [Fact]
     public async Task Me_says_which_coach_the_sign_in_is()
     {
         var (status, body) = Read(await functions.MeAsync(Request(AlexEmail, name: "Alex S"), Ct));

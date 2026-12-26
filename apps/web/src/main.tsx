@@ -46,6 +46,10 @@ whenSignInExpires({
       search: { redirect: router.state.location.href, expired: true },
     })
   },
+  askToClaim: () => {
+    queryClient.clear()
+    void router.navigate({ to: '/claim' })
+  },
 })
 
 declare module '@tanstack/react-router' {

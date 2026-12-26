@@ -34,10 +34,29 @@ public sealed class InMemorySeasonStore : ISeasonStore
 
     public Task<StoredSeason> SaveAsync(StoredSeason current, Season updated, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(updated);
         var saved = new StoredSeason(updated, NextVersion());
-        return seasons.TryUpdate(updated.Year, saved, current)
-            ? Task.FromResult(saved)
-            : throw new ConflictException("Someone else changed this season. Reload and try again.");
+        if (!seasons.TryUpdate(updated.Year, saved, current))
+        {
+            throw new ConflictException("Someone else changed this season. Reload and try again.");
+        }
+
+        ShareSignIns(current.Season, updated);
+        return Task.FromResult(saved);
+    }
+
+    /// <summary>A sign-in is the person's, as in SQL: linking or resetting it in one season does so in all of them.</summary>
+    private void ShareSignIns(Season before, Season updated)
+    {
+        foreach (var coach in updated.Coaches.Where(c => before.Coaches.Any(b => b.PersonId == c.PersonId && b.Email != c.Email)))
+        {
+            foreach (var other in seasons.Values.Where(s => s.Season.Year != updated.Year && s.Season.Coaches.Any(c => c.PersonId == coach.PersonId)))
+            {
+                var coaches = other.Season.Coaches.Select(c => c.PersonId == coach.PersonId ? c with { Email = coach.Email } : c);
+                seasons[other.Season.Year] = other with { Season = other.Season with { Coaches = [.. coaches] } };
+            }
+        }
     }
 
     public Task<IReadOnlyList<StoredSeason>> SaveAllAsync(IReadOnlyList<(StoredSeason Current, Season Updated)> changes, CancellationToken cancellationToken)

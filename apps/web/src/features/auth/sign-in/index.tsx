@@ -16,6 +16,7 @@ export function SignIn() {
         {expired
           ? 'Your sign-in has expired. Sign in again to carry on where you were.'
           : 'Everything in RFF is for coaches only.'}
+        {!expired && !authProvider.usesPinForm && ' First time here? Sign in, then pick your name.'}
       </p>
       {authProvider.usesPinForm ? (
         <UserAuthForm coaches={data?.coaches ?? []} redirectTo={redirect} />

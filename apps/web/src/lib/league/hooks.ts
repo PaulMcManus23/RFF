@@ -69,6 +69,13 @@ export function useVisits(year: number | undefined) {
   }
 }
 
+/** The coaches nobody signs in as yet, for someone new to pick themselves from. */
+export function useUnclaimed() {
+  const gateway = useLeagueGateway()
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- one gateway per app
+  return useQuery({ queryKey: ['unclaimed-coaches'], queryFn: () => gateway.listUnclaimed() })
+}
+
 /** Everyone who has coached in the league (for adding a former coach back). Undefined until known. */
 export function usePeople() {
   const gateway = useLeagueGateway()
@@ -156,6 +163,8 @@ export function useLiveUpdates() {
           // A season may have moved on (drafting to in-season), or a new one appeared.
           void qc.invalidateQueries({ queryKey: SEASONS_KEY })
           void qc.invalidateQueries({ queryKey: PEOPLE_KEY })
+          // Someone may have claimed a coach, so their visits are now the coach's.
+          void qc.invalidateQueries({ queryKey: ['visits'] })
         },
       }),
     [gateway, qc, setStatus]

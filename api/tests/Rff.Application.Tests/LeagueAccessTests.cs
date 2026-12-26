@@ -60,6 +60,17 @@ public class LeagueAccessTests
     }
 
     [Fact]
+    public void Someone_without_a_coach_can_claim_one_but_only_an_admin_can_reset_a_sign_in()
+    {
+        For(Stranger).Authorize(new ClaimCoach("billie", Stranger.Email));
+        For(Owner).Authorize(new ResetSignIn("alex"));
+
+        Assert.Throws<ForbiddenException>(() => For(Alex).Authorize(new ClaimCoach("billie", Alex.Email)));
+        Assert.Throws<ForbiddenException>(() => For(Alex).Authorize(new ResetSignIn("alex")));
+        Assert.Throws<ForbiddenException>(() => For(Stranger).Authorize(new ResetSignIn("alex")));
+    }
+
+    [Fact]
     public void Someone_outside_the_season_is_told_so_and_a_coach_is_told_it_needs_an_admin()
     {
         var stranger = Assert.Throws<ForbiddenException>(() => For(Stranger).Authorize(new SaveScores(2, [])));

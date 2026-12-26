@@ -240,6 +240,75 @@ public class LeagueServiceTests
         await Assert.ThrowsAsync<ForbiddenException>(() => league.AddCoachAsync(2031, Alex, new AddCoach("Jordan"), Ct));
     }
 
+    [Fact]
+    public async Task Someone_new_claims_a_coach_and_is_in_every_season_as_them()
+    {
+        var league = new LeagueService(TwoSeasons(), clock, Options.Create(new LeagueOptions { AdminEmails = [Owner.Email] }));
+
+        // A sign-in without a name goes by its email, which the log must not show.
+        var nameless = Stranger with { Name = Stranger.Email };
+        Assert.False((await league.ProfileAsync(nameless, Ct)).IsMember);
+
+        // Billie is an admin of 2030, so isn't offered in 2031 either.
+        Assert.Equal([(2031, "alex"), (2031, "casey"), (2031, "drew")], (await league.UnclaimedCoachesAsync(Ct)).Select(c => (c.Year, c.CoachId)));
+        var season = await league.ClaimCoachAsync(2031, nameless, "casey", Ct);
+
+        Assert.Equal(new AuditEntry(clock.GetUtcNow(), "Casey", AuditAction.Coaches, "Casey signed in and claimed their coach"), season.Audit[0]);
+        Assert.All(season.Coaches, c => Assert.Null(c.Email));
+        var profile = await league.ProfileAsync(nameless, Ct);
+        Assert.True(profile.IsMember);
+        Assert.Equal([(2030, "casey", false), (2031, "casey", false)], profile.Seasons.Select(s => (s.Year, s.CoachId, s.IsAdmin)));
+        Assert.DoesNotContain(await league.UnclaimedCoachesAsync(Ct), c => c.CoachId == "casey");
+    }
+
+    [Fact]
+    public async Task A_claim_is_refused_when_either_side_is_already_linked()
+    {
+        // Alex has a coach already; Alex and Billie are taken; Casey is claimed first by someone else.
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.ClaimCoachAsync(2030, Alex, "casey", Ct));
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.ClaimCoachAsync(2030, new LeagueUser("claude", "Claude", IsAgent: true), "casey", Ct));
+
+        // A stranger guessing learns nothing: a taken coach, an admin, nobody and no season all read the same.
+        var taken = await Assert.ThrowsAsync<CommandException>(() => service.ClaimCoachAsync(2030, Stranger, "alex", Ct));
+        var admin = await Assert.ThrowsAsync<CommandException>(() => service.ClaimCoachAsync(2030, Stranger, "billie", Ct));
+        var nobody = await Assert.ThrowsAsync<CommandException>(() => service.ClaimCoachAsync(2030, Stranger, "nobody", Ct));
+        var noSeason = await Assert.ThrowsAsync<CommandException>(() => service.ClaimCoachAsync(1999, Stranger, "casey", Ct));
+        Assert.Single(new[] { taken, admin, nobody, noSeason }.Select(e => e.Message).Distinct());
+
+        await service.ClaimCoachAsync(2030, new LeagueUser("casey@example.com", "Casey"), "casey", Ct);
+        await Assert.ThrowsAsync<CommandException>(() => service.ClaimCoachAsync(2030, Stranger, "casey", Ct));
+        Assert.False((await service.ProfileAsync(Stranger, Ct)).IsMember);
+
+        // One coach each.
+        await service.ClaimCoachAsync(2030, Stranger, "drew", Ct);
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.ClaimCoachAsync(2030, Stranger, "casey", Ct));
+    }
+
+    [Fact]
+    public async Task A_claim_cannot_make_someone_an_admin_of_another_season()
+    {
+        var league = new LeagueService(TwoSeasons(), clock, Options.Create(new LeagueOptions { AdminEmails = [Owner.Email] }));
+
+        // Billie is only an admin of 2030, but a sign-in is good for every season.
+        await Assert.ThrowsAsync<CommandException>(() => league.ClaimCoachAsync(2031, Stranger, "billie", Ct));
+
+        Assert.False((await league.ProfileAsync(Stranger, Ct)).IsMember);
+    }
+
+    [Fact]
+    public async Task An_admin_resets_a_sign_in_which_shuts_them_out_until_they_claim_again()
+    {
+        await service.ClaimCoachAsync(2030, Stranger, "casey", Ct);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.RunAsync(2030, Stranger, new ResetSignIn("alex"), Ct));
+        var season = await service.RunAsync(2030, Billie, new ResetSignIn("casey"), Ct);
+
+        Assert.Null(season.Coaches.Single(c => c.Id == "casey").Email);
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.GetSeasonAsync(2030, Stranger, Ct));
+        await service.ClaimCoachAsync(2030, Stranger, "drew", Ct);
+        Assert.Equal("drew", (await service.ProfileAsync(Stranger, Ct)).Seasons.Single().CoachId);
+    }
+
     /// <summary>A store that lets a test change a season just before a multi-season save.</summary>
     private sealed class RaceStore(InMemorySeasonStore inner) : ISeasonStore
     {

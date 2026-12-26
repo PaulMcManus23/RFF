@@ -37,8 +37,8 @@ export function AdminCoachesPage() {
             <CardHeader>
               <CardTitle>Signed in, not linked</CardTitle>
               <CardDescription>
-                These people signed in but aren't linked to a coach, so they can't see the league. If one is a coach, link
-                this email to them.
+                These people signed in but haven't claimed a coach, so they can't see the league. If one is a coach who
+                can't find their name, link this email to them.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -57,8 +57,9 @@ export function AdminCoachesPage() {
           <CardHeader>
             <CardTitle>Signing in</CardTitle>
             <CardDescription>
-              Coaches sign in with a Microsoft account. Linking its email here ties that sign-in to the coach in
-              every season. Emails stay in Azure, never in the code repo.
+              Coaches sign in with a Microsoft account and pick their name the first time, which ties that sign-in to
+              them in every season. You can link an email here instead, and reset one that's wrong. Nobody can claim an
+              admin, so link theirs here. Emails stay in Azure, never in the code repo.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -73,6 +74,16 @@ export function AdminCoachesPage() {
       <LinkSignInDialog dialog={vm.linkDialog} />
       <AddCoachDialog dialog={vm.addDialog} />
       <RenameCoachDialog dialog={vm.renameDialog} />
+      <ConfirmDialog
+        open={vm.resetDialog.open}
+        onOpenChange={vm.resetDialog.close}
+        title={vm.resetDialog.title}
+        desc={vm.resetDialog.description}
+        confirmText={vm.resetDialog.confirmText}
+        destructive
+        isLoading={vm.resetDialog.saving}
+        handleConfirm={vm.resetDialog.confirm}
+      />
       <ConfirmDialog
         open={vm.removeDialog.open}
         onOpenChange={vm.removeDialog.close}

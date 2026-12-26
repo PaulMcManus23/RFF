@@ -3,6 +3,7 @@
 //  - preview-gateway.ts: in memory, for the preview build, Storybook and tests
 //  - http-gateway.ts (with the API): calls /api/... and returns the server's season
 import type { ImportRow } from '@/lib/rff/afl-import'
+import type { UnclaimedCoach } from '@/lib/rff/coach-claims'
 import type { MakePick } from '@/lib/rff/draft'
 import type { SubmitLineup } from '@/lib/rff/lineup-rules'
 import type { ListChange } from '@/lib/rff/list-rules'
@@ -61,6 +62,11 @@ export interface LeagueGateway {
     changes: WishChange[]
   ): Promise<Wish[]>
 
+  /** The coaches nobody signs in as yet. Anyone signed in may ask, so someone new can say who they are. */
+  listUnclaimed(): Promise<UnclaimedCoach[]>
+  /** Links the signed-in person to a coach nobody signs in as yet, which lets them into the league. */
+  claimCoach(year: number, coachId: string): Promise<Season>
+
   /** Starts listening for changes. Returns a function that stops. */
   watch(listener: LiveListener): () => void
 
@@ -79,6 +85,8 @@ export interface LeagueGateway {
   /** Sets rounds' AFL round and lockout time (the AFL round's first bounce). */
   setLockouts(year: number, lockouts: Lockout[]): Promise<Season>
   updateCoach(year: number, coachId: string, patch: CoachPatch): Promise<Season>
+  /** Takes a coach's sign-in off them, in every season, so the coach can be claimed again. */
+  resetSignIn(year: number, coachId: string): Promise<Season>
   /** Everyone who has coached in the league, for adding a former coach back. */
   listPeople(): Promise<LeaguePerson[]>
   /** Adds someone new, or a former coach rejoining, to a season being set up. */

@@ -89,6 +89,24 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
         [HttpTrigger(AuthorizationLevel.Anonymous, "patch", Route = "seasons/{year:int}/coaches/{coachId}")] HttpRequest request, int year, string coachId, CancellationToken cancellationToken) =>
         Run<CoachPatch>(request, year, patch => new UpdateCoach(coachId, patch), cancellationToken);
 
+    /// <summary>The coaches nobody signs in as yet, for someone new to pick themselves from.</summary>
+    [Function("UnclaimedCoaches")]
+    public Task<IActionResult> UnclaimedCoachesAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "unclaimed-coaches")] HttpRequest request, CancellationToken cancellationToken) =>
+        Handle(request, async _ => ApiResults.Json(await league.UnclaimedCoachesAsync(cancellationToken)));
+
+    /// <summary>The caller says this is them, and their sign-in is linked to the coach.</summary>
+    [Function("ClaimCoach")]
+    public Task<IActionResult> ClaimCoachAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/coaches/{coachId}/claim")] HttpRequest request, int year, string coachId, CancellationToken cancellationToken) =>
+        Handle(request, async user => ApiResults.Json(await league.ClaimCoachAsync(year, user, coachId, cancellationToken)));
+
+    /// <summary>Admin: takes a coach's sign-in off them, so the coach can be claimed again.</summary>
+    [Function("ResetSignIn")]
+    public Task<IActionResult> ResetSignInAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "seasons/{year:int}/coaches/{coachId}/sign-in")] HttpRequest request, int year, string coachId, CancellationToken cancellationToken) =>
+        Handle(request, async user => ApiResults.Json(await league.RunAsync(year, user, new ResetSignIn(coachId), cancellationToken)));
+
     [Function("AddCoach")]
     public Task<IActionResult> AddCoachAsync(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "seasons/{year:int}/coaches")] HttpRequest request, int year, CancellationToken cancellationToken) =>

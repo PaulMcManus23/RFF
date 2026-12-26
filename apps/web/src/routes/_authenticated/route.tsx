@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
-import { authProvider } from '@/lib/auth'
+import { authProvider, NotLinkedError } from '@/lib/auth'
 import { SignedInLayout } from '@/components/layout/signed-in-layout'
 import { CheckingSignIn } from '@/features/auth/checking-sign-in'
 
@@ -27,6 +27,7 @@ async function currentSession() {
     if (restored) signIn(restored)
     return restored
   } catch (e) {
+    if (e instanceof NotLinkedError) throw redirect({ to: '/claim' })
     toast.error(e instanceof Error ? e.message : 'Could not sign you in.')
     return null
   }

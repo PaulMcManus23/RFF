@@ -55,7 +55,11 @@ public sealed class LeagueAccess
             // The coach on the clock picks (the command checks whose turn it is); admins pick for anyone.
             MakePick pick => IsAdmin || Coach?.Id == pick.CoachId,
 
-            OpenDraft or UndoPick or ResetDraft or SaveSettings or UpdateCoach or RenameCoach or AddCoach or RemoveCoach or SetDraftOrder or SetRoundLock or ImportPlayers or CreateSeason or MakeFixture or ScheduleFinals or SetLockouts => IsAdmin,
+            // Anyone signed in who isn't a coach here yet can say which one they are. The service checks
+            // they aren't one in another season, and that the coach is theirs to claim.
+            ClaimCoach => Coach is null,
+
+            OpenDraft or UndoPick or ResetDraft or SaveSettings or UpdateCoach or ResetSignIn or RenameCoach or AddCoach or RemoveCoach or SetDraftOrder or SetRoundLock or ImportPlayers or CreateSeason or MakeFixture or ScheduleFinals or SetLockouts => IsAdmin,
             _ => false,
         };
         if (!allowed)

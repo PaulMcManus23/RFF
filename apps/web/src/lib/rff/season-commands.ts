@@ -46,6 +46,9 @@ export type CoachPatch = Partial<Pick<Coach, 'paid' | 'isAdmin' | 'email' | 'owe
 
 export function updateCoach(season: Season, coachId: string, patch: CoachPatch): CommandResult {
   if (!season.coaches.some((c) => c.id === coachId)) throw new CommandError('No such coach this season.')
+  const email = patch.email?.trim().toLowerCase()
+  const other = email && season.coaches.find((c) => c.id !== coachId && c.email?.trim().toLowerCase() === email)
+  if (other) throw new CommandError(`That sign-in is linked to ${other.name}. Reset theirs first.`)
   const name = coachName(season, coachId)
   const detail =
     'paid' in patch ? `${name} marked ${patch.paid ? 'paid' : 'unpaid'}`

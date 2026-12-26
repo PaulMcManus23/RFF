@@ -1,4 +1,5 @@
 import { importPlayers, type ImportRow } from '@/lib/rff/afl-import'
+import * as claims from '@/lib/rff/coach-claims'
 import type { CommandResult } from '@/lib/rff/command'
 import * as draft from '@/lib/rff/draft'
 import * as fixture from '@/lib/rff/fixture'
@@ -19,6 +20,8 @@ type Options = {
   years: () => Promise<number[]>
   /** Display name of whoever is acting (the API takes this from the sign-in token). */
   currentUser: () => string
+  /** The email someone claiming a coach signed in with (also from the sign-in). */
+  currentEmail?: () => string
   now?: () => Date
   /** Who has opened the app (nobody, unless a story or test says). */
   visits?: SeasonVisits
@@ -42,6 +45,7 @@ export function createPreviewGateway({
   load,
   years,
   currentUser,
+  currentEmail = () => 'you@example.com',
   now = () => new Date(),
   visits = { coaches: [], unlinked: [] },
   jottings = () => [],
@@ -66,17 +70,28 @@ export function createPreviewGateway({
     return seasons.get(year)!
   }
   const allYears = async () => [...new Set([...(await years()), ...seasons.keys()])].sort((a, b) => a - b)
+  const unclaimed = async () => claims.unclaimedCoaches(await Promise.all((await allYears()).map(get)))
   const people = async () => leaguePeople(await Promise.all((await allYears()).map(get)))
   // Like the API: the command runs at one moment, which is also when the log says it happened.
-  const run = async (year: number, command: (s: Season, at: Date) => CommandResult) => {
+  const run = async (year: number, command: (s: Season, at: Date) => CommandResult, by?: string) => {
     const at = now()
-    return save(command(await get(year), at), at)
+    return save(command(await get(year), at), at, by)
   }
-  const save = ({ season, action, detail }: CommandResult, at: Date) => {
+  /** A sign-in is the person's: linking or resetting it in one season does so in all of them. */
+  const shareSignIn = async (saved: Season, coachId: string) => {
+    const { personId, email } = saved.coaches.find((c) => c.id === coachId)!
+    for (const year of await allYears()) {
+      const s = await get(year)
+      if (s !== saved && s.coaches.some((c) => c.personId === personId))
+        seasons.set(year, { ...s, coaches: s.coaches.map((c) => (c.personId === personId ? { ...c, email } : c)) })
+    }
+    return saved
+  }
+  const save = ({ season, action, detail }: CommandResult, at: Date, by = currentUser()) => {
     const saved: Season = {
       ...season,
       audit: [
-        { at: at.toISOString(), by: currentUser(), action, detail },
+        { at: at.toISOString(), by, action, detail },
         ...season.audit,
       ],
     }
@@ -102,8 +117,17 @@ export function createPreviewGateway({
     makeFixture: (y, rounds) => run(y, (s) => fixture.makeFixture(s, rounds)),
     scheduleFinals: (y, name) => run(y, (s) => fixture.scheduleFinals(s, name)),
     setLockouts: (y, lockouts) => run(y, (s) => fixture.setLockouts(s, lockouts)),
-    updateCoach: (y, id, patch) =>
-      run(y, (s) => commands.updateCoach(s, id, patch)),
+    updateCoach: async (y, id, patch) => {
+      const saved = await run(y, (s) => commands.updateCoach(s, id, patch))
+      return 'email' in patch ? shareSignIn(saved, id) : saved
+    },
+    listUnclaimed: unclaimed,
+    claimCoach: async (y, id) => {
+      const coach = (await unclaimed()).find((c) => c.year === y && c.coachId === id)
+      if (!coach) throw new commands.CommandError("That coach can't be claimed any more. Pick another, or ask an admin to link your sign-in.")
+      return shareSignIn(await run(y, (s) => claims.claimCoach(s, id, currentEmail()), coach.name), id)
+    },
+    resetSignIn: async (y, id) => shareSignIn(await run(y, (s) => claims.resetSignIn(s, id)), id),
     listPeople: people,
     addCoach: async (y, coach) => {
       const everyone = await people()

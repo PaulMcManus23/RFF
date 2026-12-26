@@ -173,6 +173,39 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
     }
 
     /// <summary>
+    /// The coaches nobody signs in as yet. Anyone signed in sees their names, in the league or not:
+    /// that's how someone new says who they are.
+    /// </summary>
+    public async Task<IReadOnlyList<UnclaimedCoach>> UnclaimedCoachesAsync(CancellationToken cancellationToken) =>
+        CoachClaims.Unclaimed([.. (await LoadAllAsync(cancellationToken)).Select(s => s.Season)]);
+
+    /// <summary>Links the caller's sign-in to a coach nobody signs in as yet, which lets them into the league.</summary>
+    /// <exception cref="ForbiddenException">Their sign-in already has a coach.</exception>
+    /// <exception cref="CommandException">The coach isn't there to claim: someone has them, or an admin must link them.</exception>
+    public async Task<Season> ClaimCoachAsync(int year, LeagueUser user, string coachId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        if (user.IsAgent || await store.IsMemberAsync(user.Email, cancellationToken))
+        {
+            throw new ForbiddenException("Your sign-in is already linked to a coach. Refresh to open the league.");
+        }
+
+        // They're not in the league yet, so a refusal says nothing about a coach they weren't offered.
+        var all = await LoadAllAsync(cancellationToken);
+        var coach = CoachClaims.Unclaimed([.. all.Select(s => s.Season)]).FirstOrDefault(c => c.Year == year && c.CoachId == coachId)
+            ?? throw new CommandException("That coach can't be claimed any more. Pick another, or ask an admin to link your sign-in.");
+        var stored = all.First(s => s.Season.Year == year);
+        var command = new ClaimCoach(coachId, user.Email.Trim());
+        LeagueAccess.For(stored.Season, user, Options).Authorize(command);
+
+        // Logged under the coach's name: a sign-in without a name goes by its email, which only admins may see.
+        var next = SeasonCommandRunner.Run(stored.Season, command, coach.Name, clock.GetUtcNow());
+        var saved = await store.SaveAsync(stored, next, cancellationToken);
+        await live.SeasonChangedAsync(year, cancellationToken);
+        return LeagueAccess.For(saved.Season, user, Options).Visible();
+    }
+
+    /// <summary>
     /// Renames a coach in every season they're in, and in every season's honour roll and records,
     /// from the season being looked at. Every season is checked before any is saved: the name must
     /// be free in each, and the caller an admin of each one that changes.

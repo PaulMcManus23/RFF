@@ -1,4 +1,5 @@
 import type { ImportRow } from '@/lib/rff/afl-import'
+import type { UnclaimedCoach } from '@/lib/rff/coach-claims'
 import type { LeaguePerson } from '@/lib/rff/people'
 import type { PlayerForm, PlayerSeason } from '@/lib/rff/player-form'
 import type { PlayerGame, StatRound } from '@/lib/rff/player-stats'
@@ -72,7 +73,7 @@ export function createHttpGateway({
     return (await res.json()) as T
   }
   const season = (year: number, path = '') => `/seasons/${year}${path}`
-  // Every call but listSeasons, getVisits, fetchAflPlayers and the player stats returns a season, sent with its nulls left out.
+  // Every call but listSeasons, getVisits, listUnclaimed, fetchAflPlayers and the player stats returns a season, sent with its nulls left out.
   const seasonCall = async (method: string, path: string, body?: unknown) =>
     fromJson(await call<Season>(method, path, body))
 
@@ -108,6 +109,9 @@ export function createHttpGateway({
         season(y, `/coaches/${encodeURIComponent(id)}`),
         patch
       ),
+    listUnclaimed: () => call<UnclaimedCoach[]>('GET', '/unclaimed-coaches'),
+    claimCoach: (y, id) => seasonCall('POST', season(y, `/coaches/${encodeURIComponent(id)}/claim`)),
+    resetSignIn: (y, id) => seasonCall('DELETE', season(y, `/coaches/${encodeURIComponent(id)}/sign-in`)),
     listPeople: () => call<LeaguePerson[]>('GET', '/people'),
     addCoach: (y, coach) => seasonCall('POST', season(y, '/coaches'), coach),
     renameCoach: (y, id, name) => seasonCall('PUT', season(y, `/coaches/${encodeURIComponent(id)}/name`), { name }),

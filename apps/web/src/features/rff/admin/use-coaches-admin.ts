@@ -33,6 +33,7 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<Coach | null>(null)
   const [renaming, setRenaming] = useState<Coach | null>(null)
+  const [resetting, setResetting] = useState<Coach | null>(null)
   const queryClient = useQueryClient()
   const patch = useLeagueCommand((g, a: { year: number; id: string; patch: CoachPatch }) => g.updateCoach(a.year, a.id, a.patch))
   const order = useLeagueCommand((g, a: { year: number; ids: string[] }) => g.setDraftOrder(a.year, a.ids))
@@ -41,6 +42,7 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
   const add = useLeagueCommand((g, a: { year: number; coach: NewCoach }) => g.addCoach(a.year, a.coach))
   const rename = useLeagueCommand((g, a: { year: number; id: string; name: string }) => g.renameCoach(a.year, a.id, a.name))
   const remove = useLeagueCommand((g, a: { year: number; id: string }) => g.removeCoach(a.year, a.id))
+  const reset = useLeagueCommand((g, a: { year: number; id: string }) => g.resetSignIn(a.year, a.id))
   const season = query.data
   if (!season) return { ready: false as const, isLoading: query.isLoading, error: query.error }
 
@@ -70,6 +72,11 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
     const visit = visits.data.coaches.find((v) => v.coachId === c.id)
     return visit ? seenLabel(visit, now) : c.email ? 'Not seen yet' : null
   }
+  /** A sign-in is the person's in every season, and its visits move with it. */
+  const signInChanged = () => {
+    void visits.refresh()
+    void queryClient.invalidateQueries({ queryKey: ['season'] })
+  }
   /** Another coach in this season goes by `name` (`except` is the one being renamed). */
   const nameTaken = (name: string, except?: string) =>
     coaches.some((c) => c.id !== except && c.name.toLowerCase() === name.trim().toLowerCase())
@@ -96,6 +103,8 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
       updating: updating(c),
       link: () => setLinking(c),
       linkLabel: c.email ? 'Change sign-in' : 'Link sign-in',
+      canReset: !!c.email,
+      reset: () => setResetting(c),
       canMoveUp: inSetup && i > 0,
       canMoveDown: inSetup && i < coaches.length - 1,
       moveUp: () => swap(i, i - 1),
@@ -113,7 +122,7 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
       saving: patch.isPending,
       save: async (email: string) => {
         if (!linking || !(await update(linking, { email }, `${linking.name}'s sign-in is linked.`))) return
-        void visits.refresh()
+        signInChanged()
         setLinking(null)
       },
     },
@@ -132,6 +141,26 @@ export function useCoachesAdmin({ random = Math.random }: { random?: () => numbe
           // Other seasons changed too.
           void queryClient.invalidateQueries({ queryKey: ['season'] })
         }
+      },
+    },
+    resetDialog: {
+      open: resetting !== null,
+      close: () => setResetting(null),
+      title: resetting ? `Reset ${resetting.name}'s sign-in?` : '',
+      confirmText: 'Reset sign-in',
+      description: resetting
+        ? [
+            `${resetting.email} won't open the league any more, unless they claim a coach again.`,
+            resetting.isAdmin
+              ? `${resetting.name} is an admin, so nobody can claim them: link their new sign-in here.`
+              : `Anyone who signs in can then claim ${resetting.name}. If you know their email, use Change sign-in instead.`,
+          ].join(' ')
+        : '',
+      saving: reset.isPending,
+      confirm: async () => {
+        if (!resetting || !(await saved(reset.mutateAsync({ year, id: resetting.id }), `${resetting.name}'s sign-in is reset.`))) return
+        signInChanged()
+        setResetting(null)
       },
     },
     removeDialog: {

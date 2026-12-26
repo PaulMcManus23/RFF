@@ -45,6 +45,11 @@ public sealed record UpdateCoach(string CoachId, CoachPatch Patch) : ISeasonComm
     public CommandResult Apply(Season season)
     {
         var coach = season.Coaches.FirstOrDefault(c => c.Id == CoachId) ?? throw new CommandException("No such coach this season.");
+        if (Patch.Email is { } email && season.Coaches.FirstOrDefault(c => c != coach && string.Equals(c.Email?.Trim(), email.Trim(), StringComparison.OrdinalIgnoreCase)) is { } other)
+        {
+            throw new CommandException($"That sign-in is linked to {other.Name}. Reset theirs first.");
+        }
+
         var updated = coach with
         {
             Paid = Patch.Paid ?? coach.Paid,

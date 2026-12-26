@@ -1,5 +1,6 @@
 import { currentSeason, type SeasonSummary } from '@/lib/rff/seasons'
 import { trackedFetch } from '@/lib/league/slow-requests'
+import { NotLinkedError } from './not-linked'
 import type { AuthProvider } from './types'
 
 /** GET /api/me: who the API says is signed in, and their place in each season. */
@@ -8,16 +9,6 @@ type Profile = {
   name: string
   isMember: boolean
   seasons: (SeasonSummary & { coachId?: string | null; isAdmin: boolean })[]
-}
-
-/** Sign-in worked but no admin has linked it to a coach yet. */
-export class NotLinkedError extends Error {
-  constructor(email: string) {
-    super(
-      `You're signed in as ${email}, but that isn't linked to a coach yet. Ask an admin to link it.`
-    )
-    this.name = 'NotLinkedError'
-  }
 }
 
 const loginUrl = (provider: string, returnTo: string) =>

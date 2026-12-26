@@ -9,6 +9,8 @@ const RENEW_AGAIN_AFTER_MS = 5 * 60 * 1000
 type ExpiryHandlers = {
   /** Sends people to sign in again themselves. */
   askToSignIn: () => void
+  /** Sends someone whose sign-in has no coach (any more) to say which one they are. */
+  askToClaim: () => void
   /** Signs in again without asking, by leaving the page and coming back. Not every provider can. */
   renew?: () => void
 }
@@ -57,4 +59,12 @@ export function signInExpired() {
   }
   signOut()
   handlers?.askToSignIn()
+}
+
+/** The sign-in is still good but an admin has reset its link: forget the session, and let them claim a coach. */
+export function signInUnlinked() {
+  const { session, signOut } = useAuthStore.getState()
+  if (!session) return
+  signOut()
+  handlers?.askToClaim()
 }

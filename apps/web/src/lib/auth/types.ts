@@ -29,7 +29,10 @@ export interface AuthProvider {
    * server). A PIN can't be restored, so its null means nothing.
    */
   knowsWhenSignedOut: boolean
-  /** Restore a session after a redirect or page load, if the provider has one. */
+  /**
+   * Restore a session after a redirect or page load, if the provider has one. Throws a
+   * NotLinkedError when someone is signed in but isn't linked to a coach.
+   */
   restore(): Promise<CoachSession | null>
   /** Headers to add to API calls. */
   authHeaders(session: CoachSession): Record<string, string>

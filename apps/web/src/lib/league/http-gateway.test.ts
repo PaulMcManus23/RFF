@@ -196,7 +196,27 @@ describe('http gateway', () => {
     expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toEqual(body)
   })
 
+  it('reads the coaches nobody has claimed', async () => {
+    const unclaimed = [{ year: 2030, coachId: 'casey', name: 'Casey' }]
+    const { send, gateway } = gatewayWith(ok(unclaimed))
+
+    expect(await gateway.listUnclaimed()).toEqual(unclaimed)
+    expect(send.mock.calls[0][0]).toBe('/api/unclaimed-coaches')
+  })
+
   it.each([
+    [
+      'claimCoach',
+      (g: ReturnType<typeof createHttpGateway>) => g.claimCoach(2031, 'a b'),
+      'POST',
+      '/api/seasons/2031/coaches/a%20b/claim',
+    ],
+    [
+      'resetSignIn',
+      (g: ReturnType<typeof createHttpGateway>) => g.resetSignIn(2031, 'a b'),
+      'DELETE',
+      '/api/seasons/2031/coaches/a%20b/sign-in',
+    ],
     [
       'openDraft',
       (g: ReturnType<typeof createHttpGateway>) => g.openDraft(2031),

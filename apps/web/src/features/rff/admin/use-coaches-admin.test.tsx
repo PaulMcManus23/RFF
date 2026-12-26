@@ -38,6 +38,36 @@ describe('coaches admin', () => {
     await expect.poll(() => getVisits.mock.calls.length).toBe(2)
   })
 
+  it('resets a sign-in once confirmed, in every season', async () => {
+    const success = vi.spyOn(toast, 'success')
+    const gateway = createDemoGateway({}, { years: [2025, 2026] })
+    await gateway.updateCoach(2026, 'casey', { email: 'wrong@example.com' })
+    expect((await gateway.getSeason(2025)).coaches.find((c) => c.id === 'casey')?.email).toBe('wrong@example.com')
+    const { result } = await renderWithLeague(useCoachesAdmin, { gateway })
+    await expect.poll(() => result.current.ready).toBe(true)
+
+    const row = (id: string) => ready(result.current).rows.find((r) => r.coach.id === id)!
+    expect(row('drew').canReset).toBe(false)
+    expect(row('casey').canReset).toBe(true)
+    act(() => row('casey').reset())
+    expect(ready(result.current).resetDialog).toMatchObject({ open: true, title: "Reset Casey's sign-in?" })
+    expect(ready(result.current).resetDialog.description).toMatch(/^wrong@example.com .*Anyone who signs in can then claim Casey/)
+
+    await act(() => ready(result.current).resetDialog.confirm())
+    expect(success).toHaveBeenLastCalledWith("Casey's sign-in is reset.")
+    expect(ready(result.current).resetDialog.open).toBe(false)
+    await expect.poll(() => row('casey').canReset).toBe(false)
+    expect((await gateway.getSeason(2025)).coaches.find((c) => c.id === 'casey')?.email).toBeUndefined()
+  })
+
+  it("says an admin's sign-in has to be linked again, since nobody can claim them", async () => {
+    const coaches = demoSeason.coaches.map((c) => (c.id === 'billie' ? { ...c, isAdmin: true, email: 'billie@example.com' } : c))
+    const { result } = await renderWithLeague(useCoachesAdmin, { season: { coaches } })
+    await expect.poll(() => result.current.ready).toBe(true)
+    act(() => ready(result.current).rows.find((r) => r.coach.id === 'billie')!.reset())
+    expect(ready(result.current).resetDialog.description).toMatch(/nobody can claim them/)
+  })
+
   it('says when a save is done, and keeps the dialog open when it fails', async () => {
     const success = vi.spyOn(toast, 'success')
     const error = vi.spyOn(toast, 'error')

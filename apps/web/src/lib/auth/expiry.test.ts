@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore, type CoachSession } from '@/stores/auth-store'
 import { GatewayError } from '@/lib/league/http-gateway'
 import { isSignInExpired, signInExpired, whenSignInExpires } from './expiry'
-import { refreshSession } from './index'
+import { NotLinkedError, refreshSession } from './index'
 import type { AuthProvider } from './types'
 
 const session: CoachSession = { coachId: 'alex', name: 'Alex', isAdmin: true, token: '' }
@@ -19,9 +19,11 @@ const provider = (restored: CoachSession | null, knowsWhenSignedOut: boolean): A
 
 describe('an expired sign-in', () => {
   const expired = vi.fn()
+  const claim = vi.fn()
   beforeEach(() => {
     expired.mockReset()
-    whenSignInExpires({ askToSignIn: expired })
+    claim.mockReset()
+    whenSignInExpires({ askToSignIn: expired, askToClaim: claim })
     useAuthStore.getState().signIn(session)
   })
 
@@ -51,6 +53,20 @@ describe('an expired sign-in', () => {
     expect(expired).not.toHaveBeenCalled()
   })
 
+  it('sends someone an admin has reset to claim a coach, not to sign in again', async () => {
+    const reset = { ...provider(null, true), restore: () => Promise.reject(new NotLinkedError('alex@example.com')) }
+    await refreshSession(reset)
+    expect(useAuthStore.getState().session).toBeNull()
+    expect(claim).toHaveBeenCalledTimes(1)
+    expect(expired).not.toHaveBeenCalled()
+  })
+
+  it('is not assumed when the provider could not be asked', async () => {
+    await refreshSession({ ...provider(null, true), restore: () => Promise.reject(new Error('No connection.')) })
+    expect(useAuthStore.getState().session).toEqual(session)
+    expect(claim).not.toHaveBeenCalled()
+  })
+
   it('leaves a session the provider still knows, with its roles brought up to date', async () => {
     const renewed = { ...session, isAdmin: false }
     await refreshSession(provider(renewed, true))
@@ -63,7 +79,7 @@ describe('an expired sign-in the provider can renew', () => {
   const askToSignIn = vi.fn()
   const renew = vi.fn()
   /** A page load: the handlers are set afresh, while the browser's storage carries over. */
-  const loadPage = () => whenSignInExpires({ askToSignIn, renew })
+  const loadPage = () => whenSignInExpires({ askToSignIn, askToClaim: () => {}, renew })
 
   beforeEach(() => {
     vi.resetAllMocks()

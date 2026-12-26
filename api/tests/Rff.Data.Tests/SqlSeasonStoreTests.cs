@@ -320,4 +320,32 @@ public class SqlSeasonStoreTests(SqlDatabase database) : IClassFixture<SqlDataba
 
         Assert.Equal(first.Coaches[0].Email, (await store.GetAsync(next.Year, Token))!.Season.Coaches[0].Email);
     }
+
+    [Fact]
+    public async Task A_sign_in_is_claimed_and_reset_for_the_person_in_every_season()
+    {
+        SqlDatabase.SkipWithoutServer();
+
+        // People of their own: the tests share a database, and a sign-in is the person's.
+        var season = Fresh();
+        var earlier = await store.AddAsync(season with { Coaches = [.. season.Coaches.Select(c => c with { PersonId = $"{c.PersonId}-claims" })] }, Token);
+        var later = await store.AddAsync(Fresh() with { Coaches = [.. earlier.Season.Coaches.Select(c => c with { Email = null })] }, Token);
+        var email = $"casey{later.Season.Year}@example.com";
+        async Task<string?> CaseyIn(int year) => (await store.GetAsync(year, Token))!.Season.Coaches.Single(c => c.Id == "casey").Email;
+
+        var current = (await store.GetAsync(later.Season.Year, Token))!;
+        await store.SaveAsync(current, new ClaimCoach("casey", email).Apply(current.Season).Season, Token);
+        Assert.Equal((email, email), (await CaseyIn(earlier.Season.Year), await CaseyIn(later.Season.Year)));
+
+        current = (await store.GetAsync(later.Season.Year, Token))!;
+        await store.SaveAsync(current, new ResetSignIn("casey").Apply(current.Season).Season, Token);
+        Assert.Equal((null, null), (await CaseyIn(earlier.Season.Year), await CaseyIn(later.Season.Year)));
+        Assert.False(await store.IsMemberAsync(email, Token));
+
+        // Everyone else keeps theirs, and the freed sign-in can go to another coach.
+        current = (await store.GetAsync(later.Season.Year, Token))!;
+        Assert.Equal(earlier.Season.Coaches[0].Email, current.Season.Coaches[0].Email);
+        await store.SaveAsync(current, new ClaimCoach("drew", email).Apply(current.Season).Season, Token);
+        Assert.True(await store.IsMemberAsync(email, Token));
+    }
 }

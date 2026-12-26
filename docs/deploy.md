@@ -51,7 +51,7 @@ Deploying runs `infra/deploy.ps1`, which:
    - `RFF_SQL_ADMIN_PASSWORD`: the SQL admin's password (migrations only).
    - `RFF_SQL_APP_PASSWORD`: the API's database password, at least 12 characters.
    - `RFF_ADMIN_EMAILS`: comma-separated sign-ins that are admins in every season. You need one to
-     link the coaches' sign-ins the first time.
+     make the first coaches admins and link their sign-ins (nobody can claim an admin).
    - `RFF_LIVE_UPDATES` (optional): `false` to skip the SignalR Service (see below).
    - `RFF_AGENT_TOKEN_HASHES` (optional): comma-separated token hashes for Claude's MCP server.
      See [docs/claude.md](claude.md).
@@ -85,11 +85,21 @@ season), not from a spreadsheet.
 
 Static Web Apps Free signs people in with Microsoft. GitHub sign-in is blocked in
 `staticwebapp.config.json`, so it's one identity per person. The API gets the sign-in from SWA
-and maps it to a coach: an admin links each coach's sign-in on the Coaches admin page. Until then
-the person sees "not linked to a coach yet".
+and maps it to a coach. The first time, the person picks their name from the coaches nobody signs in
+as yet, and they're in. An admin can also link a sign-in, change it or reset it on the Coaches admin
+page. After a reset the coach can be claimed again.
+
+**Anyone with a Microsoft account who finds the site can claim a coach**, and sees the unclaimed names.
+The league chose that over an invite link or an admin's approval, to make joining easy. What limits it:
+
+- Only coaches in the latest season, or one still going, can be claimed, and only while they have no
+  sign-in. Once everyone has claimed theirs there's nothing left to claim.
+- Nobody can claim an admin (of any season): an admin links those.
+- Each claim is in the activity log, and the Coaches page shows the email. If a stranger got in, use
+  Change sign-in to put the right email on. A reset would let them claim again.
 
 Static Web Apps only lets signed-in people call `/api/*`, and the API also checks that the sign-in
-belongs to a coach. Custom OpenID Connect providers (Google, for example) need the Standard plan;
+belongs to a coach (except to list and claim the unclaimed ones). Custom OpenID Connect providers (Google, for example) need the Standard plan;
 the web app's auth is pluggable for when that's wanted.
 
 Static Web Apps ends its sign-in after some hours, and the length can't be set. The app then goes

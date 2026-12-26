@@ -7,6 +7,7 @@ const config: StorybookConfig = {
     {
       order: [
         'App',
+        'Sign in',
         'Season',
         ['Ladder', 'Rounds', 'Enter scores', 'Finals', 'Draft'],
         'Coaches',
