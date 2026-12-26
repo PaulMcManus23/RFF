@@ -17,6 +17,8 @@ const provider = (restored: CoachSession | null, knowsWhenSignedOut: boolean): A
   authHeaders: () => ({}),
 })
 
+afterEach(() => useAuthStore.getState().signOut())
+
 describe('an expired sign-in', () => {
   const expired = vi.fn()
   const claim = vi.fn()

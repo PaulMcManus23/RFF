@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { whenSignInExpires } from '@/lib/auth/expiry'
 import { useAuthStore } from '@/stores/auth-store'
 import { GatewayError } from './http-gateway'
@@ -11,6 +11,7 @@ describe('the app query client', () => {
     whenSignInExpires({ askToSignIn: expired, askToClaim: () => {} })
     useAuthStore.getState().signIn({ coachId: 'alex', name: 'Alex', isAdmin: false, token: '' })
   })
+  afterEach(() => useAuthStore.getState().signOut())
 
   it('sends people to sign in again when a query gets a 401, without retrying it', async () => {
     const client = createQueryClient({ production: true })

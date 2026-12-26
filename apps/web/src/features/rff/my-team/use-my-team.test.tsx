@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defaultLineup, isNamed, lineupOf } from '@/lib/rff/lineup-rules'
 import { demoSeason } from '@/test-fixtures/demo-season'
 import { useAuthStore } from '@/stores/auth-store'
@@ -12,6 +12,7 @@ const open = (vm: ReturnType<typeof useMyTeam>) => {
 
 describe('useMyTeam', () => {
   beforeEach(() => useAuthStore.getState().signIn({ coachId: 'alex', name: 'Alex', isAdmin: false, token: 'preview' }))
+  afterEach(() => useAuthStore.getState().signOut())
 
   const withLockout = (locksAt: string) => ({
     rounds: demoSeason.rounds.map((r) => (r.round === 21 ? { ...r, locksAt } : r)),

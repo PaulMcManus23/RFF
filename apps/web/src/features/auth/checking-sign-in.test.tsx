@@ -5,7 +5,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { authProvider, NotLinkedError } from '@/lib/auth'
 import { Route as Claim } from '@/routes/(auth)/claim'
@@ -51,12 +51,14 @@ function slowProvider() {
   return (session: CoachSession | null) => answer(session)
 }
 
-describe('opening the app with no saved sign-in', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-    useAuthStore.getState().signOut()
-  })
+// Test files share the browser's storage, so another file's sign-in may still be saved.
+beforeEach(() => useAuthStore.getState().signOut())
+afterEach(() => {
+  vi.restoreAllMocks()
+  useAuthStore.getState().signOut()
+})
 
+describe('opening the app with no saved sign-in', () => {
   it.each([
     ['the page', 'someone is', alex, 'Ladder'],
     ['the sign-in page', 'nobody is', null, 'Sign in'],
@@ -72,11 +74,6 @@ describe('opening the app with no saved sign-in', () => {
 })
 
 describe('someone signed in who is not linked to a coach', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-    useAuthStore.getState().signOut()
-  })
-
   it('is asked which coach they are, whichever page they open', async () => {
     vi.spyOn(authProvider, 'restore').mockRejectedValue(new NotLinkedError('new@example.com'))
     const app = await openApp()
