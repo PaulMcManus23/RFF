@@ -4,17 +4,17 @@
   after azure/login; you can also run it yourself after `az login`.
 
 .DESCRIPTION
-  1. Deploys infra/main.bicep to the resource group (Static Web App, SQL server, database).
+  1. Deploys infra/main.bicep to the resource group (Static Web App, database, live updates).
   2. Opens the SQL firewall to this machine's IP, runs `rff migrate` as the SQL admin, then
      `rff app-user` so the API signs in as a read/write user that can't change the schema, and
-     closes the firewall again. Skipped once the league is in Cosmos DB (RFF_STORE is cosmos): SQL is
-     then only the way back, and must stay as it was when it was copied.
+     closes the firewall again. Skipped when the league is in Cosmos DB (RFF_STORE is cosmos, or not set).
   3. In GitHub Actions, sets the step outputs swa-token (masked) for the Static Web Apps deploy
      action, and web-url.
 
-  Needs RFF_SQL_ADMIN_PASSWORD and RFF_SQL_APP_PASSWORD in the environment, and optionally
-  RFF_ADMIN_EMAILS and RFF_AGENT_TOKEN_HASHES (both comma-separated), and RFF_LIVE_UPDATES
-  (false: no SignalR Service) and RFF_STORE (sql, copying or cosmos; see docs/deploy.md).
+  Reads these from the environment, all optional: RFF_ADMIN_EMAILS and RFF_AGENT_TOKEN_HASHES (both
+  comma-separated), RFF_LIVE_UPDATES (false: no SignalR Service) and RFF_STORE (cosmos, or copying or
+  sql to go back; see docs/deploy.md). Going back also needs RFF_SQL_ADMIN_PASSWORD and
+  RFF_SQL_APP_PASSWORD.
 #>
 param(
     [Parameter(Mandatory)] [string] $ResourceGroup,
@@ -27,8 +27,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
-foreach ($name in 'RFF_SQL_ADMIN_PASSWORD', 'RFF_SQL_APP_PASSWORD') {
-    if (-not [Environment]::GetEnvironmentVariable($name)) { throw "$name isn't set." }
+$onCosmos = $env:RFF_STORE -in $null, '', 'cosmos'
+if (-not $onCosmos) {
+    foreach ($name in 'RFF_SQL_ADMIN_PASSWORD', 'RFF_SQL_APP_PASSWORD') {
+        if (-not [Environment]::GetEnvironmentVariable($name)) { throw "$name isn't set." }
+    }
 }
 
 Write-Host 'Deploying Azure resources...'
@@ -45,8 +48,8 @@ $database = $deployment.databaseName.value
 $web = $deployment.webName.value
 Write-Host "Site: $($deployment.webUrl.value)"
 
-if ($env:RFF_STORE -eq 'cosmos') {
-    Write-Host "The league is in Cosmos DB ($($deployment.cosmosName.value)). Leaving SQL as it is."
+if ($onCosmos) {
+    Write-Host "The league is in Cosmos DB ($($deployment.cosmosName.value)). No SQL database to update."
 }
 else {
     # A long timeout: a runner's first connection can be slow.

@@ -108,7 +108,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 ### C# layers (`api/src`)
 
 - `Rff.Application`: `LeagueService` is the API's one entry point. `LeagueAccess` says who may run which command. `ISeasonStore` is the storage port.
-- Storage is Cosmos DB (`Rff.Cosmos`) since 26 December 2026. Azure SQL (`Rff.Data`) stays as the way back: `docs/deploy.md`, Moving to Cosmos DB. Until SQL goes, change both and test both.
+- Storage is Cosmos DB (`Rff.Cosmos`) since 26 December 2026. The SQL database is gone, but its code (`Rff.Data`) is still the way back: `docs/deploy.md`, Moving to Cosmos DB. Until that code goes, change both and test both.
   - `LeagueStorage` picks one by its connection string, and refuses to start with neither. `League:InMemory` is for offline use only.
   - `HeadsAsync` reads every season's status and coaches cheaply. Use it, not every season in full, for anything asked often.
   - `ILeagueBackups` copies a whole store out and in. Something new to store goes in `LeagueBackup` too, or a move loses it.
@@ -162,7 +162,7 @@ Text for the league's WhatsApp chat comes from `lib/rff/share-text.ts` (`*bold*`
 - Hosting: Azure Static Web Apps Free, with managed C# .NET isolated Functions.
 - Who opens the app: `IVisitLog` (`SqlVisitLog`, table `Visitors`), noted when the app asks `/api/me`; admins see it on the Coaches page.
 - Errors and slow requests: Application Insights, through the Functions host (daily cap in `infra/main.bicep`). Never log an email or a coach's name.
-- Database: Cosmos DB free tier (`RFF_STORE`: `sql`, `copying`, `cosmos`). Azure SQL Database Basic (a fixed price a day, never pauses) is the way back. Keep EF Core retry-on-failure for dropped connections.
+- Database: Cosmos DB free tier. `RFF_STORE` (`cosmos` when unset) only changes to go back to Azure SQL Database Basic (a fixed price a day, never pauses). Keep EF Core retry-on-failure for dropped connections.
   - Don't go back to the free offer: its monthly allowance ran out in 5 days (December 2026) and took RFF down.
 - Live updates: Azure SignalR Service Free, Serverless mode (managed Functions have no SignalR bindings).
   - `ILiveUpdates` is the port; `SignalRLiveUpdates` negotiates and broadcasts over REST. Without `ConnectionStrings:SignalR` it's off.

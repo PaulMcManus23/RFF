@@ -1,5 +1,5 @@
 # RFF: build, test and deploy every push to main to Azure
-# (Static Web Apps Free + Azure SQL Basic or Cosmos DB free tier + SignalR Free).
+# (Static Web Apps Free + Cosmos DB free tier + SignalR Free).
 #
 # One-off setup (see docs/deploy.md):
 #  - an Entra app registration with a federated credential for this repo's `production` environment,
@@ -7,8 +7,8 @@
 #  - a GitHub environment `production` holding:
 #      variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, RFF_RESOURCE_GROUP,
 #                 and optionally RFF_STORE
-#      secrets:   RFF_SQL_ADMIN_PASSWORD, RFF_SQL_APP_PASSWORD, RFF_ADMIN_EMAILS,
-#                 and optionally RFF_AGENT_TOKEN_HASHES and RFF_LIVE_UPDATES
+#      secrets:   RFF_ADMIN_EMAILS, and optionally RFF_AGENT_TOKEN_HASHES and RFF_LIVE_UPDATES
+#                 (RFF_SQL_ADMIN_PASSWORD and RFF_SQL_APP_PASSWORD only to go back to SQL)
 
 name: CI
 

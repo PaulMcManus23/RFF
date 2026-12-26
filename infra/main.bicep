@@ -1,9 +1,10 @@
 // RFF in Azure, as cheaply as it goes:
 //  - Static Web Apps Free: the PWA, sign-in, and the API as managed .NET isolated Functions
-//  - Azure SQL Database Basic, the way back from Cosmos DB: a small fixed price a day, and it never pauses. (The free offer's
-//    monthly allowance lasts about 41 hours awake, then it stays paused until the next month.)
 //  - Azure Cosmos DB free tier: 1,000 request units a second and 25 GB, free for good. The league
-//    moved here from SQL on 26 December 2026: see `store`
+//    moved here from Azure SQL on 26 December 2026
+//  - Azure SQL Database Basic, only when `store` isn't cosmos: a small fixed price a day, and it never
+//    pauses. (The free offer's monthly allowance lasts about 41 hours awake, then it stays paused until
+//    the next month.)
 //  - Azure SignalR Service Free (Serverless mode): live updates, such as draft picks
 //  - Application Insights: API requests and errors, capped well inside the free 5 GB a month
 // Deploy to a resource group: az deployment group create -g <rg> -f infra/main.bicep -p infra/main.bicepparam
@@ -22,13 +23,13 @@ param name string = 'rff'
 param sqlAdminLogin string = 'rffadmin'
 
 @secure()
-param sqlAdminPassword string
+param sqlAdminPassword string = ''
 
 @description('The database user the API signs in as: read and write, no schema changes.')
 param sqlAppLogin string = 'rff_app'
 
 @secure()
-param sqlAppPassword string
+param sqlAppPassword string = ''
 
 @description('Sign-ins that are admins in every season (needed to link the first coaches). Kept out of git: pass them from the pipeline.')
 param adminEmails array = []
@@ -39,16 +40,16 @@ param agentTokenHashes array = []
 @description('Live updates through Azure SignalR Service Free. A subscription can have only one Free SignalR Service: set false if yours already has one, and the app polls instead.')
 param liveUpdates bool = true
 
-@description('Where the league is kept. sql: Azure SQL only. copying: makes the Cosmos DB account too, but the API stays on SQL while the data is copied. cosmos: the API uses Cosmos DB, and SQL stays as the way back.')
+@description('Where the league is kept. sql: Azure SQL only. copying: makes the Cosmos DB account too, but the API stays on SQL while the data is copied. cosmos: Cosmos DB only. SQL isn\'t made; one that\'s already there is left alone.')
 @allowed(['sql', 'copying', 'cosmos'])
-param store string = 'sql'
+param store string = 'cosmos'
 
 @description('API requests and errors in Application Insights. False: no monitoring resources.')
 param monitoring bool = true
 
 var suffix = uniqueString(resourceGroup().id)
 
-resource sql 'Microsoft.Sql/servers@2023-08-01' = {
+resource sql 'Microsoft.Sql/servers@2023-08-01' = if (store != 'cosmos') {
   name: '${name}-sql-${suffix}'
   location: location
   properties: {
@@ -219,15 +220,14 @@ resource web 'Microsoft.Web/staticSites@2024-04-01' = {
   resource settings 'config' = {
     name: 'appsettings'
     properties: union(
-      {
-        // Connection Timeout is long because the first call after a quiet spell also starts the API.
-        // The password is double-quoted (inner quotes doubled), so ; ' and " in it can't break the string.
-        ConnectionStrings__Rff: 'Server=tcp:${sql.properties.fullyQualifiedDomainName},1433;Database=${name};User ID=${sqlAppLogin};Password="${replace(sqlAppPassword, '"', '""')}";Encrypt=True;Connection Timeout=60'
+      // One or the other: the API uses the store it has a connection string for.
+      // Connection Timeout is long because the first call after a quiet spell also starts the API.
+      // The password is double-quoted (inner quotes doubled), so ; ' and " in it can't break the string.
+      store != 'cosmos' ? {
+        ConnectionStrings__Rff: 'Server=tcp:${sql!.properties.fullyQualifiedDomainName},1433;Database=${name};User ID=${sqlAppLogin};Password="${replace(sqlAppPassword, '"', '""')}";Encrypt=True;Connection Timeout=60'
+      } : {
+        ConnectionStrings__Cosmos: 'AccountEndpoint=${cosmos!.properties.documentEndpoint};AccountKey=${cosmos!.listKeys().primaryMasterKey};'
       },
-      // The API uses this one when it's there. SQL's stays, so going back is one setting.
-      store == 'cosmos'
-        ? { ConnectionStrings__Cosmos: 'AccountEndpoint=${cosmos!.properties.documentEndpoint};AccountKey=${cosmos!.listKeys().primaryMasterKey};' }
-        : {},
       reduce(range(0, length(adminEmails)), {}, (all, i) => union(all, { 'League__AdminEmails__${i}': adminEmails[i] })),
       reduce(range(0, length(agentTokenHashes)), {}, (all, i) => union(all, { 'League__AgentTokenHashes__${i}': agentTokenHashes[i] })),
       liveUpdates ? { ConnectionStrings__SignalR: live!.listKeys().primaryConnectionString } : {},
@@ -239,6 +239,6 @@ resource web 'Microsoft.Web/staticSites@2024-04-01' = {
 
 output webName string = web.name
 output webUrl string = 'https://${web.properties.defaultHostname}'
-output sqlServer string = sql.properties.fullyQualifiedDomainName
+output sqlServer string = store == 'cosmos' ? '' : sql!.properties.fullyQualifiedDomainName
 output databaseName string = name
 output cosmosName string = store == 'sql' ? '' : cosmos!.name
