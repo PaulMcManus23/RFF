@@ -26,10 +26,21 @@ describe('the page the app opens on', () => {
     await expect.poll(() => result.current).toEqual({ ready: true, to: '/ladder' })
   })
 
+  it('says what it is doing until the seasons arrive', async () => {
+    const gateway = createDemoGateway()
+    const seasons = await gateway.listSeasons()
+    let arrive = () => {}
+    gateway.listSeasons = () => new Promise((resolve) => (arrive = () => resolve(seasons)))
+    const { result } = await renderWithLeague(useHomePage, { gateway })
+    expect(result.current).toMatchObject({ ready: false, opening: { title: 'Opening RFF…' }, error: null })
+    arrive()
+    await expect.poll(() => result.current.ready).toBe(true)
+  })
+
   it("says so when the seasons can't be loaded", async () => {
     const gateway = createDemoGateway()
     gateway.listSeasons = () => Promise.reject(new Error('No connection.'))
     const { result } = await renderWithLeague(useHomePage, { gateway })
-    await expect.poll(() => result.current).toMatchObject({ ready: false, isLoading: false, error: { message: 'No connection.' } })
+    await expect.poll(() => result.current).toMatchObject({ ready: false, error: { message: 'No connection.' } })
   })
 })

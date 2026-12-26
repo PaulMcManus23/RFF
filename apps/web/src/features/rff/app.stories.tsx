@@ -4,6 +4,7 @@ import { screen } from 'storybook/test'
 import { useSlowRequests } from '@/lib/league/slow-requests'
 import { Toaster } from '@/components/ui/sonner'
 import { WakingUpNotice } from '@/components/waking-up-notice'
+import { HomePage } from './home'
 import { LadderPage } from './ladder'
 
 const meta: Meta = { title: 'App', ...pageStories }
@@ -26,6 +27,11 @@ export const PastSeason: Story = {
   name: 'Past season',
   parameters: { path: '/ladder', years: [2024, 2025, 2026], chosen: 2025 },
   render: () => <LadderPage />,
+}
+/** The app opening: it's working out whether to go to the draft or the ladder. */
+export const Opening: Story = {
+  parameters: { path: '/', opening: true },
+  render: () => <HomePage />,
 }
 /** A cold start: the free database is waking up, so the first call is slow. */
 export const WakingUp: Story = {
