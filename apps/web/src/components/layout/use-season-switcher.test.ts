@@ -29,10 +29,41 @@ describe('the season switcher', () => {
     })
   })
 
+  it('steps to the season either side of the one shown', () => {
+    expect(seasonSwitcherView(seasons, 2026, 2026).steps).toEqual({
+      back: { year: 2025, label: '2025', hint: 'Previous season: 2025' },
+      forward: { year: 2027, label: '2027', hint: 'Next season: 2027' },
+    })
+  })
+
+  it('has no step past the oldest or the newest season', () => {
+    expect(seasonSwitcherView(seasons, 2025, 2026).steps).toMatchObject({
+      back: { label: '', hint: 'Previous season' },
+      forward: { year: 2026 },
+    })
+    expect(seasonSwitcherView(seasons, 2027, 2026).steps).toMatchObject({
+      back: { year: 2026 },
+      forward: { label: '', hint: 'Next season' },
+    })
+  })
+
+  it('steps over years the league missed, whatever order the seasons come in', () => {
+    const gappy = [2026, 2020, 2023, 2019].map((year) => ({ year, status: 'complete' as const }))
+    expect(seasonSwitcherView(gappy, 2023, 2026).steps).toMatchObject({
+      back: { year: 2020 },
+      forward: { year: 2026 },
+    })
+  })
+
+  it('has no steps with only one season', () => {
+    expect(seasonSwitcherView([seasons[1]], 2026, 2026).steps).toBeNull()
+  })
+
   it('shows a plain heading until the seasons arrive', () => {
     expect(seasonSwitcherView([], undefined, undefined)).toMatchObject({
       title: 'Season',
       options: [],
+      steps: null,
       away: null,
     })
   })

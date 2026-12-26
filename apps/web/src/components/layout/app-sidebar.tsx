@@ -10,6 +10,7 @@ import { useSeasonRole } from '@/lib/league/season-scope'
 import { visibleNavGroups } from './data/sidebar-data'
 import { NavGroup } from './nav-group'
 import { NavUser } from './nav-user'
+import { SeasonSteps } from './season-steps'
 import { SeasonSwitcher } from './season-switcher'
 
 export function AppSidebar() {
@@ -19,6 +20,7 @@ export function AppSidebar() {
     <Sidebar collapsible={collapsible} variant={variant}>
       <SidebarHeader>
         <SeasonSwitcher />
+        <SeasonSteps />
       </SidebarHeader>
       <SidebarContent>
         {visibleNavGroups(isAdmin).map((props) => (
