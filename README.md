@@ -2,7 +2,7 @@
 
 The app for our AFL fantasy league: ladder, scores, lists, teams, finals, money and history, with
 admin screens for running a season. It's a PWA on Azure Static Web Apps with a C# Functions API and
-an Azure SQL database.
+an Azure Cosmos DB database.
 
 | Folder | What's in it |
 | --- | --- |

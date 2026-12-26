@@ -1,12 +1,12 @@
 # Deploying RFF
 
-Everything but the database runs on free tiers:
+Everything RFF uses runs on free tiers. The old SQL database is still there, and paid for, until it's deleted:
 
 | Piece | Azure service | Cost |
 | --- | --- | --- |
 | Site, sign-in, API | Static Web Apps **Free** (managed .NET 10 isolated Functions) | Free |
-| Database | Azure SQL Database **Basic** (5 DTU, 2 GB), since 26 December 2026 | About A$0.27 a day, used or not |
-| Database, once moved ([below](#moving-to-cosmos-db)) | Azure Cosmos DB **free tier** (1,000 request units a second, 25 GB) | Free |
+| Old database, kept as the way back | Azure SQL Database **Basic** (5 DTU, 2 GB) | About A$0.27 a day, used or not |
+| Database, since 26 December 2026 ([how it moved](#moving-to-cosmos-db)) | Azure Cosmos DB **free tier** (1,000 request units a second, 25 GB) | Free |
 | Live updates (draft picks, scores) | Azure SignalR Service **Free** in Serverless mode (20 connections, 20,000 messages a day) | Free |
 | API requests and errors | Application Insights, 0.1 GB a day cap | Free up to 5 GB a month for each billing account |
 
@@ -111,7 +111,8 @@ dotnet run --project src/Rff.Tools -- restore ~/.rff/league.json --store cosmos
 `restore` reads everything back and says what differs. The file has emails and private notes: `rff`
 won't write it inside the repo. Delete it when you're done.
 
-**3. Switch.** Pick a quiet time. Saving fails from the first line until the last, about 2 minutes:
+**3. Switch.** Pick a quiet time. Saving fails from the first line until the last, about 5 minutes. The first
+line needs `RFF_SQL` to be the SQL admin's:
 
 ```powershell
 dotnet run --project src/Rff.Tools -- app-user --name rff_app --read-only   # needs RFF_SQL_APP_PASSWORD
@@ -122,6 +123,10 @@ az staticwebapp appsettings set -g rff -n <web-app> --setting-names "ConnectionS
 
 Don't push while SQL is read-only: a deploy lets the API write to it again. If the copy says
 anything differs, stop, and run `app-user` without `--read-only`.
+
+Without the admin's password, when nobody is saving: take the backup, `compare` it with both stores,
+switch, then `compare --store sql` again. If SQL is still the same, nothing was saved in between. RFF moved
+this way on 26 December 2026.
 
 **4. Make it stick.** Set `RFF_STORE` to `cosmos` and run the CI workflow.
 

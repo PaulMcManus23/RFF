@@ -1,9 +1,9 @@
 // RFF in Azure, as cheaply as it goes:
 //  - Static Web Apps Free: the PWA, sign-in, and the API as managed .NET isolated Functions
-//  - Azure SQL Database Basic: a small fixed price a day, and it never pauses. (The free offer's
+//  - Azure SQL Database Basic, the way back from Cosmos DB: a small fixed price a day, and it never pauses. (The free offer's
 //    monthly allowance lasts about 41 hours awake, then it stays paused until the next month.)
-//  - Azure Cosmos DB free tier: 1,000 request units a second and 25 GB, free for good. The league is
-//    moving here from SQL in stages: see `store`
+//  - Azure Cosmos DB free tier: 1,000 request units a second and 25 GB, free for good. The league
+//    moved here from SQL on 26 December 2026: see `store`
 //  - Azure SignalR Service Free (Serverless mode): live updates, such as draft picks
 //  - Application Insights: API requests and errors, capped well inside the free 5 GB a month
 // Deploy to a resource group: az deployment group create -g <rg> -f infra/main.bicep -p infra/main.bicepparam
