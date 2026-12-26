@@ -27,12 +27,12 @@ describe('the season being shown', () => {
     await expect.poll(() => result.current.season?.season).toBe(2026)
   })
 
-  it('stays on last season while the next one is being set up', async () => {
+  it("is the next season once the last is complete and it's being set up", async () => {
     const { result } = await renderWithLeague(useShown, {
       years: [2026, 2027],
       season: { season: 2027, status: 'setup' },
     })
-    await expect.poll(() => result.current.scope.year).toBe(2026)
+    await expect.poll(() => result.current.scope.year).toBe(2027)
   })
 })
 

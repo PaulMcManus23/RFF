@@ -12,11 +12,29 @@ describe('the current season', () => {
     ).toBe(2026)
   })
 
-  it('stays on last season while the next is set up or drafted', () => {
+  it.each(['setup', 'drafting'] as const)('moves to the next season in %s once the last is complete', (status) => {
     expect(
       currentSeason([
         { year: 2026, status: 'complete' },
-        { year: 2027, status: 'drafting' },
+        { year: 2027, status },
+      ])
+    ).toBe(2027)
+  })
+
+  it.each(['in-season', 'finals'] as const)('stays on a season in %s while the next is set up', (status) => {
+    expect(
+      currentSeason([
+        { year: 2026, status },
+        { year: 2027, status: 'setup' },
+      ])
+    ).toBe(2026)
+  })
+
+  it('is the last season until the next is started', () => {
+    expect(
+      currentSeason([
+        { year: 2025, status: 'complete' },
+        { year: 2026, status: 'complete' },
       ])
     ).toBe(2026)
   })

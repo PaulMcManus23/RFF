@@ -14,11 +14,14 @@ const underWay: Record<SeasonStatus, boolean> = {
 
 export const isUnderWay = (status: SeasonStatus) => underWay[status]
 
+/** Being played right now. */
+const inPlay = (s: SeasonSummary) => s.status === 'in-season' || s.status === 'finals'
+
 /**
- * The season the app opens on: the newest one being played (or played out). A season still being
- * set up or drafted only becomes the default once it starts, unless it's the only one there is.
+ * The season the app opens on: the one being played, else the newest. So once a season is complete
+ * the next takes over as soon as it's being set up, for coaches to prepare for the draft.
  */
 export function currentSeason(seasons: SeasonSummary[]): number | undefined {
   const newestFirst = [...seasons].sort((a, b) => b.year - a.year)
-  return (newestFirst.find((s) => underWay[s.status]) ?? newestFirst[0])?.year
+  return (newestFirst.find(inPlay) ?? newestFirst[0])?.year
 }
