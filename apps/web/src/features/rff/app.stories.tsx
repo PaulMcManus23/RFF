@@ -37,13 +37,13 @@ export const CheckingTheSignIn: Story = {
 }
 /** The app opening: it's working out whether to go to the draft or the ladder. */
 export const Opening: Story = {
-  parameters: { path: '/', opening: true },
+  parameters: { app: false, path: '/', opening: true },
   render: () => <HomePage />,
 }
 /** A cold start while the app opens: the spinner says so, and there's no toast. */
 export const OpeningSlowly: Story = {
   name: 'Opening, waking up',
-  parameters: { path: '/', opening: true },
+  parameters: { app: false, path: '/', opening: true },
   beforeEach: () => {
     useSlowRequests.setState({ slow: 1 })
     return () => useSlowRequests.setState({ slow: 0 })

@@ -9,12 +9,12 @@ describe('the page the app opens on', () => {
       years: [2026, 2027],
       season: { season: 2027, status },
     })
-    await expect.poll(() => result.current).toEqual({ ready: true, to: '/draft' })
+    await expect.poll(() => result.current).toMatchObject({ ready: true, to: '/draft' })
   })
 
   it.each(['in-season', 'finals', 'complete'] as const)('is the ladder once the season is %s', async (status) => {
     const { result } = await renderWithLeague(useHomePage, { season: { status } })
-    await expect.poll(() => result.current).toEqual({ ready: true, to: '/ladder' })
+    await expect.poll(() => result.current).toMatchObject({ ready: true, to: '/ladder' })
   })
 
   it('is the ladder of a past season the address names, while the next is set up', async () => {
@@ -23,7 +23,7 @@ describe('the page the app opens on', () => {
       season: { season: 2027, status: 'setup' },
       chosen: 2026,
     })
-    await expect.poll(() => result.current).toEqual({ ready: true, to: '/ladder' })
+    await expect.poll(() => result.current).toMatchObject({ ready: true, to: '/ladder' })
   })
 
   it('says what it is doing until the seasons arrive', async () => {

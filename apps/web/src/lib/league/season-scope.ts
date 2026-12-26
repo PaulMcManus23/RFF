@@ -19,6 +19,9 @@ export function useSeasons() {
     queryKey: SEASONS_KEY,
     queryFn: () => gateway.listSeasons(),
     staleTime: Infinity,
+    // After an error only Try again (or coming back to the window) asks again. Otherwise the home
+    // page's error, which brings the menu with it, would ask again itself, and go round for ever.
+    retryOnMount: false,
   })
 }
 
