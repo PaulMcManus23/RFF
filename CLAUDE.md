@@ -159,3 +159,4 @@ Text for the league's WhatsApp chat comes from `lib/rff/share-text.ts` (`*bold*`
     It opens the sign-in page instead when a renewal was tried in the last 5 minutes, or someone signed out (in any tab). `refreshSession` does the same when a provider with `knowsWhenSignedOut` restores nobody.
   - The installed PWA has no browser reload: the header's refresh button and a failed page's Try again use `useRefreshData`.
 - Cold starts: API calls go through `trackedFetch`; one running past `SLOW_AFTER_MS` (10 s) shows the "Waking up RFF…" toast until it settles or someone dismisses it.
+  A page-wide spinner (`LoadingNotice`: opening the app, checking the sign-in) says it itself instead, and the toast stays away.

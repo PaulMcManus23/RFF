@@ -1,7 +1,7 @@
 import { useSeasons, useSeasonYear } from '@/lib/league/season-scope'
 import { isUnderWay } from '@/lib/rff/seasons'
 
-/** Shown until the app knows which page to open. A slow start also gets the "Waking up RFF…" toast. */
+/** Shown until the app knows which page to open. */
 const OPENING = { title: 'Opening RFF…', message: 'Checking where the season is up to.' }
 
 /**

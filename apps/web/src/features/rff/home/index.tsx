@@ -1,5 +1,5 @@
 import { Navigate } from '@tanstack/react-router'
-import { LoadingNotice } from '../components/loading-notice'
+import { LoadingNotice } from '@/components/loading-notice'
 import { PageShell } from '../components/page-shell'
 import { useHomePage } from './use-home-page'
 

@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
 import { authProvider } from '@/lib/auth'
 import { SignedInLayout } from '@/components/layout/signed-in-layout'
+import { CheckingSignIn } from '@/features/auth/checking-sign-in'
 
 declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
@@ -42,6 +43,11 @@ export const Route = createFileRoute('/_authenticated')({
       throw redirect({ to: '/sign-in', search: { redirect: location.href } })
     }
   },
+  // Asking the provider who's signed in can take a while (the database may be asleep). A saved
+  // session needs no asking, so it waits a moment before showing, and never holds up the page.
+  pendingComponent: CheckingSignIn,
+  pendingMs: 200,
+  pendingMinMs: 0,
   component: function SignedIn() {
     const fullScreen = useMatches({
       select: (matches) => matches.some((m) => m.staticData.fullScreen),
