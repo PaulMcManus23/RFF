@@ -21,7 +21,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
     An admin can undo the last pick, or reset the draft (`resetDraft`): every list and named team cleared, back to setup, refused once a round has a score. It also closes an open draft with no picks (all undone).
   - The draft's spectator view (`/draft/spectate`) is for sharing in a meeting: its hook reads nothing about the signed-in person. `staticData.fullScreen` on a route drops the sidebar and header.
   - The draft's personal view is private to a coach and starts off on every visit. Never put any of it in the season, the activity log or the spectator view.
-    The wish list (`wish-list.ts`, C# `Jottings.cs`, table `DraftJottings`) has each player's note and the positions they could fill (toggle buttons, `PlayerJotting`). The API keeps it for the coach alone (`IJottings`), so it's on all their devices.
+    The wish list (`wish-list.ts`, C# `Jottings.cs`) has each player's note and the positions they could fill (toggle buttons, `PlayerJotting`). The API keeps it for the coach alone (`IJottings`), so it's on all their devices.
     `useJottings` shows a change at once and saves it soon after, as only the fields that changed: two devices can change the same player. `withLocalWishLists` brings over lists kept in a browser before that.
     Notes and positions are kept by player, so they follow them to My players, which counts them (`position-cover.ts`). The wish list also has S for a smokie, which My players leaves out.
     Filtering the wish list (`matchesFilter`): any of the positions chosen, and only smokies among them when S is on.
@@ -82,14 +82,14 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 - **Claiming a coach** (`coach-claims.ts`, C# `CoachClaims.cs`): someone signed in without a coach picks their name on `/claim` (`features/auth/claim`), which links their sign-in and lets them in.
   - Anyone with a Microsoft account can do it (the league's choice, for easy joining), so a claim must never reach an admin: `unclaimedCoaches` leaves out anyone who's an admin, or has a sign-in, in any season.
   - `GET /api/unclaimed-coaches` and the claim are the only calls that work without being in the league. Never add more to what they show.
-  - An admin can link, change or reset a sign-in (Admin, Coaches). A reset (`resetSignIn`) is the only thing that clears a person's email: in SQL, saving a coach without one otherwise keeps it.
+  - An admin can link, change or reset a sign-in (Admin, Coaches). A reset (`resetSignIn`) is the only thing that clears a person's email: saving a coach without one otherwise keeps it.
   - A provider's `restore` throws `NotLinkedError` for someone without a coach. `refreshSession` then drops the saved session and opens `/claim`, so a reset person isn't stuck on errors.
     Claiming (`useClaimCoach`) also forgets every refused query: the list of seasons doesn't ask again by itself after an error (`retryOnMount: false`).
 - **AFL player ids** (`aflId` on the season's pool, `PoolPlayer`): the number in an afl.com.au profile's address. Only the pool has it; `profileUrls(season)` (`afl-profile.ts`) looks a player up by name and club, and `PlayerName` shows the link.
   - Admin, AFL players, "Fetch from the AFL" gets them: `IAflSquads` (`AflSquads` in `Rff.Api`) reads the feed behind afl.com.au. The feed is undocumented and refuses other sites' browsers, so only the API calls it; pasting a list must keep working. It refuses incomplete lists, since an import replaces the pool.
   - An import (`matchPool`, C# `AflImport.Match`) matches by name and club, then AFL id, then trade, then spelling (Cam, Cameron). The league's spelling always stays: lists and teams go by it.
   - Made-up seasons use made-up ids from 90,000,000.
-- **Player stats** (`PlayerStatsService`, tables `StatRounds` and `PlayerGames`): what every AFL player did each AFL round, named or not. They belong to the AFL's year, not a league season, and loading them never changes scores.
+- **Player stats** (`PlayerStatsService`): what every AFL player did each AFL round, named or not. They belong to the AFL's year, not a league season, and loading them never changes scores.
   - Admin, AFL players, "Player stats" loads them, one round a request (a season would outlast a request). Loading a round again replaces it, since the AFL corrects stats. Whoever may enter scores may load them.
   - `AflStats` (`Rff.Api`) reads finished home and away matches only, through `AflFeed`. The AFL's finals are never kept: the league doesn't need them.
   - A club can play twice in a round (Gold Coast and Essendon, 2025's round 24), so a player's games are kept by match. Match players to the pool on `aflId`, not name: the spellings differ.
@@ -117,23 +117,20 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 ### C# layers (`api/src`)
 
 - `Rff.Application`: `LeagueService` is the API's one entry point. `LeagueAccess` says who may run which command. `ISeasonStore` is the storage port.
-- Storage is Cosmos DB (`Rff.Cosmos`) since 26 December 2026. The SQL database is gone, but its code (`Rff.Data`) is still the way back: `docs/deploy.md`, Moving to Cosmos DB. Until that code goes, change both and test both.
-  - `LeagueStorage` picks one by its connection string, and refuses to start with neither. `League:InMemory` is for offline use only.
+- Storage is Cosmos DB (`Rff.Cosmos`).
+  - `LeagueStorage` sets it up from its connection string, and refuses to start without one. `League:InMemory` is for offline use only.
   - `HeadsAsync` reads every season's status and coaches cheaply. Use it, not every season in full, for anything asked often.
-  - `ILeagueBackups` copies a whole store out and in. Something new to store goes in `LeagueBackup` too, or a move loses it.
+  - `ILeagueBackups` copies the whole league out and in. Something new to store goes in `LeagueBackup` too, or a restore loses it.
 - `Rff.Cosmos`: one container, partition key `/pk` (`Items.cs`). Everything saved together shares a partition, since a transaction covers only one.
   - A season is a small item every save rewrites, plus `rounds`, `lists`, `players` and `log` items, written only when replaced.
   - A season's version is its etag and the `people` item's: sign-ins are shared by every season, so a save that changes coaches fails if either has changed.
+  - A save rewrites only the parts a command replaced (reference equality), so commands must keep untouched parts as the same objects.
   - Change an item only through `ChangeAsync` or a batch with `IfStill`. A plain upsert can overwrite someone.
   - Only `/pk` and `/type` are indexed, in both `CosmosServices.cs` and `main.bicep`. The emulator doesn't measure request units: check new queries on the real account.
-- `Rff.Data`: `SqlSeasonStore` (EF Core, Azure SQL). One table per part of a season.
-  - A save rewrites only the parts a command replaced (reference equality), so commands must keep untouched parts as the same objects.
-  - The season row's rowversion is the season's version; a stale save throws `ConflictException`.
-  - Schema changes: `dotnet ef migrations add <Name> --project src/Rff.Data --output-dir Migrations` (tool in `dotnet-tools.json`).
 - `Rff.Api`: Functions (.NET isolated) for Static Web Apps. Endpoints stay thin: read the caller (`ISignIn`), bind the body to a domain command, call `LeagueService`.
   - `ApiResults.BodyAsync` reads bodies strictly: a missing or null required field is a 400. Give a nullable constructor parameter a `= null` default, since the API leaves nulls out of what it sends and the web app may send them back that way.
 - `Rff.Import`: reads a season workbook (`WorkbookImport.Read`). Layout positions live there.
-- `Rff.Tools` (`rff`): `import-workbook`, `migrate`, `load`, `app-user`, `backup`, `restore`, `compare`, `agent-token`. Connection strings come from `RFF_SQL` and `RFF_COSMOS`.
+- `Rff.Tools` (`rff`): `import-workbook`, `load`, `backup`, `restore`, `compare`, `cosmos-setup`, `agent-token`. The connection string comes from `RFF_COSMOS`.
   - A backup has emails and private notes. `rff` won't write one inside the repo; keep it that way.
 - `Rff.Mcp` (`rff-mcp`): a stdio MCP server for Claude that calls the API's `agent/*` routes with an agent token (`docs/claude.md`).
   - Agent routes sign in with `AgentTokenSignIn` (hashes in `League:AgentTokenHashes`); an agent is an admin that never sees emails.
@@ -158,8 +155,7 @@ Text for the league's WhatsApp chat comes from `lib/rff/share-text.ts` (`*bold*`
 - C#: from `api`, run `dotnet format --verify-no-changes` and `dotnet test`. Warnings are errors.
   - Set `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `TESTINGPLATFORM_TELEMETRY_OPTOUT=1`.
   - `WorkbookReplayTests` replays each exported season against the workbook's own figures. It skips when the export isn't there (CI, and anyone without the data). Point `RFF_DATA_DIR` elsewhere if needed.
-  - `Rff.Data.Tests` run against a real SQL Server named by `RFF_SQL_TESTS` (a connection string without a database). They skip when it isn't set. Each test class makes and drops its own database.
-  - `Rff.Cosmos.Tests` do the same on the Cosmos DB emulator named by `RFF_COSMOS_TESTS` (`./dev.ps1 -Cosmos` starts it).
+  - `Rff.Cosmos.Tests` run on the Cosmos DB emulator named by `RFF_COSMOS_TESTS` (`./dev.ps1 -Cosmos` starts it). They skip when it isn't set. Each test class makes and drops its own database.
   - Importer tests build a made-up workbook in code (`TestWorkbook.cs`). Never commit a real workbook.
 - Each new page or dialog gets a story in its page's own file (`features/rff/scores/scores.stories.tsx`), with `...pageStories` in its meta.
   - Titles are folders that follow the app's menu (`Season/Enter scores`, `Admin/Coaches`). A new folder or page goes in `storySorts` in `.storybook/main.ts` too.
@@ -169,16 +165,15 @@ Text for the league's WhatsApp chat comes from `lib/rff/share-text.ts` (`*bold*`
 ## Platform
 
 - Hosting: Azure Static Web Apps Free, with managed C# .NET isolated Functions.
-- Who opens the app: `IVisitLog` (`SqlVisitLog`, table `Visitors`), noted when the app asks `/api/me`; admins see it on the Coaches page.
+- Who opens the app: `IVisitLog` (`CosmosVisitLog`), noted when the app asks `/api/me`; admins see it on the Coaches page.
 - Errors and slow requests: Application Insights, through the Functions host (daily cap in `infra/main.bicep`). Never log an email or a coach's name.
-- Database: Cosmos DB free tier. `RFF_STORE` (`cosmos` when unset) only changes to go back to Azure SQL Database Basic (a fixed price a day, never pauses). Keep EF Core retry-on-failure for dropped connections.
-  - Don't go back to the free offer: its monthly allowance ran out in 5 days (December 2026) and took RFF down.
+- Database: Cosmos DB free tier. Don't move to Azure SQL's free offer: its monthly allowance ran out in 5 days (December 2026) and took RFF down.
 - Live updates: Azure SignalR Service Free, Serverless mode (managed Functions have no SignalR bindings).
   - `ILiveUpdates` is the port; `SignalRLiveUpdates` negotiates and broadcasts over REST. Without `ConnectionStrings:SignalR` it's off.
   - The only message is `seasonChanged(year)`; apps refetch that season (`useLiveUpdates`). Never push season data over SignalR.
   - Live updates are best effort: a page that must stay current (the draft) passes `pollWhenNotLive` to `useSeason`.
 - No Aspire.
-  - Local dev: `dev.ps1` (SQL Server in Docker, SWA CLI, Functions Core Tools). `./dev.ps1 -Check` runs what CI runs.
+  - Local dev: `dev.ps1` (the Cosmos DB emulator in Docker, SWA CLI, Functions Core Tools). `./dev.ps1 -Check` runs what CI runs.
   - Production infra: `infra/main.bicep`, deployed by `infra/deploy.ps1`. Check it with `bicep build infra/main.bicep` (no warnings).
   - Deploying is documented in `docs/deploy.md`. Keep it in step with the pipeline and the Bicep.
 - Scripts are PowerShell. CI and deploys run in GitHub Actions (`.github/workflows/ci.yml`), not Azure DevOps.

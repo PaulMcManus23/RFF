@@ -2,8 +2,7 @@
   "version": "2.0",
   "logging": {
     "logLevel": {
-      "default": "Information",
-      "Microsoft.EntityFrameworkCore.Database.Command": "Warning"
+      "default": "Information"
     }
   },
   "extensions": {

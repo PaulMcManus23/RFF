@@ -5,7 +5,7 @@ using static Rff.Domain.Tests.TestSeason;
 namespace Rff.Domain.Tests;
 
 /// <summary>
-/// The SQL store rewrites only the parts of a season a command replaced (reference equality), so
+/// The Cosmos DB store rewrites only the parts of a season a command replaced (reference equality), so
 /// the everyday commands must hand back untouched parts as the very same objects.
 /// </summary>
 public class UntouchedPartsTests

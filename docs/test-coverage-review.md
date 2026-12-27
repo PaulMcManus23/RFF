@@ -2,6 +2,8 @@
 
 December 2026. This review covers both halves of RFF, the web app (`apps/web`) and the API (`api`). It looks for the tests most likely to catch a real bug in scoring, the ladder, finals, money, the draft, lockouts, list changes, access, saving to SQL and keeping the web and C# rules in step. Coverage numbers come first, but they aren't the goal.
 
+RFF moved from SQL to Cosmos DB after this review, and the SQL store (`Rff.Data`) has gone. What's said about SQL below is as it was then. `Rff.Cosmos.Tests` now covers storage, on the emulator CI starts, and `CosmosSeasonStore` relies on the same contract that `UntouchedPartsTests` checks.
+
 ## Summary
 
 The domain rules are well tested on both sides: lines are 97–98% covered. The gaps are elsewhere:

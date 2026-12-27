@@ -49,7 +49,7 @@ public sealed class InMemorySeasonStore : ISeasonStore
         return Task.FromResult(saved);
     }
 
-    /// <summary>A sign-in is the person's, as in SQL: linking or resetting it in one season does so in all of them.</summary>
+    /// <summary>A sign-in is the person's, as in Cosmos DB: linking or resetting it in one season does so in all of them.</summary>
     private void ShareSignIns(Season before, Season updated)
     {
         foreach (var coach in updated.Coaches.Where(c => before.Coaches.Any(b => b.PersonId == c.PersonId && b.Email != c.Email)))

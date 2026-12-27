@@ -4,12 +4,10 @@
 
 .EXAMPLE
   ./dev.ps1 -Setup     # once: install packages and tools, create api/src/Rff.Api/local.settings.json
-  ./dev.ps1 -Sql       # start a local SQL Server in Docker (made on first run)
   ./dev.ps1 -Cosmos    # start a local Cosmos DB emulator in Docker (made on first run)
-  ./dev.ps1 -Seed      # import the workbooks in apps/web/public/data and store them in local SQL
+  ./dev.ps1 -Seed      # import the workbooks in apps/web/public/data and store them in the local emulator
   ./dev.ps1            # the site and API together at http://localhost:4280 (SWA CLI + Functions)
-  ./dev.ps1 -Store cosmos          # the same, on the Cosmos DB emulator (-Seed -Store cosmos fills it)
-  ./dev.ps1 -Preview   # the web app alone, in memory on the exported seasons (no API, no SQL)
+  ./dev.ps1 -Preview   # the web app alone, in memory on the exported seasons (no API, no database)
   ./dev.ps1 -Check     # every check the pipeline runs
   ./dev.ps1 -Mcp       # install rff-mcp (Claude's tools for the league) and print the Claude config
   ./dev.ps1 -Mcp -ApiUrl https://<site>.azurestaticapps.net   # the same, for the live site
@@ -17,14 +15,12 @@
 .NOTES
   Needs Node 22 (with corepack), the .NET 10 SDK and Docker. Running the API also needs Azure
   Functions Core Tools v4 (`func`). League data (workbooks, exports, people.json) stays in
-  apps/web/public/data, which git ignores. The local SQL password is made once and kept in
-  ~/.rff/sql-password, outside the repo. The local API token for rff-mcp is kept in
-  ~/.rff/agent-token.json; the live site's token is yours to keep (see docs/claude.md).
+  apps/web/public/data, which git ignores. The local API token for rff-mcp is kept in
+  ~/.rff/agent-token.json, outside the repo; the live site's token is yours to keep (see docs/claude.md).
 #>
 [CmdletBinding(DefaultParameterSetName = 'Run')]
 param(
     [Parameter(ParameterSetName = 'Setup')] [switch] $Setup,
-    [Parameter(ParameterSetName = 'Sql')] [switch] $Sql,
     [Parameter(ParameterSetName = 'Cosmos')] [switch] $Cosmos,
     [Parameter(ParameterSetName = 'Seed', Mandatory)] [switch] $Seed,
     [Parameter(ParameterSetName = 'Preview')] [switch] $Preview,
@@ -37,14 +33,7 @@ param(
     # The sign-in that is admin when you run the API locally. Type it into the SWA sign-in emulator.
     [Parameter(ParameterSetName = 'Run')] [string] $AdminEmail = 'admin@localhost',
 
-    # Where the league is kept when you run the site or seed it.
-    [Parameter(ParameterSetName = 'Run')] [Parameter(ParameterSetName = 'Seed')]
-    [ValidateSet('sql', 'cosmos')] [string] $Store = 'sql',
-
-    [string] $CosmosContainer = 'rff-cosmos',
-    [string] $SqlContainer = 'rff-sql',
-    [int] $SqlPort = 14333,
-    [string] $Database = 'Rff'
+    [string] $CosmosContainer = 'rff-cosmos'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -66,27 +55,6 @@ function Require([string] $command, [string] $hint) {
 
 $rffHome = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.rff'
 
-function SqlPassword {
-    $file = Join-Path $rffHome 'sql-password'
-    if (-not (Test-Path $file)) {
-        New-Item -ItemType Directory -Force $rffHome | Out-Null
-        $bytes = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(18)
-        # SQL Server wants upper, lower, digits and a symbol.
-        "Rff-$([Convert]::ToBase64String($bytes).Replace('/', 'x').Replace('+', 'y'))-1a" | Set-Content -NoNewline $file
-    }
-    (Get-Content -Raw $file).Trim()
-}
-
-function SqlServer([string] $database) {
-    $builder = [System.Data.Common.DbConnectionStringBuilder]::new()
-    $builder['Server'] = "localhost,$SqlPort"
-    if ($database) { $builder['Database'] = $database }
-    $builder['User Id'] = 'sa'
-    $builder['Password'] = SqlPassword
-    $builder['TrustServerCertificate'] = 'true'
-    $builder.ConnectionString
-}
-
 function Rff {
     dotnet run --project (Join-Path $api 'src/Rff.Tools') -- @args
 }
@@ -99,29 +67,6 @@ function LocalAgentToken {
         Rff agent-token --json | Where-Object { $_ -like '{*' } | Select-Object -Last 1 | Set-Content -NoNewline $file
     }
     Get-Content -Raw $file | ConvertFrom-Json
-}
-
-function StartSql {
-    Require docker 'Install Docker Desktop (or Docker Engine) and start it.'
-    $state = docker ps -a --filter "name=^$SqlContainer$" --format '{{.State}}'
-    if (-not $state) {
-        Write-Host "Creating SQL Server container $SqlContainer on port $SqlPort..."
-        docker run -d --name $SqlContainer -p "${SqlPort}:1433" `
-            -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=$(SqlPassword)" `
-            mcr.microsoft.com/mssql/server:2022-latest | Out-Null
-    }
-    elseif ($state -ne 'running') {
-        docker start $SqlContainer | Out-Null
-    }
-
-    Write-Host 'Waiting for SQL Server...'
-    for ($i = 0; $i -lt 60; $i++) {
-        $ready = docker logs $SqlContainer 2>&1 | Select-String -Quiet 'Recovery is complete'
-        if ($ready) { break }
-        Start-Sleep -Seconds 2
-    }
-    if (-not $ready) { throw "SQL Server didn't start. See: docker logs $SqlContainer" }
-    Write-Host "SQL Server is up on localhost,$SqlPort."
 }
 
 # The emulator's own address and key, the same for everyone.
@@ -146,19 +91,7 @@ function StartCosmos {
     try { Rff cosmos-setup } finally { Remove-Item Env:RFF_COSMOS }
 }
 
-# Seasons are loaded into SQL, then copied: a store takes a whole league at once.
-function CopySqlToCosmos {
-    $copy = Join-Path $rffHome 'local-copy.json'
-    $env:RFF_SQL = SqlServer $Database
-    $env:RFF_COSMOS = $cosmosEmulator
-    try {
-        Rff backup $copy --store sql
-        Rff restore $copy --store cosmos --replace
-    }
-    finally { Remove-Item Env:RFF_SQL, Env:RFF_COSMOS; Remove-Item $copy -ErrorAction SilentlyContinue }
-}
-
-function SeedSql {
+function SeedCosmos {
     $people = Join-Path $data 'people.json'
     $workbooks = Get-ChildItem $data -Filter 'RFF_*.xlsx' -ErrorAction SilentlyContinue
     foreach ($book in $workbooks) {
@@ -172,12 +105,8 @@ function SeedSql {
         Where-Object { $_.Name -notlike '*.expected.json' }
     if (-not $seasons) { throw "No workbooks (RFF_<year>.xlsx) or season exports in $data." }
 
-    $env:RFF_SQL = SqlServer $Database
-    try {
-        Rff migrate
-        Rff load @($seasons.FullName) --replace
-    }
-    finally { Remove-Item Env:RFF_SQL }
+    $env:RFF_COSMOS = $cosmosEmulator
+    try { Rff load @($seasons.FullName) --replace } finally { Remove-Item Env:RFF_COSMOS }
 }
 
 switch ($PSCmdlet.ParameterSetName) {
@@ -185,7 +114,7 @@ switch ($PSCmdlet.ParameterSetName) {
         Push-Location $web
         try { corepack enable; pnpm install } finally { Pop-Location }
         Push-Location $api
-        try { dotnet tool restore; dotnet restore } finally { Pop-Location }
+        try { dotnet restore } finally { Pop-Location }
         $settings = Join-Path $functions 'local.settings.json'
         if (-not (Test-Path $settings)) {
             Copy-Item (Join-Path $functions 'local.settings.sample.json') $settings
@@ -195,12 +124,10 @@ switch ($PSCmdlet.ParameterSetName) {
             Write-Host 'To run the API, also install Azure Functions Core Tools v4: https://aka.ms/func-core-tools'
         }
     }
-    'Sql' { StartSql }
     'Cosmos' { StartCosmos }
     'Seed' {
-        StartSql
-        SeedSql
-        if ($Store -eq 'cosmos') { StartCosmos; CopySqlToCosmos }
+        StartCosmos
+        SeedCosmos
     }
     'Preview' {
         Push-Location $web
@@ -218,14 +145,13 @@ switch ($PSCmdlet.ParameterSetName) {
         Push-Location $api
         try {
             dotnet format --verify-no-changes
-            # The storage tests run when the local SQL Server or Cosmos DB emulator is up, and skip otherwise.
+            # The storage tests run when the local Cosmos DB emulator is up, and skip otherwise.
             $running = if (Get-Command docker -ErrorAction SilentlyContinue) { @(docker ps --format '{{.Names}}') }
-            if ($running -contains $SqlContainer) { $env:RFF_SQL_TESTS = SqlServer '' }
             if ($running -contains $CosmosContainer) { $env:RFF_COSMOS_TESTS = $cosmosEmulator }
             dotnet test
         }
         finally {
-            Remove-Item Env:RFF_SQL_TESTS, Env:RFF_COSMOS_TESTS -ErrorAction SilentlyContinue
+            Remove-Item Env:RFF_COSMOS_TESTS -ErrorAction SilentlyContinue
             Pop-Location
         }
     }
@@ -249,13 +175,12 @@ switch ($PSCmdlet.ParameterSetName) {
     }
     'Run' {
         Require func 'Install Azure Functions Core Tools v4: https://aka.ms/func-core-tools'
-        if ($Store -eq 'cosmos') { StartCosmos } else { StartSql }
+        StartCosmos
         $settings = Join-Path $functions 'local.settings.json'
         if (-not (Test-Path $settings)) { Copy-Item (Join-Path $functions 'local.settings.sample.json') $settings }
 
         # The Functions host passes these on to the API (they override local.settings.json).
-        if ($Store -eq 'cosmos') { $env:ConnectionStrings__Cosmos = $cosmosEmulator }
-        else { $env:ConnectionStrings__Rff = SqlServer $Database }
+        $env:ConnectionStrings__Cosmos = $cosmosEmulator
         $env:League__AdminEmails__0 = $AdminEmail
         $env:League__AgentTokenHashes__0 = (LocalAgentToken).hash
         Write-Host "Open http://localhost:4280 and sign in as $AdminEmail in the sign-in emulator to be admin."
@@ -266,7 +191,7 @@ switch ($PSCmdlet.ParameterSetName) {
                 --api-location $functions
         }
         finally {
-            Remove-Item Env:ConnectionStrings__Rff, Env:ConnectionStrings__Cosmos, Env:League__AdminEmails__0, Env:League__AgentTokenHashes__0 -ErrorAction SilentlyContinue
+            Remove-Item Env:ConnectionStrings__Cosmos, Env:League__AdminEmails__0, Env:League__AgentTokenHashes__0 -ErrorAction SilentlyContinue
             Pop-Location
         }
     }

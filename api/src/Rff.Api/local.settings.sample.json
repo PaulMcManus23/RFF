@@ -6,7 +6,6 @@
     "League__AdminEmails__0": "you@example.com"
   },
   "ConnectionStrings": {
-    "Rff": "",
     "SignalR": ""
   }
 }
