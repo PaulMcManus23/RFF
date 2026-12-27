@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   RouterProvider,
   createMemoryHistory,
-  createRootRoute,
+  createRootRoute, createRoute,
   createRouter,
 } from '@tanstack/react-router'
 import { DirectionProvider } from '@/context/direction-provider'
@@ -62,10 +62,13 @@ const withApp: Decorator = (Story, ctx) => {
       )}
     </ChosenSeasonProvider>
   )
+  const address: string = ctx.parameters.path ?? '/'
   const root = createRootRoute({ component: () => content })
+  // The story's own address is a page, so a link that changes only the search stays on it, as in the app.
+  const page = createRoute({ getParentRoute: () => root, path: address.split('?')[0] })
   const router = createRouter({
-    routeTree: root,
-    history: createMemoryHistory({ initialEntries: [ctx.parameters.path ?? '/'] }),
+    routeTree: root.addChildren([page]),
+    history: createMemoryHistory({ initialEntries: [address] }),
   })
   return (
     <QueryClientProvider client={qc}>

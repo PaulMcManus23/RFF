@@ -1,5 +1,7 @@
 using Rff.Domain.Commands;
+using Rff.Domain.Fixtures;
 using Rff.Domain.Lists;
+using Rff.Domain.Players;
 
 namespace Rff.Domain.Lineups;
 
@@ -72,7 +74,8 @@ public static class LineupRules
     }
 
     /// <summary>
-    /// The coach's last named team, with scores cleared and anyone no longer on their list left blank.
+    /// The coach's last named team, with scores cleared and anyone no longer on their list left blank. Players
+    /// with an AFL bye stay in it: they just don't play that round, and are back for the next.
     /// </summary>
     public static DefaultTeam DefaultLineup(Season season, int round, string coachId)
     {
@@ -181,6 +184,11 @@ public sealed record SubmitLineup(int Round, string CoachId, IReadOnlyList<PoolP
             if (!eligible.Contains(key))
             {
                 throw new CommandException($"{pick.Player} isn't on your list for {name}.");
+            }
+
+            if (AflByes.HasBye(season, round, pick.Club))
+            {
+                throw new CommandException($"{pick.Player} can't play in {name}: {AflImport.Clubs.GetValueOrDefault(pick.Club!, pick.Club!)} have a bye.");
             }
 
             return seen.Add(key) ? new Slot(pos, pick.Player, pick.Club, null) : throw new CommandException($"{pick.Player} is named twice.");

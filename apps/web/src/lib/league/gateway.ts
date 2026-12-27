@@ -87,6 +87,8 @@ export interface LeagueGateway {
   scheduleFinals(year: number, name?: string): Promise<Season>
   /** Sets rounds' AFL round and lockout time (the AFL round's first bounce). */
   setLockouts(year: number, lockouts: Lockout[]): Promise<Season>
+  /** Fetches which AFL clubs have a bye in each round, and saves them to the season. */
+  loadAflByes(year: number): Promise<Season>
   updateCoach(year: number, coachId: string, patch: CoachPatch): Promise<Season>
   /** Takes a coach's sign-in off them, in every season, so the coach can be claimed again. */
   resetSignIn(year: number, coachId: string): Promise<Season>

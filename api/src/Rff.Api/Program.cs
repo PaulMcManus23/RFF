@@ -17,6 +17,7 @@ builder.Services.AddSingleton<LeagueService>();
 builder.Services.AddSingleton(new AflFeed(new HttpClient { Timeout = TimeSpan.FromSeconds(20) }));
 builder.Services.AddSingleton<IAflSquads, AflSquads>();
 builder.Services.AddSingleton<IAflStats, AflStats>();
+builder.Services.AddSingleton<IAflFixture, AflFixture>();
 builder.Services.AddSingleton<PlayerStatsService>();
 
 // Live updates through Azure SignalR Service (Serverless mode). Without it, apps poll.

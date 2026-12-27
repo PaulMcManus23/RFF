@@ -1,7 +1,8 @@
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultLineup, isNamed, lineupOf } from '@/lib/rff/lineup-rules'
-import { demoSeason } from '@/test-fixtures/demo-season'
+import { hasBye } from '@/lib/rff/afl-rounds'
+import { createDemoGateway, demoMidSeason, demoSeason } from '@/test-fixtures/demo-season'
 import { useAuthStore } from '@/stores/auth-store'
 import { renderWithLeague } from '@/test-utils/league'
 import { useMyTeam, type MyTeamVm } from './use-my-team'
@@ -157,10 +158,140 @@ describe('useMyTeam', () => {
     expect(rows[0].rule).toBe('6 per goal, 1 per behind')
   })
 
-  it('gives a coach no choice of coach or round', async () => {
+  it('gives a coach no choice of coach, or of round when only one is open', async () => {
     const { result } = await renderWithLeague(() => useMyTeam())
     await expect.poll(() => result.current.ready).toBe(true)
     expect(open(result.current)).toMatchObject({ coachPicker: null, roundPicker: null })
+  })
+
+  describe('with rounds to come', () => {
+    const season = demoMidSeason()
+    const at = async (address: string, s = season) => {
+      const rendered = await renderWithLeague(() => useMyTeam(), { address, season: s })
+      await expect.poll(() => rendered.result.current.ready).toBe(true)
+      const vm = () => open(rendered.result.current)
+      const starters = () => vm().starters.rows.flatMap((r) => r.slots)
+      const fill = async () => {
+        for (const i of starters().keys())
+          if (!starters()[i].value) await rendered.act(() => starters()[i].onChange(starters()[i].options.find((o) => !o.disabled)!.value))
+      }
+      return { ...rendered, vm, starters, fill, round: () => vm().description.split(',')[0] }
+    }
+
+    it('steps a coach through every open round', async () => {
+      const { vm, act, round } = await at('/my-team')
+      expect(vm().coachPicker).toBeNull()
+      expect(vm().roundPicker!.options.map((o) => o.value)).toEqual(['12', '13', '14', '15', '16', '17', '18', '19', '20', '21'])
+      expect(vm().roundPicker!.previous).toBeNull()
+
+      await act(() => vm().roundPicker!.next!())
+      await expect.poll(round).toBe('Round 13')
+      expect(vm().status).toMatch(/^Your team for Round 13 is in/)
+      await act(() => vm().roundPicker!.previous!())
+      await expect.poll(round).toBe('Round 12')
+      await act(() => vm().roundPicker!.onChange('21'))
+      await expect.poll(round).toBe('Round 21')
+      expect(vm().roundPicker!.next).toBeNull()
+      // Round 13's team is the last one named, so it's what plays.
+      expect(vm().status).toMatch(/your Round 13 team plays/)
+    })
+
+    it('says which rounds are named and how many players have a bye', async () => {
+      const { vm } = await at('/my-team')
+      const notes = Object.fromEntries(vm().roundPicker!.options.map((o) => [o.value, o.note]))
+      const off = (n: number) => season.lists.alex.filter((p) => !p.delisted && hasBye(season, season.rounds.find((r) => r.round === n)!, p.club)).length
+      expect(off(12)).toBeGreaterThan(0)
+      expect(notes['12']).toBe(`${off(12)} on a bye`)
+      expect(notes['13']).toBe(['named', off(13) ? `${off(13)} on a bye` : null].filter(Boolean).join(' · '))
+      expect(notes['14']).toBe('')
+    })
+
+    it('leaves out players with a bye, and says so', async () => {
+      const { vm, starters, fill } = await at('/my-team')
+      expect(vm().byes).toBe('AFL byes: Adelaide, Collingwood, Geelong and Sydney.')
+      const clubs = ['ADE', 'COL', 'GEE', 'SYD']
+      const slots = () => [...starters(), ...vm().emergencies.slots]
+      for (const slot of slots()) {
+        for (const o of slot.options) if (clubs.includes(o.club)) expect(o).toMatchObject({ bye: true, disabled: true })
+        // They come last.
+        expect(slot.options.map((o) => o.bye)).toEqual(slot.options.map((o) => o.bye).sort())
+      }
+      const last = lineupOf(season.rounds.find((r) => r.round === 11)!, 'alex')!
+      const i = starters().findIndex((_, n) => clubs.includes(last[n].club!))
+      expect(starters()[i]).toMatchObject({ value: '', placeholder: `${last[i].player} has a bye`, picked: null })
+      expect(vm().status).toMatch(new RegExp(`${last[i].player}.* bye, so (that spot is|those spots are) open\\.$`))
+
+      await fill()
+      expect(vm().canSave).toBe(true)
+    })
+
+    it('asks about unsaved picks before going to another round', async () => {
+      const { vm, act, starters, fill, round, gateway } = await at('/my-team?round=14')
+      const [first] = starters()
+      await act(() => first.onChange(''))
+      await act(() => vm().roundPicker!.next!())
+      await expect.poll(() => vm().unsaved.open).toBe(true)
+      expect(vm().unsaved).toMatchObject({ title: 'Save your team for Round 14?', canSave: false })
+
+      await act(() => vm().unsaved.stay())
+      await expect.poll(() => vm().unsaved.open).toBe(false)
+      expect([round(), starters()[0].value]).toEqual(['Round 14', ''])
+
+      await fill()
+      await act(() => vm().roundPicker!.next!())
+      await expect.poll(() => vm().unsaved.canSave).toBe(true)
+      await act(() => vm().unsaved.save())
+      await expect.poll(round).toBe('Round 15')
+      expect(vm().unsaved.open).toBe(false)
+      const saved = (await gateway.getSeason(2026)).rounds.find((r) => r.round === 14)!
+      expect(isNamed(lineupOf(saved, 'alex'))).toBe(true)
+    })
+
+    it('drops unsaved picks when told to', async () => {
+      const { vm, act, starters, round, gateway } = await at('/my-team?round=14')
+      const before = starters()[0].value
+      await act(() => starters()[0].onChange(''))
+      await act(() => vm().roundPicker!.next!())
+      await expect.poll(() => vm().unsaved.open).toBe(true)
+      await act(() => vm().unsaved.discard())
+      await expect.poll(round).toBe('Round 15')
+      await act(() => vm().roundPicker!.previous!())
+      await expect.poll(round).toBe('Round 14')
+      expect(starters()[0].value).toBe(before)
+      expect(isNamed(lineupOf((await gateway.getSeason(2026)).rounds.find((r) => r.round === 14)!, 'alex'))).toBe(false)
+    })
+
+    it('shows points a game at the slot’s position, best first', async () => {
+      const { vm, starters } = await at('/my-team?round=14')
+      await expect.poll(() => starters()[0].figuresTitle).toBe('2026 points a game as a forward')
+      const averages = (slot: { options: { figures: { average: string } | null }[] }) => slot.options.flatMap((o) => (o.figures ? [Number(o.figures.average)] : []))
+      const [forward, , , mid] = starters()
+      expect(averages(forward).length).toBeGreaterThan(10)
+      expect(averages(forward)).not.toEqual(averages(mid))
+      expect(averages(forward)[0]).toBeGreaterThan(averages(forward)[8])
+      expect(mid.figuresTitle).toBe('2026 points a game as a midfielder')
+      // An emergency scores in the position they cover.
+      expect(vm().emergencies.slots[0].figuresTitle).toBe('2026 points a game as a forward')
+      expect(forward.picked!.figures).toEqual(forward.options.find((o) => o.value === forward.value)!.figures)
+    })
+
+    it('puts players with too few games to rank after the rest, and says how many they’ve played', async () => {
+      const { starters } = await at('/my-team?round=14')
+      await expect.poll(() => starters()[0].figuresTitle).not.toBeNull()
+      const few = starters()[0].options.filter((o) => o.figures).map((o) => o.figures!.few)
+      const first = few.findIndex((f) => f !== null)
+      expect(first).toBeGreaterThan(0)
+      expect(few.slice(first).every((f) => /^\d games?$/.test(f!))).toBe(true)
+    })
+
+    it('keeps the list’s own order without stats', async () => {
+      const gateway = { ...createDemoGateway(season), getPlayerForm: async () => ({ year: 2025, rounds: 0, players: [] }) }
+      const { result } = await renderWithLeague(() => useMyTeam(), { gateway, address: '/my-team?round=14' })
+      await expect.poll(() => result.current.ready).toBe(true)
+      const [slot] = open(result.current).starters.rows[0].slots
+      expect(slot.figuresTitle).toBeNull()
+      expect(slot.options.map((o) => o.player)).toEqual(season.lists.alex.filter((p) => !p.delisted && (p.fromRound ?? 0) <= 14).map((p) => p.player))
+    })
   })
 
   describe('opened from a round', () => {

@@ -109,6 +109,7 @@ export function createHttpGateway({
       seasonCall('POST', season(y, '/finals'), { name }),
     setLockouts: (y, lockouts) =>
       seasonCall('PUT', season(y, '/lockouts'), { lockouts }),
+    loadAflByes: (y) => seasonCall('PUT', season(y, '/afl-byes')),
     updateCoach: (y, id, patch) =>
       seasonCall(
         'PATCH',

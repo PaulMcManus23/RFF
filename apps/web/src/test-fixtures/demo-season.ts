@@ -2,6 +2,7 @@
 // lineups: the league's own data never goes into this public repo.
 import { STANDARD_STAT_POINTS, statPointsFor } from '@/lib/rff/stat-scoring'
 import { ladder, matchResult } from '@/lib/rff/compute'
+import { submitLineup } from '@/lib/rff/lineup-rules'
 import { applyListChange, availablePlayers } from '@/lib/rff/list-rules'
 import { createPreviewGateway } from '@/lib/league/preview-gateway'
 import { demoForm, demoPlayerSeason, demoRoundGames } from './demo-form'
@@ -209,6 +210,24 @@ const demoStatRounds = Array.from({ length: 22 }, (_, i): StatRound => {
   return { ...base, finished: round === 21 ? 8 : 9, loaded: round === 21 ? 4 : 9, fetchedAt: '2026-08-16T09:00:00Z' }
 })
 
+/** The demo's AFL byes: four clubs in round 12, two in 13 and two in 21. */
+export const demoAflByes = { 12: ['ADE', 'COL', 'GEE', 'SYD'], 13: ['CAR', 'MEL'], 21: ['FRE', 'HAW'] }
+
+/**
+ * The demo season with 11 rounds played and the rest still to come, with the AFL's byes in. Alex
+ * has named a team for round 13 already.
+ */
+export function demoMidSeason(): Season {
+  const season = structuredClone(demoSeason)
+  const blank = (slots: Slot[]) => slots.map(({ pos }): Slot => ({ pos, player: '', club: null, points: null }))
+  const rounds = season.rounds
+    .filter((r) => r.stage === 'regular')
+    .map((r) => (r.round <= 11 ? r : { ...r, matches: r.matches.map((m) => ({ ...m, homeLineup: blank(m.homeLineup), awayLineup: blank(m.awayLineup) })) }))
+  const middle = { ...season, rounds, lockedRounds: season.lockedRounds.filter((r) => r <= 11), aflByes: demoAflByes }
+  const picks = season.lists.alex.filter((p) => !p.delisted && !demoAflByes[13].includes(p.club!)).slice(0, 12)
+  return submitLineup(middle, { round: 13, coachId: 'alex', picks }, new Date('2026-06-01T00:00:00Z')).season
+}
+
 /**
  * A fresh in-memory gateway over a copy of the demo season (with any overrides), acting as Alex (an
  * admin). Other years in `years` are played-out copies of it, for the season switcher.
@@ -228,6 +247,7 @@ export function createDemoGateway(
     currentUser: () => 'Alex',
     now: () => new Date('2026-08-20T10:00:00Z'),
     aflPlayers: async () => demoAflPlayers,
+    aflByes: async () => demoAflByes,
     statRounds: async () => demoStatRounds,
     jottings: (coachId) => (coachId === 'alex' ? (jottings ?? []) : []),
     roundGames: (_, round) => demoRoundGames(round, pool),

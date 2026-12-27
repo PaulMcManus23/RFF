@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { demoSeason } from '@/test-fixtures/demo-season'
+import { CLUBS } from './afl-import'
 import {
   carryOverLineups,
   defaultLineup,
@@ -86,6 +87,25 @@ describe('naming a team (rule 2.6)', () => {
     expect(lineupOf(season.rounds.find((r) => r.round === 21)!, 'alex')!.map((s) => s.player)).toEqual(picks.map((p) => p.player))
     expect(action).toBe('lineup')
     expect(detail).toBe('Alex: team named for round 21')
+  })
+
+  it('refuses a player whose club has a bye, even by an override', () => {
+    const own = eligiblePlayers(demoSeason, 'alex', 21).map(({ player, club }) => ({ player, club }))
+    const season = { ...demoSeason, aflByes: { 21: [own[0].club!] } }
+    for (const override of [false, true])
+      expect(() => submitLineup(season, { round: 21, coachId: 'alex', picks: own.slice(0, 12), override }, now)).toThrow(
+        `${own[0].player} can't play in round 21: ${CLUBS[own[0].club!]} have a bye.`
+      )
+    const playing = own.filter((p) => p.club !== own[0].club).slice(0, 12)
+    expect(() => submitLineup(season, { round: 21, coachId: 'alex', picks: playing }, now)).not.toThrow()
+  })
+
+  it('keeps players with a bye in a team that carries over, so they’re back next round', () => {
+    const { slots } = defaultLineup(demoSeason, 21, 'alex')
+    const season = { ...demoSeason, aflByes: { 21: [slots.find((s) => s.club)!.club!] } }
+    expect(defaultLineup(season, 21, 'alex').slots).toEqual(slots)
+    const carried = carryOverLineups(season, 21).season.rounds.find((r) => r.round === 21)!
+    expect(lineupOf(carried, 'alex')).toEqual(slots)
   })
 
   it('never lets an admin override name a team in a locked or scored round', () => {

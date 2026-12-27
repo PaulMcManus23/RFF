@@ -4,8 +4,10 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PageShell } from '../components/page-shell'
+import { PlayerSelect } from './components/player-select'
+import { TeamPickers } from './components/team-pickers'
+import { UnsavedTeamDialog } from './components/unsaved-team-dialog'
 import { useMyTeam, type MyTeamVm } from './use-my-team'
 
 export function MyTeamPage() {
@@ -38,7 +40,10 @@ export function MyTeamPage() {
       <TeamPickers coach={vm.coachPicker} round={vm.roundPicker} />
       <Alert className='mb-4'>
         <Info />
-        <AlertDescription>{vm.status}</AlertDescription>
+        <AlertDescription>
+          <p>{vm.status}</p>
+          {vm.byes && <p>{vm.byes}</p>}
+        </AlertDescription>
       </Alert>
       {/* The emergencies sit beside the starters when there's room, else below them as one group. */}
       <div className='grid gap-4 2xl:grid-cols-3'>
@@ -74,45 +79,12 @@ export function MyTeamPage() {
       <p className='mt-4 flex items-center gap-1.5 text-xs text-muted-foreground'>
         <Lock className='size-3.5' /> {vm.privacy}
       </p>
+      <UnsavedTeamDialog unsaved={vm.unsaved} />
     </PageShell>
   )
 }
 
-type Picker = { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void } | null
-
-/** An admin's choice of whose team, and which round. */
-function TeamPickers({ coach, round }: { coach: Picker; round: Picker }) {
-  if (!coach && !round) return null
-  return (
-    <div className='mb-4 flex flex-wrap gap-3'>
-      {coach && <PickerField id='team-coach' label='Coach' picker={coach} />}
-      {round && <PickerField id='team-round' label='Round' picker={round} />}
-    </div>
-  )
-}
-
-function PickerField({ id, label, picker }: { id: string; label: string; picker: NonNullable<Picker> }) {
-  return (
-    <label className='grid gap-1.5 text-xs text-muted-foreground' htmlFor={id}>
-      {label}
-      <Select value={picker.value} onValueChange={picker.onChange}>
-        <SelectTrigger id={id} className='min-w-48'>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {picker.options.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
-              {o.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </label>
-  )
-}
-
 type Row = MyTeamVm['starters']['rows'][number]
-type SlotVm = Row['slots'][number]
 
 const rowWidth = { full: 'sm:col-span-2', half: '' }
 const rowColumns = { 1: '', 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3' }
@@ -139,21 +111,4 @@ function PositionRow({ row }: { row: Row }) {
 
 function PosBadge({ pos }: { pos: string }) {
   return <span className='me-1.5 inline-block w-7 rounded border text-center font-semibold text-foreground'>{pos}</span>
-}
-
-function PlayerSelect({ slot }: { slot: SlotVm }) {
-  return (
-    <Select value={slot.value} onValueChange={slot.onChange}>
-      <SelectTrigger id={slot.id} aria-label={slot.label} className='w-full'>
-        <SelectValue placeholder='Pick a player' />
-      </SelectTrigger>
-      <SelectContent>
-        {slot.options.map((o) => (
-          <SelectItem key={o.value} value={o.value} disabled={o.disabled}>
-            {o.player} <span className='text-muted-foreground'>{o.club}</span>
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
 }

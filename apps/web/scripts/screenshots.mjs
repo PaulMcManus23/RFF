@@ -52,11 +52,12 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
       await page.waitForSelector('#storybook-root > *', { timeout: 15000 })
       // Stories named *-dialog open a dialog in their play function.
       if (s.id.endsWith('-dialog')) await page.waitForSelector('[role=dialog], [role=alertdialog]', { timeout: 15000 })
-      // Stories named *-menu open a dropdown menu in their play function.
-      if (s.id.endsWith('-menu')) await page.waitForSelector('[role=menu]', { timeout: 15000 })
+      // Stories named *-menu open a dropdown (a menu or a select's list) in their play function.
+      if (s.id.endsWith('-menu')) await page.waitForSelector('[role=menu], [role=listbox]', { timeout: 15000 })
       await page.evaluate(() => document.fonts.ready)
       await page.waitForTimeout(300)
-      await page.screenshot({ path: join(out, `${s.id}--${theme}--${vpName}.png`), fullPage: true })
+      // A full page resizes the window, which closes a select's list.
+      await page.screenshot({ path: join(out, `${s.id}--${theme}--${vpName}.png`), fullPage: !s.id.endsWith('-menu') })
       if (errors.length) failures.push(`${s.id} (${theme}, ${vpName}): ${errors[0]}`)
       n++
     }

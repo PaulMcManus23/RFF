@@ -76,6 +76,12 @@ describe('the rounds page', () => {
     expect(await editable('/rounds?round=24')).toEqual([])
   })
 
+  it('names the clubs with an AFL bye', async () => {
+    signIn('billie')
+    expect((await open('/rounds?round=21', { aflByes: { 21: ['FRE', 'HAW'] } })).vm().aflByes).toBe('AFL byes: Fremantle and Hawthorn.')
+    expect((await open('/rounds?round=21')).vm().aflByes).toBeNull()
+  })
+
   it("links to the round's scores for whoever may enter them", async () => {
     const scores = async (round: number) => (await open(`/rounds?round=${round}`)).vm().enterScores
     signIn('billie')

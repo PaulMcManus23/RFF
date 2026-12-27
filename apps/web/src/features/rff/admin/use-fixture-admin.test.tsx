@@ -56,6 +56,22 @@ describe('fixture admin', () => {
     })
   })
 
+  it('fetches the AFL\u2019s byes and shows them on each week', async () => {
+    const { result, gateway } = await renderWithLeague(useFixtureAdmin)
+    await expect.poll(() => result.current.ready).toBe(true)
+    expect(ready(result.current).byes).toMatchObject({ show: true, loading: false })
+    expect(ready(result.current).draw[11].byes).toBeNull()
+
+    await act(() => ready(result.current).byes.load())
+    await expect.poll(() => ready(result.current).draw[11].byes).toBe('AFL byes: Adelaide, Collingwood, Geelong and Sydney')
+    expect(ready(result.current).byes.help).toMatch(/^AFL byes are in for AFL rounds 12, 13 and 21\./)
+    expect((await gateway.getSeason(2026)).audit[0]).toMatchObject({ action: 'fixture', detail: 'AFL byes set for AFL rounds 12, 13, 21' })
+
+    // Goes by the AFL round as typed.
+    act(() => ready(result.current).draw[0].aflRound.set(13))
+    expect(ready(result.current).draw[0].byes).toBe('AFL byes: Carlton and Melbourne')
+  })
+
   it('schedules the next finals week under the name given', async () => {
     const regular = demoSeason.rounds.filter((r) => r.stage === 'regular')
     const done = regular.map((r) => (r.round === 21 ? { ...r, matches: regular[13].matches } : r))

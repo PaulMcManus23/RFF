@@ -1,7 +1,7 @@
 // Test harness for view-model hooks: a fresh query cache and an in-memory demo gateway.
 import { createContext, useContext } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router'
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { renderHook } from 'vitest-browser-react'
 import { ChosenSeasonProvider } from '@/lib/league/chosen-season'
 import { LeagueGatewayProvider } from '@/lib/league/gateway-context'
@@ -22,16 +22,19 @@ type Options = {
 
 const Page = createContext<React.ReactNode>(null)
 
-/** A router with one page, holding whatever is in `Page`. A new address is a fresh page. */
+/** A router with one page, at the address given, holding whatever is in `Page`. A new search is a fresh page. */
 async function onePageRouter(address: string) {
-  const root = createRootRoute({
+  const root = createRootRoute({ notFoundComponent: () => null })
+  const page = createRoute({
+    getParentRoute: () => root,
+    path: address.split('?')[0],
     component: function CurrentPage() {
       return useContext(Page)
     },
     validateSearch: (search: Record<string, unknown>) => search,
     remountDeps: ({ search }) => search,
   })
-  const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: [address] }) })
+  const router = createRouter({ routeTree: root.addChildren([page]), history: createMemoryHistory({ initialEntries: [address] }) })
   await router.load()
   return router
 }

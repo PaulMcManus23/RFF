@@ -17,11 +17,11 @@ export const AdminFixture: Story = {
 }
 export const AdminFixtureMade: Story = {
   name: 'Made',
-  // Lockouts set for the first three rounds (7:40 pm Thursdays, Melbourne), the rest still to fill.
+  // Lockouts set for the first three rounds (7:40 pm Thursdays, Melbourne), the rest still to fill. AFL byes fetched.
   parameters: {
     path: '/admin/fixture',
     season: setLockouts(
-      makeFixture(demoSetupSeason(), 21).season,
+      { ...makeFixture(demoSetupSeason(), 21).season, aflByes: { 11: ['ADE', 'BRI', 'GCS', 'RIC'], 12: ['GEE', 'GWS', 'PTA', 'SYD'], 13: ['FRE', 'NTH'] } },
       ['2027-03-11T08:40:00Z', '2027-03-18T08:40:00Z', '2027-03-25T08:40:00Z'].map((locksAt, i) => ({ round: i + 1, aflRound: i + 1, locksAt }))
     ).season,
   },

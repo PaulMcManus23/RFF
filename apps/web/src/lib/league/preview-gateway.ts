@@ -1,4 +1,5 @@
 import { importPlayers, type ImportRow } from '@/lib/rff/afl-import'
+import { setAflByes } from '@/lib/rff/afl-rounds'
 import * as claims from '@/lib/rff/coach-claims'
 import type { CommandResult } from '@/lib/rff/command'
 import * as draft from '@/lib/rff/draft'
@@ -9,7 +10,7 @@ import type { PlayerForm, PlayerSeason } from '@/lib/rff/player-form'
 import type { PlayerGame, StatRound } from '@/lib/rff/player-stats'
 import { applyListChange } from '@/lib/rff/list-rules'
 import * as commands from '@/lib/rff/season-commands'
-import type { Season } from '@/lib/rff/types'
+import type { AflByes, Season } from '@/lib/rff/types'
 import { applyWishChanges, type Wish } from '@/lib/rff/wish-list'
 import type { LeagueGateway, LiveListener, SeasonVisits } from './gateway'
 
@@ -35,6 +36,8 @@ type Options = {
   form?: { all: (year: number) => PlayerForm; one: (year: number, aflId: number) => PlayerSeason }
   /** The AFL's club lists, which only the API can fetch (a story or test may stand in for it). */
   aflPlayers?: (year: number) => Promise<ImportRow[]>
+  /** The AFL's byes (also from the API only). */
+  aflByes?: (year: number) => Promise<AflByes>
 }
 
 /**
@@ -56,6 +59,9 @@ export function createPreviewGateway({
   },
   aflPlayers = async () => {
     throw new commands.CommandError("The preview can't fetch from the AFL. Paste the lists instead.")
+  },
+  aflByes = async () => {
+    throw new commands.CommandError("The preview can't fetch from the AFL.")
   },
 }: Options): LeagueGateway {
   const seasons = new Map<number, Season>()
@@ -117,6 +123,10 @@ export function createPreviewGateway({
     makeFixture: (y, rounds) => run(y, (s) => fixture.makeFixture(s, rounds)),
     scheduleFinals: (y, name) => run(y, (s) => fixture.scheduleFinals(s, name)),
     setLockouts: (y, lockouts) => run(y, (s) => fixture.setLockouts(s, lockouts)),
+    loadAflByes: async (y) => {
+      const byes = await aflByes(y)
+      return run(y, (s) => setAflByes(s, byes))
+    },
     updateCoach: async (y, id, patch) => {
       const saved = await run(y, (s) => commands.updateCoach(s, id, patch))
       return 'email' in patch ? shareSignIn(saved, id) : saved

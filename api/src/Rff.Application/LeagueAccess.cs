@@ -65,7 +65,7 @@ public sealed class LeagueAccess
             // they aren't one in another season, and that the coach is theirs to claim.
             ClaimCoach => Coach is null,
 
-            OpenDraft or UndoPick or ResetDraft or SaveSettings or UpdateCoach or ResetSignIn or RenameCoach or AddCoach or RemoveCoach or SetDraftOrder or SetRoundLock or ImportPlayers or CreateSeason or MakeFixture or ScheduleFinals or SetLockouts => IsAdmin,
+            OpenDraft or UndoPick or ResetDraft or SaveSettings or UpdateCoach or ResetSignIn or RenameCoach or AddCoach or RemoveCoach or SetDraftOrder or SetRoundLock or ImportPlayers or CreateSeason or MakeFixture or ScheduleFinals or SetLockouts or SetAflByes => IsAdmin,
             _ => false,
         };
         if (!allowed)

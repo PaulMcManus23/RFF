@@ -2,6 +2,8 @@ import { coachesIn } from './compute'
 // Naming a team for a round (rule 2.6). A coach picks from their own active list; a coach who
 // doesn't name a team plays the last team they named, which is also where picking starts.
 // Mirrors api/src/Rff.Domain/Lineups; the API enforces the same rules.
+import { CLUBS } from './afl-import'
+import { hasBye } from './afl-rounds'
 import { ChangedError, CommandError, type CommandResult } from './command'
 import type { ListEntry, Round, Season, Slot } from './types'
 
@@ -71,7 +73,8 @@ export function teamRounds(season: Season, coachId: string, now: Date, admin: bo
 
 /**
  * The team a coach plays if they don't name one: their last named team, with scores cleared and
- * anyone no longer on their list left blank. Also where picking a new team starts.
+ * anyone no longer on their list left blank. Also where picking a new team starts. Players with an
+ * AFL bye stay in it: they just don't play that round, and are back for the next.
  */
 export function defaultLineup(season: Season, round: number, coachId: string): { slots: Slot[]; from: number | null } {
   const eligible = new Set(eligiblePlayers(season, coachId, round).map(key))
@@ -158,6 +161,7 @@ export function submitLineup(season: Season, input: SubmitLineup, now: Date): Co
     }
     const k = key(pick)
     if (!eligible.has(k)) throw new CommandError(`${pick.player} isn't on your list for ${roundName(r)}.`)
+    if (hasBye(season, r, pick.club)) throw new CommandError(`${pick.player} can't play in ${roundName(r)}: ${CLUBS[pick.club!] ?? pick.club} have a bye.`)
     if (seen.has(k)) throw new CommandError(`${pick.player} is named twice.`)
     seen.add(k)
     return { pos, player: pick.player, club: pick.club, points: null }

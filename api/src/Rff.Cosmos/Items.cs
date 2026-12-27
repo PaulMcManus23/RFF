@@ -40,6 +40,9 @@ internal sealed record SeasonItem(
 {
     public const string Kind = "season";
 
+    /// <summary>AFL clubs with a bye, by AFL round. Null until they're fetched, and in seasons saved before there were any.</summary>
+    public IReadOnlyDictionary<int, IReadOnlyList<string>>? AflByes { get; init; }
+
     public static string IdOf(int year) => Cosmos.Pk.Id(Kind, year);
 
     public static SeasonItem Of(Season season, DateTimeOffset at) => new(
@@ -53,7 +56,10 @@ internal sealed record SeasonItem(
         [.. season.Coaches.Select(c => c with { Email = null })],
         season.HonourRoll,
         season.Records,
-        at);
+        at)
+    {
+        AflByes = season.AflByes,
+    };
 }
 
 /// <summary>A big part of a season, on its own so a save that doesn't change it doesn't rewrite it.</summary>

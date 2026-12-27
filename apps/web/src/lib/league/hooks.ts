@@ -96,10 +96,14 @@ export function useFetchAflPlayers(year: number) {
 const FORM_KEY = ['player-form'] as const
 
 /** How every AFL player has gone. It only changes when someone loads stats. */
-export function useFormData(year: number) {
+export function useFormData(year: number | undefined) {
   const gateway = useLeagueGateway()
   // eslint-disable-next-line @tanstack/query/exhaustive-deps -- one gateway per app
-  const query = useQuery({ queryKey: [...FORM_KEY, year], queryFn: () => gateway.getPlayerForm(year), staleTime: 5 * 60_000 })
+  const query = useQuery({
+    queryKey: [...FORM_KEY, year ?? 0],
+    queryFn: year === undefined ? skipToken : () => gateway.getPlayerForm(year),
+    staleTime: 5 * 60_000,
+  })
   return { data: query.data, error: query.error }
 }
 

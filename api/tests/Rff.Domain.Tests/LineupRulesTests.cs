@@ -1,5 +1,6 @@
 using Rff.Domain.Commands;
 using Rff.Domain.Lineups;
+using Rff.Domain.Players;
 using static Rff.Domain.Tests.TestSeason;
 
 namespace Rff.Domain.Tests;
@@ -89,6 +90,35 @@ public class LineupRulesTests
         Assert.Contains("twice", Assert.Throws<CommandException>(() => new SubmitLineup(4, "alex", [own[0], own[0], .. own.Skip(2)]).Apply(Season, Now)).Message, StringComparison.Ordinal);
         Assert.Contains("every starting position", Assert.Throws<CommandException>(() => new SubmitLineup(4, "alex", [null, .. own.Skip(1)]).Apply(Season, Now)).Message, StringComparison.Ordinal);
         Assert.Contains("locked", Assert.Throws<CommandException>(() => new SubmitLineup(3, "alex", own).Apply(Season, Now)).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_player_whose_club_has_a_bye_cannot_be_named_even_by_an_override()
+    {
+        var own = Picks("alex");
+        var club = own[0]!.Club!;
+        var season = Season with { AflByes = new Dictionary<int, IReadOnlyList<string>> { [4] = [club] } };
+        var name = AflImport.Clubs[club];
+
+        foreach (var overriding in new[] { false, true })
+        {
+            var refused = Assert.Throws<CommandException>(() => new SubmitLineup(4, "alex", own, Override: overriding).Apply(season, Now));
+            Assert.Equal($"{own[0]!.Player} can't play in round 4: {name} have a bye.", refused.Message);
+        }
+
+        var playing = season.Lists["alex"].Where(p => p.Delisted != true && p.Club != club).Take(12).Select(p => new PoolPlayer(p.Player, p.Club));
+        new SubmitLineup(4, "alex", [.. playing]).Apply(season, Now);
+    }
+
+    [Fact]
+    public void A_carried_over_team_keeps_players_with_a_bye_so_they_are_back_next_round()
+    {
+        var expected = LineupRules.DefaultLineup(Season, 4, "alex").Slots;
+        var byes = Season with { AflByes = new Dictionary<int, IReadOnlyList<string>> { [4] = [expected[0].Club!] } };
+
+        Assert.Equal(expected, LineupRules.DefaultLineup(byes, 4, "alex").Slots);
+        var carried = LineupRules.CarryOver(byes, 4).Season;
+        Assert.Equal(expected.Select(s => s.Player), LineupRules.LineupOf(carried.Rounds.Single(r => r.Number == 4), "alex")!.Select(s => s.Player));
     }
 
     [Fact]

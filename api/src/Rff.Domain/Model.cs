@@ -187,6 +187,9 @@ public sealed record Season(
     IReadOnlyList<RecordScore> Records,
     IReadOnlyList<AuditEntry> Audit)
 {
+    /// <summary>AFL clubs with a bye, by AFL round. Null until they're fetched from the AFL.</summary>
+    public IReadOnlyDictionary<int, IReadOnlyList<string>>? AflByes { get; init; }
+
     [JsonIgnore]
     public SeasonHead Head => new(Year, Status, Coaches);
 

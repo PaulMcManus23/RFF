@@ -52,6 +52,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - `/` is only where the app opens (`features/rff/home`): it goes on to the draft while the season shown is in setup or drafting, the current round (`/rounds`) while it's in season or finals, else the ladder. Link to `/ladder` for the ladder.
   - The current round (`currentRound` in `fixture.ts`) is the last to start, until an admin locks it, then the next. `/rounds` opens on it when the address has no `?round`.
   - Pages that can be linked to for a round or coach read them from the address: `/rounds?round=5`, `/scores?round=5`, `/my-team?coach=alex&round=5` (another coach only for an admin). A page with unsaved edits sets `remountDeps` on its route, so edits never carry over to another round or season.
+  - My team steps a coach through every open round, future ones too (`teamRounds`). Going to another round, coach or season with unsaved picks asks first (`useBlocker`); it never blocks leaving the page, or an expired sign-in couldn't redirect.
   - Read the season through `useSeason()` (no year) and roles through `useSeasonRole()`. Never read `session.coachId` or `session.isAdmin` directly: roles are per season (`/api/me`).
   - A league, if one is added, goes beside the season in the address and in this one module, so existing links keep working.
 - **Player scores**: a season takes points or stats (`settings.scoreEntry`; strategies `scoreEntries` in `stat-scoring.ts`, `ScoreEntries` in C#).
@@ -67,6 +68,9 @@ The repo is public. Never commit league data: coach names, emails, scores, money
     The emergency rules changed over the years: one emergency, then two for any position, now one per position. The older rules scored in emergencies mode (a starter who didn't play is replaced by the emergency); the importer picks the mode that matches each workbook. Season setup offers both modes but only builds one emergency per position (`slotsFrom`): the league won't go back to `EA` slots.
   - Each round has an AFL round (`aflRound`, its own number when left out) and a lockout (`locksAt`, the AFL round's first bounce), set by `setLockouts` on the Fixture page or Claude's `set_lockouts`.
   - Teams lock at `locksAt` (`isOpenForTeams(season, round, now)`). An admin's `override` gets past the lockout time, never into a locked round or one with scores in (`whyClosed`: naming a team would clear its scores).
+  - AFL byes (`afl-rounds.ts`, C# `AflByes.cs`): `season.aflByes` lists the clubs with a bye by AFL round, not the league's, so changing a round's `aflRound` brings its byes with it. "A bye" alone means the league's own (a match with no away side).
+    An admin fetches them (Fixture page, `PUT afl-byes`, `IAflFixture`), and `submitLineup` then refuses a player whose club has one, even with an override. Without them nothing is refused. They're kept in Cosmos only (`SeasonItem`), not the old SQL store.
+    A team that carries over keeps its players with a bye: they just don't play, and are back next round. Never blank them there, or they'd be lost from every later round.
   - A lockout time must say its time zone (`Z` or `+11:00`); both sides refuse one without.
   - Rules that need the time are handed it, never read the clock: on the web the gateway passes `now`, in C# `SeasonCommandRunner` gives an `IClockedSeasonCommand` the time it stamps in the log. Views use `useNow()`.
 - **Coaches**: each season keeps its own copy of a coach (`personId` ties them together). Adding and removing (`removeCoach`, which clears a fixture already made) only work in setup.
@@ -93,6 +97,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - A DNP ruling is rarely needed: it's in the menu on a player's name (admins), and shows only where it's been made.
 - **Player form** (`features/rff/form`): points a game at every position, on the draft's player panel, the Available tab and a coach's list.
   - The API adds up stats (`PlayerForm.Of`, `GET player-form`); the web app turns them into points with the season's `statPoints` (`lib/rff/player-form.ts`). Only games played count. It's last year's stats until this season has a round loaded. A player's season also compares with the year before that, when it's loaded.
+  - My team shows it too, in each slot's list of players: points a game at that slot's position, best first (`use-figures.ts`, shared with `usePlayerForm`).
   - The fewest games to be ranked is each coach's choice, kept in their browser (`form-store.ts`). Players under it still show, sorted below the rest.
 - Rule variants are strategy maps, for example `scorers: Record<TeamScoring, LineupScorer>`, not `if` chains.
 - Rules are per-season settings (`season.settings`). Never hard-code them.
@@ -156,7 +161,7 @@ Text for the league's WhatsApp chat comes from `lib/rff/share-text.ts` (`*bold*`
   - Importer tests build a made-up workbook in code (`TestWorkbook.cs`). Never commit a real workbook.
 - Each new page or dialog gets a story in its page's own file (`features/rff/scores/scores.stories.tsx`), with `...pageStories` in its meta.
   - Titles are folders that follow the app's menu (`Season/Enter scores`, `Admin/Coaches`). A new folder or page goes in `storySorts` in `.storybook/main.ts` too.
-  - Give dialog stories an id ending in `-dialog` so the screenshot script waits for the dialog to open. Menu stories end in `-menu`.
+  - Give dialog stories an id ending in `-dialog` so the screenshot script waits for the dialog to open. Menu stories (a menu, or a select's list) end in `-menu`.
   - `parameters.years` lists seasons in the switcher; `parameters.chosen` shows one as if picked.
 
 ## Platform

@@ -31,7 +31,7 @@ public sealed record ImportPreview(ImportDiff Diff, IReadOnlyList<ImportError> E
 /// The API's one entry point to the league: checks who may do what, runs the pure season commands,
 /// stamps the activity log and saves.
 /// </summary>
-public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptions<LeagueOptions> options, ILiveUpdates? live = null, IVisitLog? visits = null, IPlannedPositions? plans = null, IAflSquads? squads = null, IJottings? jottings = null)
+public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptions<LeagueOptions> options, ILiveUpdates? live = null, IVisitLog? visits = null, IPlannedPositions? plans = null, IAflSquads? squads = null, IJottings? jottings = null, IAflFixture? aflFixture = null)
 {
     /// <summary>How often a change is tried when others keep saving first.</summary>
     private const int MostTries = 10;
@@ -362,6 +362,16 @@ public sealed class LeagueService(ISeasonStore store, TimeProvider clock, IOptio
         var stored = await LoadAsync(year, cancellationToken);
         LeagueAccess.For(stored.Season, user, Options).Authorize(new ImportPlayers([]));
         return squads is null ? throw new NotFoundException("Fetching from the AFL isn't set up.") : await squads.GetAsync(year, cancellationToken);
+    }
+
+    /// <summary>Fetches which AFL clubs have a bye in each round, and saves them to the season.</summary>
+    /// <exception cref="UpstreamException">The AFL didn't answer, or hasn't said who has byes. What's saved stays.</exception>
+    public async Task<Season> LoadAflByesAsync(int year, LeagueUser user, CancellationToken cancellationToken)
+    {
+        var stored = await LoadAsync(year, cancellationToken);
+        LeagueAccess.For(stored.Season, user, Options).Authorize(new SetAflByes(new Dictionary<int, IReadOnlyList<string>>()));
+        var byes = aflFixture is null ? throw new NotFoundException("Fetching from the AFL isn't set up.") : await aflFixture.ByesAsync(year, cancellationToken);
+        return await RunAsync(year, user, new SetAflByes(byes), cancellationToken);
     }
 
     /// <summary>Checks the person may enter scores in the season, as anyone loading player stats must.</summary>

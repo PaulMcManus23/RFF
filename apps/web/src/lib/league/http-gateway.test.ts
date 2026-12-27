@@ -232,6 +232,12 @@ describe('http gateway', () => {
       '/api/seasons/2031/coaches/a%20b/sign-in',
     ],
     [
+      'loadAflByes',
+      (g: ReturnType<typeof createHttpGateway>) => g.loadAflByes(2030),
+      'PUT',
+      '/api/seasons/2030/afl-byes',
+    ],
+    [
       'openDraft',
       (g: ReturnType<typeof createHttpGateway>) => g.openDraft(2031),
       'POST',

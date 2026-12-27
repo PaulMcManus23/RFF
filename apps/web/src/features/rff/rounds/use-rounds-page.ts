@@ -1,4 +1,6 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
+import { CLUBS } from '@/lib/rff/afl-import'
+import { byesOf } from '@/lib/rff/afl-rounds'
 import { isFinal, scoreOfTheWeek } from '@/lib/rff/compute'
 import { currentRound } from '@/lib/rff/fixture'
 import { statusLabels } from '@/lib/rff/labels'
@@ -10,7 +12,7 @@ import { useNow } from '@/lib/league/use-now'
 import { roundText } from '@/lib/rff/share-text'
 import { copyText } from '@/lib/use-copy-text'
 import { countingRules } from '../components/counting'
-import { lockoutLabel } from '../format'
+import { listOf, lockoutLabel } from '../format'
 
 /** What a round with no score of the week says in its place. */
 function noSowText(round: Round, now: Date) {
@@ -63,6 +65,7 @@ export function useRoundsPage() {
     enterScores: mayScore ? { round: current.round } : null,
     countingRule: countingRules[season.settings.teamScoring],
     noSowText: noSowText(current, now),
+    aflByes: byesOf(season, current).length ? `AFL byes: ${listOf(byesOf(season, current).map((c) => CLUBS[c] ?? c))}.` : null,
     sowCoaches: sow.map((s) => s.coach),
     options: rounds.map((r) => ({ value: String(r.round), label: r.name })),
     value: String(current.round),

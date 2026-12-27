@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarPlus, Save, Trophy } from 'lucide-react'
+import { CalendarClock, CalendarPlus, CloudDownload, Save, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -75,6 +75,7 @@ function WeekCard({ week }: { week: Week }) {
             <li key={g.key}>{g.label}</li>
           ))}
         </ul>
+        {week.byes && <p className='text-xs font-medium'>{week.byes}</p>}
         <div className='grid grid-cols-[5rem_minmax(0,1fr)] gap-2'>
           <div className='grid gap-1'>
             <Label htmlFor={week.aflRound.id} className='text-xs'>
@@ -111,6 +112,18 @@ export function DrawList({ title, weeks }: { title: string; weeks: Week[] }) {
         ))}
       </div>
     </section>
+  )
+}
+
+export function ByesBar({ byes }: { byes: FixtureAdminVm['byes'] }) {
+  if (!byes.show) return null
+  return (
+    <div className='mt-6 flex flex-wrap items-center gap-3'>
+      <p className='me-auto max-w-prose text-sm text-muted-foreground'>{byes.help}</p>
+      <Button variant='outline' onClick={byes.load} loading={byes.loading}>
+        <CloudDownload /> Fetch AFL byes
+      </Button>
+    </div>
   )
 }
 

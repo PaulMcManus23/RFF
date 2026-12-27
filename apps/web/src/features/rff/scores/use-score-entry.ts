@@ -8,7 +8,7 @@ import { aflEdit, aflScores, compareWithAfl, type AflScore } from '@/lib/rff/afl
 import { profileUrls } from '@/lib/rff/afl-profile'
 import { scoreLineup } from '@/lib/rff/compute'
 import { countedStats, scoreEntries, scoringRuleText, statLabels } from '@/lib/rff/stat-scoring'
-import { aflRoundOf } from '@/lib/rff/fixture'
+import { aflRoundOf } from '@/lib/rff/afl-rounds'
 import { effectiveLineup, isNamed } from '@/lib/rff/lineup-rules'
 import type { ScoreEdit } from '@/lib/rff/season-commands'
 import type { RoundStats } from '@/lib/rff/player-stats'

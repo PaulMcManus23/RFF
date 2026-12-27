@@ -71,7 +71,7 @@ export function RoundsPage() {
         ))}
       </div>
       <p className='mt-4 text-xs text-muted-foreground'>
-        DNP: did not play.
+        DNP: did not play. {vm.aflByes}
       </p>
     </PageShell>
   )

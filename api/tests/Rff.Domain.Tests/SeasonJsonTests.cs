@@ -58,6 +58,17 @@ public class SeasonJsonTests
     }
 
     [Fact]
+    public void AFL_byes_read_as_the_web_app_writes_them_and_are_left_out_until_known()
+    {
+        var season = TestSeason.Build();
+        Assert.DoesNotContain("aflByes", SeasonJson.Write(season), StringComparison.Ordinal);
+
+        var json = SeasonJson.Write(season with { AflByes = new Dictionary<int, IReadOnlyList<string>> { [0] = ["GEE"], [11] = ["ADE", "BRI"] } });
+        Assert.Contains("\"aflByes\":{\"0\":[\"GEE\"],\"11\":[\"ADE\",\"BRI\"]}", json, StringComparison.Ordinal);
+        Assert.Equal(["ADE", "BRI"], SeasonJson.Read(json).AflByes![11]);
+    }
+
+    [Fact]
     public void Score_edits_tell_a_cleared_score_from_a_missing_one()
     {
         var edits = System.Text.Json.JsonSerializer.Deserialize<ScoreEdit[]>(

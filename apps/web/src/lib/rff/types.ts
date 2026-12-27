@@ -127,6 +127,9 @@ export type PoolPlayer = {
   aflId?: number
 }
 
+/** AFL clubs with a bye, by AFL round. Rounds where every club plays aren't in it. */
+export type AflByes = Record<number, string[]>
+
 export type HonourRollEntry = {
   year: number
   winner: string
@@ -151,6 +154,8 @@ export type Season = {
   lists: Record<string, ListEntry[]>
   /** This season's AFL club lists: the pool coaches draft and pick from. */
   players: PoolPlayer[]
+  /** Not there until an admin fetches them from the AFL. */
+  aflByes?: AflByes
   honourRoll: HonourRollEntry[]
   records: RecordScore[]
   audit: AuditEntry[]

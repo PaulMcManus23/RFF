@@ -11,6 +11,10 @@ export const ordinal = (i: number) => ordinals[i] ?? `${i + 1}th`
 /** 1 game, 2 games. */
 export const countOf = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
+/** "Alex", "Alex and Billie", "Alex, Billie and Casey". */
+export const listOf = (names: string[]) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+
 /** A share as a percentage: 0.6 → 60%. */
 export const percent = (share: number) => `${Math.round(share * 100)}%`
 

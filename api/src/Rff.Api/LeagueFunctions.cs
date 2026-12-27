@@ -79,6 +79,12 @@ public sealed class LeagueFunctions(LeagueService league, ISignIn signIn)
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/lockouts")] HttpRequest request, int year, CancellationToken cancellationToken) =>
         Run<SetLockouts>(request, year, lockouts => lockouts, cancellationToken);
 
+    /// <summary>Fetches which AFL clubs have a bye in each round. There's no body: the AFL has the answer.</summary>
+    [Function("LoadAflByes")]
+    public Task<IActionResult> LoadAflByesAsync(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/afl-byes")] HttpRequest request, int year, CancellationToken cancellationToken) =>
+        Handle(request, async user => ApiResults.Json(await league.LoadAflByesAsync(year, user, cancellationToken)));
+
     [Function("SaveSettings")]
     public Task<IActionResult> SaveSettingsAsync(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "seasons/{year:int}/settings")] HttpRequest request, int year, CancellationToken cancellationToken) =>

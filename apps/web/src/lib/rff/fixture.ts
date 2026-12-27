@@ -1,6 +1,7 @@
 // The draw. A season started in the app has no rounds until an admin makes its fixture, and its
 // finals are scheduled a week at a time once the ladder (or the week before) settles who plays.
 // Mirrors api/src/Rff.Domain/Fixtures/Fixtures.cs.
+import { AFL_ROUNDS } from './afl-rounds'
 import { CommandError, type CommandResult } from './command'
 import { isFinal, resultOf } from './compute'
 import { finalsFormat } from './finals'
@@ -134,14 +135,8 @@ export function scheduleFinals(season: Season, name?: string): CommandResult {
   }
 }
 
-/** The AFL round a round is played in: its own number unless an admin says otherwise. */
-export const aflRoundOf = (round: Round) => round.aflRound ?? round.round
-
 /** The AFL round an RFF round is played in, and when its teams lock. A null `locksAt` clears the lockout. */
 export type Lockout = { round: number; aflRound: number; locksAt: string | null }
-
-/** The earliest and latest AFL round (the AFL's Opening Round is round 0). */
-const AFL_ROUNDS = { first: 0, last: 30 }
 
 /** Ends in Z or an offset such as +11:00. */
 const HAS_OFFSET = /T.*(Z|[+-]\d{2}:?\d{2})$/i

@@ -1,12 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useFormStore } from '@/stores/form-store'
-import { useFormData } from '@/lib/league/hooks'
 import { aflIds } from '@/lib/rff/afl-profile'
 import { playerKey } from '@/lib/rff/list-rules'
 import {
-  byForm,
-  figuresOf,
-  minimumGames,
   POSITIONS,
   ranksOf,
   trendOf,
@@ -14,6 +10,7 @@ import {
 } from '@/lib/rff/player-form'
 import type { ListEntry, PoolPlayer, Position, Season } from '@/lib/rff/types'
 import { countOf } from '../format'
+import { useFigures } from './use-figures'
 
 export type FormPlayer = Pick<ListEntry | PoolPlayer, 'player' | 'club'>
 export type FormSort = 'name' | Position
@@ -51,31 +48,24 @@ function rowOf(figures: Figures, minimum: number, sort: FormSort) {
 
 /** Players' form on a list: figures for each player, sorting by position, and the season dialog. */
 export function usePlayerForm(season: Season) {
-  const { data, error } = useFormData(season.season)
-  const { minimum: chosen, setMinimum } = useFormStore()
+  const { year, rounds, error, figures, minimum, figuresFor, bestFirst } =
+    useFigures(season)
+  const setMinimum = useFormStore((s) => s.setMinimum)
+  const available = year !== null
   const [sort, setSort] = useState<FormSort>('name')
   const [shown, setShown] = useState<FormPlayer | null>(null)
 
-  const { settings } = season
-  const figures = useMemo(
-    () => (data ? figuresOf(data, settings) : null),
-    [data, settings]
-  )
-  const available = !!data && data.rounds > 0
-  const minimum = minimumGames(data?.rounds ?? 0, chosen)
   const ranks = useMemo(
     () => (figures ? ranksOf(figures, minimum) : null),
     [figures, minimum]
   )
   const idOf = aflIds(season)
-  const figuresFor = (p: FormPlayer) =>
-    figures?.get(idOf({ player: p.player, club: p.club ?? '' }) ?? -1)
 
   return {
     available,
     error: error ? "Couldn't load players' form." : null,
     note: available
-      ? `${data.year} points a game, at ${season.season} scoring. Tap the figures for a player's season.`
+      ? `${year} points a game, at ${season.season} scoring. Tap the figures for a player's season.`
       : null,
     sort: {
       value: sort,
@@ -94,7 +84,7 @@ export function usePlayerForm(season: Season) {
       value: String(minimum),
       options: [
         ...new Set([
-          ...MINIMUMS.filter((m) => m <= (data?.rounds ?? 0)),
+          ...MINIMUMS.filter((m) => m <= rounds),
           minimum,
         ]),
       ]
@@ -117,7 +107,7 @@ export function usePlayerForm(season: Season) {
         idOf({ player: p.player, club: p.club ?? '' }) !== undefined
       return {
         missing: linked
-          ? `No AFL games in ${data.year}`
+          ? `No AFL games in ${year}`
           : 'Not linked to the AFL yet',
       }
     },
@@ -127,14 +117,8 @@ export function usePlayerForm(season: Season) {
       return found ? `${p.club} · ${gamesLabel(found, minimum)}` : p.club
     },
     /** Best first at the chosen position; the order given when sorting by name. */
-    sorted: <T extends FormPlayer>(players: T[]): T[] => {
-      if (!available || sort === 'name') return players
-      const compare = byForm(sort, minimum)
-      return players
-        .map((p) => ({ p, f: figuresFor(p) }))
-        .sort((a, b) => compare(a.f, b.f))
-        .map(({ p }) => p)
-    },
+    sorted: <T extends FormPlayer>(players: T[]): T[] =>
+      sort === 'name' ? players : bestFirst(players, sort),
     dialog:
       shown && ranks && figuresFor(shown)
         ? {

@@ -69,6 +69,14 @@ public interface IAflSquads
     Task<IReadOnlyList<PoolPlayer>> GetAsync(int year, CancellationToken cancellationToken);
 }
 
+/// <summary>The AFL's own fixture.</summary>
+public interface IAflFixture
+{
+    /// <summary>The clubs with a bye in each AFL round of a season, leaving out rounds where everyone plays.</summary>
+    /// <exception cref="UpstreamException">The AFL didn't answer, or hasn't said who has byes.</exception>
+    Task<IReadOnlyDictionary<int, IReadOnlyList<string>>> ByesAsync(int year, CancellationToken cancellationToken);
+}
+
 public sealed class LeagueOptions
 {
     /// <summary>

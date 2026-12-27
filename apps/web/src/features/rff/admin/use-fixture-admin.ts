@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { useLeagueCommand, useSeason } from '@/lib/league/hooks'
+import { CLUBS } from '@/lib/rff/afl-import'
 import { CommandError } from '@/lib/rff/command'
 import { matchLabel } from '@/lib/rff/compute'
 import { finalsFormat } from '@/lib/rff/finals'
-import { aflRoundOf, defaultFinalName, fixtureFixed, fixtureSummary, type Lockout, MAX_ROUNDS, nextFinalsStage, unfinishedRound } from '@/lib/rff/fixture'
+import { aflRoundOf } from '@/lib/rff/afl-rounds'
+import { defaultFinalName, fixtureFixed, fixtureSummary, type Lockout, MAX_ROUNDS, nextFinalsStage, unfinishedRound } from '@/lib/rff/fixture'
 import { isUnderWay } from '@/lib/rff/seasons'
 import type { Round, Season, Stage } from '@/lib/rff/types'
+import { listOf } from '../format'
 
 /** What a brand-new fixture defaults to: the 21 rounds the league has always played. */
 export const DEFAULT_ROUNDS = 21
@@ -77,6 +80,7 @@ export function useFixtureAdmin() {
   const make = useLeagueCommand((g, a: { year: number; rounds: number }) => g.makeFixture(a.year, a.rounds))
   const schedule = useLeagueCommand((g, a: { year: number; name: string }) => g.scheduleFinals(a.year, a.name))
   const lockouts = useLeagueCommand((g, a: { year: number; lockouts: Lockout[] }) => g.setLockouts(a.year, a.lockouts))
+  const byes = useLeagueCommand((g, year: number) => g.loadAflByes(year))
   const season = query.data
   if (!season) return { ready: false as const, isLoading: query.isLoading, error: query.error }
 
@@ -96,10 +100,14 @@ export function useFixtureAdmin() {
     const t = times[r.round]
     return t && (t.aflRound !== aflRoundOf(r) || t.locksAt !== toLocalInput(r.locksAt))
   })
+  const byeRounds = Object.keys(season.aflByes ?? {})
+  // Goes by the AFL round as typed, so changing it shows who'll be off before it's saved.
+  const clubsOff = (r: Round) => (season.aflByes?.[timesOf(r).aflRound] ?? []).map((c) => CLUBS[c] ?? c)
   const week = (r: Round) => ({
     key: r.round,
     title: r.name,
     games: games(r),
+    byes: clubsOff(r).length ? `AFL byes: ${listOf(clubsOff(r))}` : null,
     aflRound: { id: `afl-round-${r.round}`, label: 'AFL round', value: timesOf(r).aflRound, set: (n: number) => setTime(r, { aflRound: n }) },
     locksAt: { id: `locks-at-${r.round}`, label: 'Teams lock', value: timesOf(r).locksAt, set: (v: string) => setTime(r, { locksAt: v }) },
   })
@@ -155,6 +163,21 @@ export function useFixtureAdmin() {
       weeks: finals.map(week),
     },
     draw: regular.map(week),
+    byes: {
+      help: byeRounds.length
+        ? `AFL byes are in for AFL round${byeRounds.length === 1 ? '' : 's'} ${listOf(byeRounds)}. Coaches can\u2019t name a player whose club has a bye. Fetch them again if the AFL changes its fixture.`
+        : 'Fetch the AFL\u2019s byes, and coaches can\u2019t name a player whose club isn\u2019t playing that round.',
+      show: season.status !== 'complete',
+      loading: byes.isPending,
+      load: async () => {
+        try {
+          const saved = await byes.mutateAsync(year)
+          toast.success(`AFL byes saved for ${Object.keys(saved.aflByes ?? {}).length} rounds.`)
+        } catch (e) {
+          report(e)
+        }
+      },
+    },
     lockouts: {
       help: 'Teams lock at the first bounce of each round\u2019s AFL round, in your time zone. Fill weekly copies the first time a week at a time; check the nights that differ.',
       canFill: season.rounds.some((r) => timesOf(r).locksAt) && season.rounds.some((r) => !timesOf(r).locksAt),

@@ -196,6 +196,23 @@ public class CosmosSeasonStoreTests(CosmosDatabase database) : IClassFixture<Cos
     }
 
     [Fact]
+    public async Task AFL_byes_are_stored_and_outlast_other_saves()
+    {
+        CosmosDatabase.SkipWithoutEmulator();
+        var stored = await store.AddAsync(Fresh(), Token);
+        Assert.Null((await store.GetAsync(stored.Season.Year, Token))!.Season.AflByes);
+
+        var byes = new Dictionary<int, IReadOnlyList<string>> { [0] = ["GEE"], [11] = ["ADE", "BRI"] };
+        stored = await store.SaveAsync(stored, SeasonCommandRunner.Run(stored.Season, new SetAflByes(byes), "Alex", At), Token);
+        stored = await store.SaveAsync(stored, SeasonCommandRunner.Run(stored.Season, new SetRoundLock(2, true), "Alex", At), Token);
+
+        var read = (await store.GetAsync(stored.Season.Year, Token))!.Season;
+        SameSeason.Equal(stored.Season, read);
+        Assert.Equal(["ADE", "BRI"], read.AflByes![11]);
+        Assert.Equal([0, 11], read.AflByes.Keys);
+    }
+
+    [Fact]
     public async Task A_rename_is_stored_in_the_coaches_honour_roll_and_records()
     {
         CosmosDatabase.SkipWithoutEmulator();

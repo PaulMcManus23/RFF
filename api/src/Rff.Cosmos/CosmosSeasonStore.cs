@@ -61,7 +61,10 @@ public sealed class CosmosSeasonStore(Container league) : ISeasonStore
             Part<IReadOnlyList<PoolPlayer>>(3),
             item.Resource.HonourRoll,
             item.Resource.Records,
-            Part<IReadOnlyList<AuditEntry>>(4));
+            Part<IReadOnlyList<AuditEntry>>(4))
+        {
+            AflByes = item.Resource.AflByes,
+        };
         return new StoredSeason(season, new Version(item.ETag, people.ETag).ToString());
     }
 
