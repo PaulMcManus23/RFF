@@ -162,4 +162,32 @@ describe('useMyTeam', () => {
     await expect.poll(() => result.current.ready).toBe(true)
     expect(open(result.current)).toMatchObject({ coachPicker: null, roundPicker: null })
   })
+
+  describe('opened from a round', () => {
+    // Round 22 takes teams too, once its scores are gone.
+    const twoOpen = {
+      rounds: demoSeason.rounds.map((r) => (r.round === 22 ? { ...r, matches: demoSeason.rounds.find((x) => x.round === 21)!.matches } : r)),
+    }
+    const opened = async (address: string) => {
+      const { result } = await renderWithLeague(() => useMyTeam(), { address, season: twoOpen })
+      await expect.poll(() => result.current.ready).toBe(true)
+      const { title, description } = open(result.current)
+      return `${title}: ${description.split(' · ')[0]}`
+    }
+
+    it('is the coach’s own team for that round', async () => {
+      expect(await opened('/my-team?coach=alex&round=22')).toBe('My team: Finals week 1, 2026')
+      expect(await opened('/my-team')).toBe('My team: Round 21, 2026')
+    })
+
+    it('never shows a coach someone else’s team', async () => {
+      expect(await opened('/my-team?coach=billie&round=22')).toBe('My team: Finals week 1, 2026')
+    })
+
+    it('is any coach’s team for an admin, or their own if there’s no such coach', async () => {
+      useAuthStore.getState().signIn({ coachId: 'alex', name: 'Alex', isAdmin: true, token: 'preview' })
+      expect(await opened('/my-team?coach=billie&round=22')).toBe("Billie's team: Finals week 1, 2026")
+      expect(await opened('/my-team?coach=nobody')).toBe('My team: Round 21, 2026')
+    })
+  })
 })

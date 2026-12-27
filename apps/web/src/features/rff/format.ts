@@ -14,6 +14,10 @@ export const countOf = (n: number, one: string, many = `${one}s`) => `${n} ${n =
 /** A share as a percentage: 0.6 → 60%. */
 export const percent = (share: number) => `${Math.round(share * 100)}%`
 
+/** A lockout time as coaches read it, in their own time zone: "Thu, 12 Mar, 7:40 pm". */
+export const lockoutLabel = (iso: string) =>
+  new Intl.DateTimeFormat('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
+
 const time = new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit' })
 const day = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short' })
 const dayAndYear = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })

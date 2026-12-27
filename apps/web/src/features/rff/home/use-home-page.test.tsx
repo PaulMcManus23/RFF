@@ -12,8 +12,13 @@ describe('the page the app opens on', () => {
     await expect.poll(() => result.current).toMatchObject({ ready: true, to: '/draft' })
   })
 
-  it.each(['in-season', 'finals', 'complete'] as const)('is the ladder once the season is %s', async (status) => {
+  it.each(['in-season', 'finals'] as const)('is the current round while the season is %s', async (status) => {
     const { result } = await renderWithLeague(useHomePage, { season: { status } })
+    await expect.poll(() => result.current).toMatchObject({ ready: true, to: '/rounds' })
+  })
+
+  it('is the ladder once the season is complete', async () => {
+    const { result } = await renderWithLeague(useHomePage, { season: { status: 'complete' } })
     await expect.poll(() => result.current).toMatchObject({ ready: true, to: '/ladder' })
   })
 

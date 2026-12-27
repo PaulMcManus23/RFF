@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight, Copy, Crown } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { ChevronLeft, ChevronRight, Copy, Crown, PencilLine } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { CountingKey } from '../components/counting-badge'
@@ -53,13 +54,20 @@ export function RoundsPage() {
           <Button variant='outline' onClick={vm.copy}>
             <Copy /> Copy for chat
           </Button>
+          {vm.enterScores && (
+            <Button asChild>
+              <Link to='/scores' search={vm.enterScores}>
+                <PencilLine /> Enter scores
+              </Link>
+            </Button>
+          )}
         </div>
       }
     >
       <CountingKey rule={vm.countingRule} />
       <div className='grid gap-4 lg:grid-cols-2'>
         {vm.round.matches.map((m, i) => (
-          <MatchCard key={`${vm.round.round}-${i}`} season={vm.season} match={m} sow={vm.sowCoaches} defaultOpen />
+          <MatchCard key={`${vm.round.round}-${i}`} season={vm.season} match={m} sow={vm.sowCoaches} editTeam={vm.editTeam} defaultOpen />
         ))}
       </div>
       <p className='mt-4 text-xs text-muted-foreground'>

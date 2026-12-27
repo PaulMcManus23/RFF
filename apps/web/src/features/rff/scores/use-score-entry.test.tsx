@@ -133,11 +133,45 @@ describe('ruling that a player did not play', () => {
   })
 })
 
+describe('the round', () => {
+  it('is the one the address names, else the first still open', async () => {
+    const round = async (address: string) => {
+      const { result } = await renderWithLeague(useScoreEntry, { address })
+      await expect.poll(() => result.current.ready).toBe(true)
+      return ready(result.current).round
+    }
+    expect(await round('/scores?round=20')).toBe('20')
+    expect(await round('/scores')).toBe('21')
+    expect(await round('/scores?round=99')).toBe('21')
+  })
+
+  it('takes nothing typed for one round into another, by the picker or the back button', async () => {
+    const { result, router } = await renderWithLeague(useScoreEntry, { address: '/scores?round=21' })
+    await expect.poll(() => result.current.ready).toBe(true)
+    const type = () => act(() => ready(result.current).matches[0].home.slots[0].setPoints('17'))
+    type()
+    expect(ready(result.current).saveLabel).toBe('Save 1')
+    await act(() => ready(result.current).selectRound('22'))
+    await expect.poll(() => ready(result.current)).toMatchObject({ round: '22', saveLabel: 'Save' })
+    type()
+    expect(ready(result.current).saveLabel).toBe('Save 1')
+    act(() => router.history.back())
+    await expect.poll(() => ready(result.current)).toMatchObject({ round: '21', saveLabel: 'Save' })
+  })
+
+  it('links to its own page', async () => {
+    const { result } = await renderWithLeague(useScoreEntry)
+    await expect.poll(() => result.current.ready).toBe(true)
+    expect(ready(result.current).roundPage).toEqual({ label: 'View Round 21', search: { round: 21 } })
+  })
+})
+
 describe('the best scores', () => {
   it('count, and the ones they beat are marked', async () => {
     const { result } = await renderWithLeague(useScoreEntry)
     await expect.poll(() => result.current.ready).toBe(true)
-    act(() => ready(result.current).selectRound('20'))
+    await act(() => ready(result.current).selectRound('20'))
+    expect(ready(result.current).round).toBe('20')
     const sides = ready(result.current).matches.flatMap((m) => (m.away ? [m.home, m.away] : [m.home]))
     for (const side of sides) {
       const sum = side.slots.filter((s) => s.counts).reduce((n, s) => n + Number(s.points), 0)

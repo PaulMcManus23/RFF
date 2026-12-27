@@ -39,6 +39,23 @@ describe('a match card', () => {
     expect(vm).toMatchObject({ away: null, middle: 'BYE', home: { lost: false, total: '4' } })
   })
 
+  it('says who has not named a team, unless there are scores to show', async () => {
+    const blank = { player: '', club: null }
+    expect((await card([])).current.home.noTeam).toBe(`${demoSeason.coaches[0].name} hasn’t named a team.`)
+    expect((await card([slot('F', null, blank)])).current.home.noTeam).not.toBeNull()
+    expect((await card([slot('F', 12, blank)])).current.home.noTeam).toBeNull()
+    expect((await card([slot('F', null)])).current.home.noTeam).toBeNull()
+  })
+
+  it('offers to change only the teams it is told can change', async () => {
+    const match: Match = { home, away, homeLineup: [], awayLineup: [] }
+    const editTeam = (id: string) => (id === away ? { coach: id, round: 3 } : null)
+    const { result } = await renderHook(() => useMatchCard({ season: demoSeason, match, editTeam }))
+    expect(result.current.home.edit).toBeNull()
+    expect(result.current.away?.edit).toEqual({ label: `Edit ${demoSeason.coaches[1].name}'s team`, search: { coach: away, round: 3 } })
+    expect((await card([])).current.away?.edit).toBeNull()
+  })
+
   it('opens and closes the lineups', async () => {
     const result = await card([slot('F', 4)])
     expect(result.current).toMatchObject({ open: false, toggleLabel: 'Show lineups' })

@@ -1,4 +1,5 @@
-import { ChevronDown, Crown } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { ChevronDown, Crown, Pencil } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -29,13 +30,22 @@ export function MatchCard({ label, ...input }: MatchCardInput & { label?: string
         </Button>
         {vm.open && (
           <div className='grid gap-4 border-t p-4 sm:grid-cols-2 sm:gap-6 [&>*]:min-w-0'>
-            <Lineup slots={vm.home.lineup} />
-            {vm.away && <Lineup slots={vm.away.lineup} align='end' className='max-sm:[&_li]:flex-row max-sm:[&_li]:text-start' />}
+            {vm.home.noTeam ? <NoTeam text={vm.home.noTeam} /> : <Lineup slots={vm.home.lineup} />}
+            {vm.away &&
+              (vm.away.noTeam ? (
+                <NoTeam text={vm.away.noTeam} className='sm:text-end' />
+              ) : (
+                <Lineup slots={vm.away.lineup} align='end' className='max-sm:[&_li]:flex-row max-sm:[&_li]:text-start' />
+              ))}
           </div>
         )}
       </CardContent>
     </Card>
   )
+}
+
+function NoTeam({ text, className }: { text: string; className?: string }) {
+  return <p className={cn('text-sm text-muted-foreground', className)}>{text}</p>
 }
 
 function Side({ side, reverse }: { side: MatchCardSide; reverse?: boolean }) {
@@ -50,6 +60,13 @@ function Side({ side, reverse }: { side: MatchCardSide; reverse?: boolean }) {
           </Badge>
         )}
       </div>
+      {side.edit && (
+        <Button asChild variant='ghost' size='icon' className='size-8 shrink-0 text-muted-foreground'>
+          <Link to='/my-team' search={side.edit.search} aria-label={side.edit.label} title={side.edit.label}>
+            <Pencil />
+          </Link>
+        </Button>
+      )}
       <div
         className={cn(
           'shrink-0 text-2xl font-bold tabular-nums sm:text-3xl',

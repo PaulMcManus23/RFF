@@ -14,8 +14,8 @@ const underWay: Record<SeasonStatus, boolean> = {
 
 export const isUnderWay = (status: SeasonStatus) => underWay[status]
 
-/** Being played right now. */
-const inPlay = (s: SeasonSummary) => s.status === 'in-season' || s.status === 'finals'
+/** Being played right now, finals included. */
+export const isInPlay = (status: SeasonStatus) => status === 'in-season' || status === 'finals'
 
 /**
  * The season the app opens on: the one being played, else the newest. So once a season is complete
@@ -23,5 +23,5 @@ const inPlay = (s: SeasonSummary) => s.status === 'in-season' || s.status === 'f
  */
 export function currentSeason(seasons: SeasonSummary[]): number | undefined {
   const newestFirst = [...seasons].sort((a, b) => b.year - a.year)
-  return (newestFirst.find(inPlay) ?? newestFirst[0])?.year
+  return (newestFirst.find((s) => isInPlay(s.status)) ?? newestFirst[0])?.year
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { demoSeason } from '@/test-fixtures/demo-season'
 import { CommandError } from './command'
-import { aflRoundOf, fixtureSummary, makeFixture, nextFinalsStage, roundRobin, scheduleFinals, setLockouts } from './fixture'
+import { aflRoundOf, currentRound, fixtureSummary, makeFixture, nextFinalsStage, roundRobin, scheduleFinals, setLockouts } from './fixture'
 import { finalsFormat, placings } from './finals'
 import { coachesIn, ladder } from './compute'
 import { saveSettings } from './season-commands'
@@ -24,6 +24,47 @@ const regularDone = (): Season => ({
 const playLike = (finals: Round, from: Round): Round => ({
   ...finals,
   matches: finals.matches.map((m, i) => ({ ...m, homeLineup: from.matches[i].homeLineup, awayLineup: from.matches[i].awayLineup })),
+})
+
+describe('the current round', () => {
+  const now = new Date('2027-04-01T10:00:00Z')
+  const fixture = makeFixture(setup, 5).season
+  /** The fixture with each round's lockout, scores (from the demo's round 1) and lock as given. */
+  const at = (rounds: Record<number, { locksAt?: string; scored?: boolean; locked?: boolean }>): Season => ({
+    ...fixture,
+    status: 'in-season',
+    lockedRounds: Object.keys(rounds).map(Number).filter((n) => rounds[n].locked),
+    rounds: fixture.rounds.map((r) => ({
+      ...r,
+      ...(rounds[r.round]?.locksAt ? { locksAt: rounds[r.round].locksAt } : {}),
+      ...(rounds[r.round]?.scored ? { matches: demoSeason.rounds[0].matches } : {}),
+    })),
+  })
+  const current = (rounds: Parameters<typeof at>[0]) => currentRound(at(rounds), now)?.round
+  const [past, coming] = ['2027-04-01T09:00:00Z', '2027-04-08T09:00:00Z']
+
+  it('is the first round until one has started', () => {
+    expect(current({})).toBe(1)
+    expect(current({ 1: { locksAt: coming } })).toBe(1)
+  })
+
+  it('is the round that has locked out or has scores, even once every game has some', () => {
+    expect(current({ 1: { locked: true }, 2: { locksAt: past }, 3: { locksAt: coming } })).toBe(2)
+    expect(current({ 1: { locked: true }, 2: { scored: true } })).toBe(2)
+  })
+
+  it('moves on when an admin locks it, or the next round starts', () => {
+    expect(current({ 1: { scored: true, locked: true } })).toBe(2)
+    expect(current({ 1: { scored: true }, 2: { locksAt: past } })).toBe(2)
+  })
+
+  it('stays on the last round once it is locked', () => {
+    expect(current({ 5: { scored: true, locked: true } })).toBe(5)
+  })
+
+  it('is nothing without a fixture', () => {
+    expect(currentRound(setup, now)).toBeUndefined()
+  })
 })
 
 describe('round robin', () => {

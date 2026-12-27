@@ -2,8 +2,9 @@
 // finals are scheduled a week at a time once the ladder (or the week before) settles who plays.
 // Mirrors api/src/Rff.Domain/Fixtures/Fixtures.cs.
 import { CommandError, type CommandResult } from './command'
-import { resultOf } from './compute'
+import { isFinal, resultOf } from './compute'
 import { finalsFormat } from './finals'
+import { hasScores, isPastLockout } from './lineup-rules'
 import { isUnderWay } from './seasons'
 import type { Match, Round, Season, Stage } from './types'
 
@@ -92,6 +93,19 @@ export function unfinishedRound(season: Season): Round | undefined {
   return season.rounds.find(
     (r) => r.stage === 'regular' && r.matches.some((m) => !resultOf(season, m).complete)
   )
+}
+
+/**
+ * The round the league is up to: the last one to start (its lockout has passed, or it has scores)
+ * until an admin locks it, then the next. It goes by the lock and not by results, since every game
+ * can have a score long before the round is over. Undefined while there's no fixture. Only the web app
+ * needs this, to know where to open.
+ */
+export function currentRound(season: Season, now: Date): Round | undefined {
+  const rounds = [...season.rounds].sort((a, b) => a.round - b.round)
+  const last = rounds.map((r) => isFinal(season, r) || isPastLockout(r, now) || hasScores(r)).lastIndexOf(true)
+  const over = last >= 0 && isFinal(season, rounds[last])
+  return rounds[Math.min(over ? last + 1 : Math.max(last, 0), rounds.length - 1)]
 }
 
 /**

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { useLatestSeason, useLeagueCommand, useSeason } from '@/lib/league/hooks'
 import { isChanged } from '@/lib/league/http-gateway'
@@ -15,6 +16,7 @@ import {
   type SubmitLineup,
 } from '@/lib/rff/lineup-rules'
 import type { Position, Round, Season, SlotCode } from '@/lib/rff/types'
+import { lockoutLabel } from '../format'
 
 const keyOf = (p: { player: string; club: string | null }) => (p.player ? `${p.player}|${p.club}` : '')
 
@@ -29,10 +31,6 @@ function teamIn(season: Season, round: number, coachId: string): Team {
 
 const roundName = (r: Round) => (r.stage === 'regular' ? `Round ${r.round}` : r.name)
 
-/** A lockout time as coaches read it, in their own time zone: "Thu, 12 Mar, 7:40 pm". */
-export const lockoutLabel = (iso: string) =>
-  new Intl.DateTimeFormat('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
-
 const STARTERS = { title: 'Starting eight', description: 'Three forwards, three mids, a tackler and a ruck.' }
 const EMERGENCIES = { title: 'Emergencies', description: 'Optional. They cover a starter in the same position.' }
 
@@ -42,13 +40,14 @@ const plural: Record<string, string> = { F: 'Forwards', M: 'Midfielders', T: 'Ta
 /**
  * My team: name a team for a round, starting from the team that would otherwise carry over. An
  * admin can pick any coach, and any round still without scores: after its lockout, as an override.
+ * The address can name both (?coach=billie&round=5), so a round's page can link to a team.
  */
 export function useMyTeam() {
   const query = useSeason()
   const role = useSeasonRole()
   const now = useNow()
-  const [chosenCoach, setChosenCoach] = useState<string | null>(null)
-  const [chosenRound, setChosenRound] = useState<number | null>(null)
+  const asked = useSearch({ strict: false })
+  const navigate = useNavigate()
   const [draft, setDraft] = useState<{ picks: string[]; was: Team } | null>(null)
   const latest = useLatestSeason()
   const submit = useLeagueCommand((g, a: { year: number; lineup: SubmitLineup }) => g.submitLineup(a.year, a.lineup))
@@ -57,23 +56,21 @@ export function useMyTeam() {
 
   const admin = role.isAdmin
   const coaches = [...season.coaches].sort((a, b) => a.name.localeCompare(b.name))
-  const coachId = (admin && chosenCoach) || role.coachId || (admin ? (coaches[0]?.id ?? '') : '')
+  // Only an admin gets another coach's team, whatever the address says.
+  const chosenCoach = admin ? coaches.find((c) => c.id === asked.coach)?.id : undefined
+  const coachId = chosenCoach || role.coachId || (admin ? (coaches[0]?.id ?? '') : '')
   const mine = coachId === role.coachId
   const name = season.coaches.find((c) => c.id === coachId)?.name ?? coachId
   const coachPicker = admin
     ? {
         value: coachId,
         options: coaches.map((c) => ({ value: c.id, label: c.id === role.coachId ? `${c.name} (you)` : c.name })),
-        onChange: (id: string) => {
-          setChosenCoach(id)
-          setChosenRound(null)
-          setDraft(null)
-        },
+        onChange: (id: string) => void navigate({ to: '.', search: (prev) => ({ ...prev, coach: id, round: undefined }) }),
       }
     : null
 
   const rounds = teamRounds(season, coachId, now, admin)
-  const chosen = rounds.find((r) => r.round.round === chosenRound) ?? rounds.find((r) => !r.override) ?? rounds[0]
+  const chosen = rounds.find((r) => r.round.round === asked.round) ?? rounds.find((r) => !r.override) ?? rounds[0]
   if (!chosen)
     return {
       ready: true as const,
@@ -91,10 +88,7 @@ export function useMyTeam() {
             value: String(r.round.round),
             label: `${roundName(r.round)}${r.override ? ' (locked, admin override)' : ''}`,
           })),
-          onChange: (v: string) => {
-            setChosenRound(Number(v))
-            setDraft(null)
-          },
+          onChange: (v: string) => void navigate({ to: '.', search: (prev) => ({ ...prev, round: Number(v) }) }),
         }
       : null
 

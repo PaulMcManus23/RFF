@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { useFetchRoundStats, useLatestSeason, useLeagueCommand, useSeason } from '@/lib/league/hooks'
 import { isChanged } from '@/lib/league/http-gateway'
@@ -81,22 +82,24 @@ function summaryOf(checks: Check[], { round }: RoundStats) {
 /**
  * Score entry: any coach enters an open round's scores (each player's points, or their stats when
  * the season takes stats), typed in or filled from the AFL's; admins also rule DNP and lock rounds.
- * A locked round's scores can still be checked against the AFL.
+ * A locked round's scores can still be checked against the AFL. The address can name the round (?round=5).
  */
 export function useScoreEntry() {
   const query = useSeason()
   const { isAdmin } = useSeasonRole()
-  const [roundNo, setRoundNo] = useState<number | null>(null)
+  const { round: asked } = useSearch({ strict: false })
+  const navigate = useNavigate()
   const [edits, setEdits] = useState<Edits>({})
   const latest = useLatestSeason()
   const [fetched, setFetched] = useState<{ key: string; stats: RoundStats } | null>(null)
   const save = useLeagueCommand((g, a: { year: number; round: number; edits: ScoreEdit[] }) => g.saveScores(a.year, a.round, a.edits))
   const lock = useLeagueCommand((g, a: { year: number; round: number; locked: boolean }) => g.setRoundLock(a.year, a.round, a.locked))
   const season = query.data
+  const current = season ? (season.rounds.find((r) => r.round === asked)?.round ?? defaultRound(season)) : 0
   const fetchStats = useFetchRoundStats(season?.season ?? 0)
   // Someone may move to another round or season while the AFL answers.
   const showing = useRef('')
-  const roundKey = season ? `${season.season}|${roundNo ?? defaultRound(season)}` : ''
+  const roundKey = season ? `${season.season}|${current}` : ''
   useEffect(() => {
     showing.current = roundKey
   }, [roundKey])
@@ -104,7 +107,6 @@ export function useScoreEntry() {
   if (!season.rounds.length)
     return { ready: false as const, isLoading: false, error: null, notStarted: `${season.season} has no rounds to score yet.` }
 
-  const current = roundNo ?? defaultRound(season)
   const round = season.rounds.find((r) => r.round === current)!
   const locked = season.lockedRounds.includes(current)
   const changed = Object.keys(edits).length
@@ -249,10 +251,9 @@ export function useScoreEntry() {
       value: String(r.round),
       label: `${roundLabel(r)}${season.lockedRounds.includes(r.round) ? ' · locked' : ''}`,
     })),
-    selectRound: (v: string) => {
-      setEdits({})
-      setRoundNo(Number(v))
-    },
+    selectRound: (v: string) => void navigate({ to: '.', search: (prev) => ({ ...prev, round: Number(v) }) }),
+    /** The round's own page, to read its results. */
+    roundPage: { label: `View ${round.name}`, search: { round: current } },
     countingRule: countingRules[settings.teamScoring],
     legend: (['F', 'M', 'T', 'R'] as const).map((p) => ({ pos: p, rule: scoringRuleText(season.settings.statPoints, p) })),
     matches,

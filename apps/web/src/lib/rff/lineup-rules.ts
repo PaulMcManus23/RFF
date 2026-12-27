@@ -38,7 +38,7 @@ export function eligiblePlayers(season: Season, coachId: string, round: number):
 export const isPastLockout = (round: Round, now: Date) => !!round.locksAt && now.getTime() >= Date.parse(round.locksAt)
 
 /** A round with any score in. */
-const hasScores = (r: Round) => r.matches.some((m) => [...m.homeLineup, ...m.awayLineup].some((s) => s.points !== null))
+export const hasScores = (r: Round) => r.matches.some((m) => [...m.homeLineup, ...m.awayLineup].some((s) => s.points !== null))
 
 /** Teams can be named until the round's lockout time, until it's locked, or until its first score is in. */
 export function isOpenForTeams(season: Season, round: number, now: Date) {

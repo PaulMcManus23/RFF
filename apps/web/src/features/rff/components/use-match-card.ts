@@ -4,7 +4,17 @@ import { resultOf, scoreLineup, type ScoredSlot } from '@/lib/rff/compute'
 import type { Match, Season, Slot } from '@/lib/rff/types'
 import { standingOf } from './counting'
 
-export type MatchCardInput = { season: Season; match: Match; sow?: string[]; defaultOpen?: boolean }
+/** Whose team to change, and for which round: the My team page's address. */
+export type TeamAddress = { coach: string; round: number }
+
+export type MatchCardInput = {
+  season: Season
+  match: Match
+  sow?: string[]
+  defaultOpen?: boolean
+  /** Where a coach's team can be changed, for a page that offers it. Null when it can't be. */
+  editTeam?: (coachId: string) => TeamAddress | null
+}
 
 /** What a slot's score reads: a starter with none is only out once the match has a result. */
 const pointsLabel = (s: ScoredSlot, complete: boolean) => {
@@ -14,7 +24,7 @@ const pointsLabel = (s: ScoredSlot, complete: boolean) => {
 }
 
 /** A match: its teams, their totals, and which of each team's scores count. */
-export function useMatchCard({ season, match, sow = [], defaultOpen = false }: MatchCardInput) {
+export function useMatchCard({ season, match, sow = [], defaultOpen = false, editTeam }: MatchCardInput) {
   const [open, setOpen] = useState(defaultOpen)
   const r = resultOf(season, match)
   const profileUrl = profileUrls(season)
@@ -40,6 +50,7 @@ export function useMatchCard({ season, match, sow = [], defaultOpen = false }: M
 
   const sideVm = (id: string, slots: Slot[], total: number) => {
     const { name, draftPosition } = season.coaches.find((c) => c.id === id)!
+    const address = editTeam?.(id)
     return {
       name,
       draftPosition,
@@ -48,6 +59,9 @@ export function useMatchCard({ season, match, sow = [], defaultOpen = false }: M
       lost: r.complete && !r.draw && !bye && r.winner !== id,
       total: r.complete || total ? String(total) : '–',
       lineup: lineupVm(slots),
+      /** Shown in place of a lineup with nobody in it. */
+      noTeam: slots.some((s) => s.player || s.points !== null) ? null : `${name} hasn’t named a team.`,
+      edit: address ? { label: `Edit ${name}'s team`, search: address } : null,
     }
   }
 

@@ -49,7 +49,9 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - Keep components small.
 - **Season in the address** (`src/lib/league/season-scope.ts`):
   - `?season=2025` names a season; links keep it (`retainSearchParams`). No `?season` means the current season: the one in season or finals, else the newest, so a season being set up takes over once the last is complete (`currentSeason` in `src/lib/rff/seasons.ts`).
-  - `/` is only where the app opens (`features/rff/home`): it goes on to the draft while the season shown is in setup or drafting, else the ladder. Link to `/ladder` for the ladder.
+  - `/` is only where the app opens (`features/rff/home`): it goes on to the draft while the season shown is in setup or drafting, the current round (`/rounds`) while it's in season or finals, else the ladder. Link to `/ladder` for the ladder.
+  - The current round (`currentRound` in `fixture.ts`) is the last to start, until an admin locks it, then the next. `/rounds` opens on it when the address has no `?round`.
+  - Pages that can be linked to for a round or coach read them from the address: `/rounds?round=5`, `/scores?round=5`, `/my-team?coach=alex&round=5` (another coach only for an admin). A page with unsaved edits sets `remountDeps` on its route, so edits never carry over to another round or season.
   - Read the season through `useSeason()` (no year) and roles through `useSeasonRole()`. Never read `session.coachId` or `session.isAdmin` directly: roles are per season (`/api/me`).
   - A league, if one is added, goes beside the season in the address and in this one module, so existing links keep working.
 - **Player scores**: a season takes points or stats (`settings.scoreEntry`; strategies `scoreEntries` in `stat-scoring.ts`, `ScoreEntries` in C#).
@@ -139,7 +141,7 @@ Text for the league's WhatsApp chat comes from `lib/rff/share-text.ts` (`*bold*`
 
 - Test domain modules with plain Vitest tests (`*.test.ts`).
 - Team scoring cases both sides must agree on go in `src/test-fixtures/scoring-cases.json`, checked by `compute.test.ts` and C# `SharedScoringCasesTests`.
-- Test view-model hooks with `renderWithLeague` from `src/test-utils/league.tsx`. Pass a demo gateway.
+- Test view-model hooks with `renderWithLeague` from `src/test-utils/league.tsx`. Pass a demo gateway, and an `address` for a hook that reads one.
 - Tests and screenshots use the preinstalled Chromium:
   ```sh
   CHROMIUM_PATH=/opt/pw-browsers/chromium pnpm test

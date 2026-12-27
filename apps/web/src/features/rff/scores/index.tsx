@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { CloudDownload, Lock, LockOpen, Save } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -50,7 +51,12 @@ export function ScoresPage() {
         </div>
       }
     >
-      <p className='mb-2 text-sm text-muted-foreground'>{vm.entryNote} {vm.rulingNote}</p>
+      <p className='mb-2 text-sm text-muted-foreground'>
+        {vm.entryNote} {vm.rulingNote}{' '}
+        <Link to='/rounds' search={vm.roundPage.search} className='whitespace-nowrap text-primary hover:underline'>
+          {vm.roundPage.label}
+        </Link>
+      </p>
       <div className='mb-4 flex flex-wrap items-center gap-2 text-xs'>
         {vm.locked && (
           <Badge variant='secondary' className='gap-1'>
