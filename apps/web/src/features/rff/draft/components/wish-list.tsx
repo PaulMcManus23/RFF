@@ -48,12 +48,18 @@ export function WishList({ wishes, canPick, onChoose }: Props) {
     <>
       <div className='px-4 pb-2'>
         <p className='text-sm text-muted-foreground'>{wishes.summary}</p>
-        {wishes.filters.length > 0 && (
+        {wishes.filters && (
           <div className='flex items-center gap-2 pt-2 text-sm text-muted-foreground'>
             Show
             <TagToggles
-              label='Filter your wish list'
-              toggles={wishes.filters}
+              label='Filter your wish list by position'
+              toggles={wishes.filters.positions}
+            />
+            {/* Set apart: positions add to what's shown, smokies narrow it. */}
+            <span aria-hidden className='h-5 w-px bg-border' />
+            <TagToggles
+              label='Filter your wish list to smokies'
+              toggles={wishes.filters.smokies}
             />
             {wishes.clearFilter && (
               <Button

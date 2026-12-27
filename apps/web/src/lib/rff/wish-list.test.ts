@@ -1,11 +1,13 @@
 import { demoDraftSeason } from '@/test-fixtures/demo-draft'
 import { describe, expect, it } from 'vitest'
 import type { PoolPlayer } from './list-rules'
+import type { SlotCode } from './types'
 import {
   adoptLocalWishes,
   applyWishChanges,
   isWished,
   jottingOn,
+  matchesFilter,
   mergeWishChanges,
   moveWish,
   noteWish,
@@ -123,5 +125,39 @@ describe('wish list', () => {
       'alex',
       null,
     ])
+  })
+})
+
+describe('filtering the wish list', () => {
+  const wishes: Record<string, Pick<Wish, 'positions' | 'smokie'>> = {
+    forward: { positions: ['F'], smokie: false },
+    smokieForward: { positions: ['F'], smokie: true },
+    smokieMid: { positions: ['M', 'T'], smokie: true },
+    smokie: { positions: [], smokie: true },
+    untagged: { positions: [], smokie: false },
+  }
+  const shown = (positions: SlotCode[], smokies: boolean) =>
+    Object.entries(wishes).flatMap(([name, w]) =>
+      matchesFilter(w, { positions, smokies }) ? [name] : []
+    )
+
+  it('shows everyone until something is chosen', () => {
+    expect(shown([], false)).toEqual(Object.keys(wishes))
+  })
+
+  it('takes any of the positions', () => {
+    expect(shown(['F'], false)).toEqual(['forward', 'smokieForward'])
+    expect(shown(['F', 'M'], false)).toEqual([
+      'forward',
+      'smokieForward',
+      'smokieMid',
+    ])
+  })
+
+  it('narrows whatever the positions leave to smokies', () => {
+    expect(shown([], true)).toEqual(['smokieForward', 'smokieMid', 'smokie'])
+    expect(shown(['F'], true)).toEqual(['smokieForward'])
+    expect(shown(['F', 'M'], true)).toEqual(['smokieForward', 'smokieMid'])
+    expect(shown(['R'], true)).toEqual([])
   })
 })

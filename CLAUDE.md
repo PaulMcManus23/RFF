@@ -24,6 +24,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
     The wish list (`wish-list.ts`, C# `Jottings.cs`, table `DraftJottings`) has each player's note and the positions they could fill (toggle buttons, `PlayerJotting`). The API keeps it for the coach alone (`IJottings`), so it's on all their devices.
     `useJottings` shows a change at once and saves it soon after, as only the fields that changed: two devices can change the same player. `withLocalWishLists` brings over lists kept in a browser before that.
     Notes and positions are kept by player, so they follow them to My players, which counts them (`position-cover.ts`). The wish list also has S for a smokie, which My players leaves out.
+    Filtering the wish list (`matchesFilter`): any of the positions chosen, and only smokies among them when S is on.
     The API still has planned positions (C# `PlannedPositions.cs`, `IPlannedPositions`), one a player and private to the coach. The web app no longer uses them.
     Both show in drawers (`use-drawers.ts`): a tab each, pinned left or right (remembered in the browser). Below `xl` they share one sheet.
     My players also shows the rounds AFL byes leave short at a position (`byeCover`), counting tags as `positionCover` does: a player tagged for two positions counts at both. Before there's a fixture the rounds are the AFL's (`byeRounds`), so an admin can fetch byes without one.

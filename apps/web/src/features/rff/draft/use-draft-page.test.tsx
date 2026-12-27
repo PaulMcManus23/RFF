@@ -318,13 +318,14 @@ describe('useDraftPage', () => {
     it('filters the wish list by the positions players are tagged with', async () => {
       const { result, act } = await renderPersonal()
       const wishes = () => ready(result.current).personal!.wishes
-      expect(wishes().filters).toEqual([])
+      expect(wishes().filters).toBeNull()
       const three = availablePlayers(ready(result.current).season).slice(0, 3)
       for (const p of three) await act(() => wishes().toggle(p))
       await act(() => wishes().available[1].tags[0].toggle())
       await act(() => wishes().available[2].tags[3].toggle())
       const ranks = () => wishes().available.map((w) => w.rank)
-      const filter = (i: number) => act(() => wishes().filters[i].toggle())
+      const filter = (i: number) => act(() => wishes().filters!.positions[i].toggle())
+      const smokies = () => act(() => wishes().filters!.smokies[0].toggle())
 
       await filter(0)
       expect(ranks()).toEqual([2])
@@ -346,7 +347,7 @@ describe('useDraftPage', () => {
       expect(ranks()).toEqual([])
       expect(wishes().noMatches).toBe('Nobody on your wish list is tagged M.')
 
-      // S marks a smokie, and filters like the positions do.
+      // S marks a smokie, and narrows whatever the positions leave.
       await act(() => wishes().clearFilter!())
       expect(
         wishes()
@@ -354,9 +355,18 @@ describe('useDraftPage', () => {
           .join('')
       ).toBe('FMTRS')
       await act(() => wishes().available[0].tags[4].toggle())
-      await filter(4)
-      expect(ranks()).toEqual([1])
+      await act(() => wishes().available[1].tags[4].toggle())
+      await smokies()
+      expect(ranks()).toEqual([1, 2])
       expect(wishes().available[0].tags[4].on).toBe(true)
+      await filter(0)
+      await filter(3)
+      expect(ranks()).toEqual([2])
+      await filter(3)
+      await filter(1)
+      expect(wishes().noMatches).toBe('No smokie on your wish list is tagged F or M.')
+      await smokies()
+      expect(ranks()).toEqual([3])
     })
 
     it('keeps a wish list for the coach and drafts from it', async () => {

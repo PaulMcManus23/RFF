@@ -9,6 +9,7 @@ import type { Season, SlotCode } from '@/lib/rff/types'
 import {
   isWished,
   jottingOn,
+  matchesFilter,
   moveWish,
   noteWish,
   togglePosition,
@@ -16,11 +17,13 @@ import {
   toggleWish,
   wishAvailability,
   type Wish,
+  type WishFilter,
 } from '@/lib/rff/wish-list'
 import { countOf, listOf } from '../format'
 import { useDrawers } from './use-drawers'
 
 const NO_WISHES: Wish[] = []
+const NO_FILTER: WishFilter = { positions: [], smokies: false }
 
 /** Where the coach's changes are up to. */
 const saveLabels = {
@@ -65,8 +68,7 @@ export function usePersonalView(
 ) {
   const [open, setOpen] = useState(false)
   const drawers = useDrawers()
-  /** Tags the wish list is narrowed to (none: everyone). */
-  const [filter, setFilter] = useState<WishTag[]>([])
+  const [filter, setFilter] = useState(NO_FILTER)
   const coaching = !!season?.coaches.some((c) => c.id === coachId)
   const jottings = useJottings(
     season?.season ?? 0,
@@ -87,11 +89,7 @@ export function usePersonalView(
   const tagged: Mine[] = mine.map((p) => ({ player: p.player, club: p.club, positions: couldFill(p) }))
   const wishes = wishAvailability(season, list)
   const available = wishes.filter((w) => !w.takenBy)
-  /** Tagged with any of the filter's tags. */
-  const shown = (w: Wish) =>
-    !filter.length ||
-    (w.smokie && filter.includes('S')) ||
-    w.positions.some((p) => filter.includes(p))
+  const shown = (w: Wish) => matchesFilter(w, filter)
   /** A coach's note on a player, and the positions they could fill. The same in both tabs. */
   const jotting = (p: PoolPlayer) => {
     const { note } = jottingOn(list, p)
@@ -121,18 +119,35 @@ export function usePersonalView(
     }
     return { ...shared, tags: [...shared.tags, smokie] }
   }
-  const filterToggle = (code: WishTag, name: string) => ({
+  const filterToggle = (
+    code: WishTag,
+    name: string,
+    on: boolean,
+    toggled: Partial<WishFilter>
+  ) => ({
     code,
     name,
     tip: name,
-    on: filter.includes(code),
-    toggle: () =>
-      setFilter(
-        filter.includes(code)
-          ? filter.filter((c) => c !== code)
-          : [...filter, code]
-      ),
+    on,
+    toggle: () => setFilter({ ...filter, ...toggled }),
   })
+  const positionFilter = (position: SlotCode) => {
+    const on = filter.positions.includes(position)
+    return filterToggle(
+      position,
+      `Show ${positionLabel[position].toLowerCase()} options`,
+      on,
+      {
+        positions: on
+          ? filter.positions.filter((p) => p !== position)
+          : positions.filter((p) => p === position || filter.positions.includes(p)),
+      }
+    )
+  }
+  /** Why the filter leaves nobody. */
+  const nobody = filter.positions.length
+    ? `${filter.smokies ? 'No smokie' : 'Nobody'} on your wish list is tagged ${filter.positions.join(' or ')}.`
+    : 'There are no smokies on your wish list.'
   const item = (w: (typeof wishes)[number]) => ({
     key: playerKey(w),
     pick: { player: w.player, club: w.club },
@@ -199,21 +214,22 @@ export function usePersonalView(
       isWished: (p: PoolPlayer) => isWished(list, p),
       toggle: (p: PoolPlayer) => update((l) => toggleWish(l, p)),
       filters: wishes.length
-        ? [
-            ...positions.map((position) =>
-              filterToggle(
-                position,
-                `Show ${positionLabel[position].toLowerCase()} options`
-              )
-            ),
-            filterToggle('S', 'Show smokies'),
-          ]
-        : [],
-      clearFilter: filter.length ? () => setFilter([]) : null,
-      noMatches:
-        wishes.length && !wishes.some(shown)
-          ? `Nobody on your wish list is tagged ${filter.join(' or ')}.`
+        ? {
+            /** Any of these. */
+            positions: positions.map(positionFilter),
+            /** And only smokies among them. */
+            smokies: [
+              filterToggle('S', 'Only show smokies', filter.smokies, {
+                smokies: !filter.smokies,
+              }),
+            ],
+          }
+        : null,
+      clearFilter:
+        filter.positions.length || filter.smokies
+          ? () => setFilter(NO_FILTER)
           : null,
+      noMatches: wishes.length && !wishes.some(shown) ? nobody : null,
       /**
        * Who's left, best first, numbered by their place in the whole list. Moving one skips over
        * players already taken or filtered out.

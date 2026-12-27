@@ -47,6 +47,13 @@ const nextRank = (list: Wish[]) =>
 export const jottingOn = (list: Wish[], p: PoolPlayer): Wish =>
   list.find((w) => same(w, p)) ?? blank(p)
 
+/** What a wish list is narrowed to. Nothing chosen shows everyone. */
+export type WishFilter = { positions: SlotCode[]; smokies: boolean }
+
+/** Any of the positions will do, but a smokie filter narrows whatever they leave. */
+export const matchesFilter = (w: Pick<Wish, 'positions' | 'smokie'>, { positions, smokies }: WishFilter) =>
+  (!positions.length || w.positions.some((p) => positions.includes(p))) && (!smokies || w.smokie)
+
 export const isWished = (list: Wish[], p: PoolPlayer) =>
   jottingOn(list, p).wished
 

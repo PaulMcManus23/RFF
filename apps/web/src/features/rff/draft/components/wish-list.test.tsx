@@ -22,7 +22,7 @@ function Harness() {
         onChoose={() => {}}
         wishes={{
           summary: '',
-          filters: [],
+          filters: null,
           clearFilter: null,
           noMatches: null,
           isWished: () => true,

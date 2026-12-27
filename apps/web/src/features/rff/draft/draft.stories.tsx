@@ -113,13 +113,15 @@ export const DraftPersonalBeforeItOpens: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
   },
 }
-/** The wish list narrowed to players tagged as forwards. */
+/** The wish list narrowed to forwards and midfielders who are smokies. */
 export const DraftWishListFiltered: Story = {
   ...DraftPersonal,
-  name: 'Wish list by position',
+  name: 'Wish list, filtered',
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Show forward options' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Show midfield options' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Only show smokies' }))
   },
 }
 /** Pointing at a tag says what it means. */
