@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useJottings } from '@/lib/league/use-jottings'
+import { CLUBS } from '@/lib/rff/afl-import'
 import { coachName, positionLabel } from '@/lib/rff/compute'
 import { draftState } from '@/lib/rff/draft'
 import { playerKey, type PoolPlayer } from '@/lib/rff/list-rules'
-import { positionCover, startingPositions } from '@/lib/rff/position-cover'
+import { byeCover, positionCover, startingPositions } from '@/lib/rff/position-cover'
 import type { Season, SlotCode } from '@/lib/rff/types'
 import {
   isWished,
@@ -16,6 +17,7 @@ import {
   wishAvailability,
   type Wish,
 } from '@/lib/rff/wish-list'
+import { countOf, listOf } from '../format'
 import { useDrawers } from './use-drawers'
 
 const NO_WISHES: Wish[] = []
@@ -29,6 +31,28 @@ const saveLabels = {
 
 /** What a wish can be tagged with: positions, or S for a smokie (a long shot worth a look). */
 type WishTag = SlotCode | 'S'
+
+type Mine = { player: string; club: string | null; positions: SlotCode[] }
+
+/** A round with AFL byes: which of the coach's players are off, and where that leaves them short. */
+function byeRound({ round, name, clubs, off, short }: ReturnType<typeof byeCover<Mine>>[number]) {
+  const shortAt = listOf(
+    short.map((c) => `${positionLabel[c.position].toLowerCase()} (${c.could} for ${countOf(c.needed, 'spot')})`)
+  )
+  return {
+    key: round,
+    label: `R${round}`,
+    /** The positions it leaves short, counted as the badges above count them. Null when it doesn't. */
+    short: short.map((c) => `${c.position} ${c.could}/${c.needed}`).join(' · ') || null,
+    name: `${name} byes${shortAt && `: short at ${shortAt}`}`,
+    title: `${name} byes`,
+    clubs: listOf(clubs.map((c) => CLUBS[c] ?? c)),
+    off: off.length
+      ? `Yours: ${listOf(off.map((p) => (p.positions.length ? `${p.player} (${p.positions.join(', ')})` : p.player)))}`
+      : null,
+    shortages: shortAt && `Short at ${shortAt}`,
+  }
+}
 
 /**
  * A coach's own planning during the draft: their wish list, and a note and the positions they could
@@ -60,6 +84,7 @@ export function usePersonalView(
     return positions.filter((x) => tagged.includes(x))
   }
   const mine = draftState(season).picks.filter((p) => p.coachId === coachId)
+  const tagged: Mine[] = mine.map((p) => ({ player: p.player, club: p.club, positions: couldFill(p) }))
   const wishes = wishAvailability(season, list)
   const available = wishes.filter((w) => !w.takenBy)
   /** Tagged with any of the filter's tags. */
@@ -153,12 +178,18 @@ export function usePersonalView(
         ...jotting(p),
         detail: `${p.club ?? 'No club'}, round ${p.round}`,
       })),
-      coverage: positionCover(season, mine.map(couldFill)).map((c) => ({
+      coverage: positionCover(season, tagged.map((p) => p.positions)).map((c) => ({
         key: c.position,
         label: `${c.position} ${c.could}/${c.needed}`,
         name: `${positionLabel[c.position]}: ${c.could} could fill ${c.needed}`,
         filled: c.could >= c.needed,
       })),
+      byes: {
+        help: season.aflByes
+          ? 'AFL byes. Rounds that leave you short at a position stand out.'
+          : 'AFL byes aren’t in yet. An admin fetches them on the Fixture page.',
+        rounds: byeCover(season, tagged).map(byeRound),
+      },
     },
 
     wishes: {
@@ -209,5 +240,6 @@ export type Jotting = Pick<
   'player' | 'note' | 'setNote' | 'tags'
 >
 export type TagToggle = Jotting['tags'][number]
+export type ByeRound = PersonalView['positions']['byes']['rounds'][number]
 export type TakenWish = PersonalView['wishes']['taken'][number]
 export type AvailableWish = PersonalView['wishes']['available'][number]

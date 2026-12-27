@@ -166,7 +166,7 @@ export function useFixtureAdmin() {
     byes: {
       help: byeRounds.length
         ? `AFL byes are in for AFL round${byeRounds.length === 1 ? '' : 's'} ${listOf(byeRounds)}. Coaches can\u2019t name a player whose club has a bye. Fetch them again if the AFL changes its fixture.`
-        : 'Fetch the AFL\u2019s byes, and coaches can\u2019t name a player whose club isn\u2019t playing that round.',
+        : 'Fetch the AFL\u2019s byes. Coaches can plan for them in the draft, and can\u2019t name a player whose club isn\u2019t playing that round.',
       show: season.status !== 'complete',
       loading: byes.isPending,
       load: async () => {

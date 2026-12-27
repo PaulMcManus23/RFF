@@ -11,7 +11,7 @@ export function AdminFixturePage() {
         <RegularSeasonCard regular={vm.regular} />
         <FinalsCard finals={vm.finals} />
       </div>
-      {vm.draw.length > 0 && <ByesBar byes={vm.byes} />}
+      <ByesBar byes={vm.byes} />
       {vm.draw.length > 0 && <LockoutBar lockouts={vm.lockouts} />}
       {vm.finals.weeks.length > 0 && <DrawList title='Finals' weeks={vm.finals.weeks} />}
       {vm.draw.length > 0 && <DrawList title='Draw' weeks={vm.draw} />}

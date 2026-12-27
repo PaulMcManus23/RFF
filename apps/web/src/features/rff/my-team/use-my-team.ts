@@ -61,7 +61,7 @@ export function useMyTeam() {
   const [draft, setDraft] = useState<{ picks: string[]; was: Team } | null>(null)
   const latest = useLatestSeason()
   const submit = useLeagueCommand((g, a: { year: number; lineup: SubmitLineup }) => g.submitLineup(a.year, a.lineup))
-  const figures = useFigures(query.data)
+  const figures = useFigures(query.data, { thisSeasonOnly: true })
   // Another round, coach or season is a fresh page, which would drop what's been picked: ask first.
   const leaving = useBlocker({
     shouldBlockFn: ({ current, next }) => draft !== null && current.pathname === next.pathname,
@@ -180,7 +180,7 @@ export function useMyTeam() {
           onChange: (v: string) => set(i, v),
           placeholder: missing[i] ? `${missing[i]} has a bye` : 'Pick a player',
           picked: options.find((o) => o.value === current[i]) ?? null,
-          /** What the figures are, above the choices. Null without stats. */
+          /** What the figures are, above the choices. Null until this season has stats. */
           figuresTitle: figures.year && position ? `${figures.year} points a game as ${positionNoun[position]}` : null,
           options,
         },

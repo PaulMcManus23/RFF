@@ -26,6 +26,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
     Notes and positions are kept by player, so they follow them to My players, which counts them (`position-cover.ts`). The wish list also has S for a smokie, which My players leaves out.
     The API still has planned positions (C# `PlannedPositions.cs`, `IPlannedPositions`), one a player and private to the coach. The web app no longer uses them.
     Both show in drawers (`use-drawers.ts`): a tab each, pinned left or right (remembered in the browser). Below `xl` they share one sheet.
+    My players also shows the rounds AFL byes leave short at a position (`byeCover`), counting tags as `positionCover` does: a player tagged for two positions counts at both. Before there's a fixture the rounds are the AFL's (`byeRounds`), so an admin can fetch byes without one.
   - `PageShell`'s `fit` makes a page fill the window from `xl` up, so its panels scroll and not the page. `useFullScreen` lets a page hide the sidebar and header in place, keeping its state.
   - A command takes a season and input and returns a `CommandResult {season, action, detail}`.
   - It throws a `CommandError` when the input breaks a rule.
@@ -97,7 +98,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - A DNP ruling is rarely needed: it's in the menu on a player's name (admins), and shows only where it's been made.
 - **Player form** (`features/rff/form`): points a game at every position, on the draft's player panel, the Available tab and a coach's list.
   - The API adds up stats (`PlayerForm.Of`, `GET player-form`); the web app turns them into points with the season's `statPoints` (`lib/rff/player-form.ts`). Only games played count. It's last year's stats until this season has a round loaded. A player's season also compares with the year before that, when it's loaded.
-  - My team shows it too, in each slot's list of players: points a game at that slot's position, best first (`use-figures.ts`, shared with `usePlayerForm`).
+  - My team shows it too, in each slot's list of players: points a game at that slot's position, best first (`use-figures.ts`, shared with `usePlayerForm`). Unlike the draft, it only ever shows this season's: nothing until a round of stats is loaded.
   - The fewest games to be ranked is each coach's choice, kept in their browser (`form-store.ts`). Players under it still show, sorted below the rest.
 - Rule variants are strategy maps, for example `scorers: Record<TeamScoring, LineupScorer>`, not `if` chains.
 - Rules are per-season settings (`season.settings`). Never hard-code them.

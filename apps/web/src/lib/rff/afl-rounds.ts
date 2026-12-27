@@ -17,6 +17,17 @@ export const byesOf = (season: Season, round: Round): string[] => season.aflByes
 export const hasBye = (season: Season, round: Round, club: string | null) => club !== null && byesOf(season, round).includes(club)
 
 /**
+ * The rounds with AFL byes, and the clubs off in each. A season without a fixture yet (often, while
+ * it's drafting) has no rounds of its own, so these are the AFL's.
+ */
+export const byeRounds = (season: Season): { round: number; name: string; clubs: string[] }[] =>
+  season.rounds.length
+    ? season.rounds
+        .map((r) => ({ round: r.round, name: r.name, clubs: byesOf(season, r) }))
+        .filter((r) => r.clubs.length)
+    : Object.entries(season.aflByes ?? {}).map(([n, clubs]) => ({ round: Number(n), name: `AFL round ${n}`, clubs }))
+
+/**
  * Sets which clubs have a bye in every AFL round, replacing what was known. Teams already named stay
  * as they are.
  */

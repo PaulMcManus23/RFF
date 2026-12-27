@@ -72,6 +72,14 @@ describe('fixture admin', () => {
     expect(ready(result.current).draw[0].byes).toBe('AFL byes: Carlton and Melbourne')
   })
 
+  it('fetches byes before there’s a fixture, for coaches to draft by', async () => {
+    const { result, gateway } = await renderWithLeague(useFixtureAdmin, { season: { status: 'drafting', rounds: [], lockedRounds: [] } })
+    await expect.poll(() => result.current.ready).toBe(true)
+    expect(ready(result.current).byes.show).toBe(true)
+    await act(() => ready(result.current).byes.load())
+    expect((await gateway.getSeason(2026)).aflByes).toMatchObject({ 13: ['CAR', 'MEL'] })
+  })
+
   it('schedules the next finals week under the name given', async () => {
     const regular = demoSeason.rounds.filter((r) => r.stage === 'regular')
     const done = regular.map((r) => (r.round === 21 ? { ...r, matches: regular[13].matches } : r))

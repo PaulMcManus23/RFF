@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { pageStories } from '@/test-utils/page-stories'
-import { demoDraftSeason, demoSetupSeason } from '@/test-fixtures/demo-draft'
+import { demoByePlanning, demoDraftSeason, demoSetupSeason } from '@/test-fixtures/demo-draft'
 import { screen } from 'storybook/test'
 import { useDraftDrawerStore } from '@/stores/draft-drawer-store'
 import { useLiveStore } from '@/stores/live-store'
@@ -140,6 +140,17 @@ export const DraftMyPlayers: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
     await userEvent.click(await screen.findByRole('tab', { name: 'My players' }))
+  },
+}
+/** Rounds where AFL byes leave them short stand out, and pointing at one says who's off. */
+export const DraftByesTooltip: Story = {
+  ...DraftPersonal,
+  name: 'My players, byes tooltip',
+  parameters: { path: '/draft', ...demoByePlanning() },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
+    await userEvent.click(await screen.findByRole('tab', { name: 'My players' }))
+    await userEvent.click(await screen.findByRole('button', { name: /^AFL round 12 byes: short/ }))
   },
 }
 /** The wish list pinned left and the players right, with the sidebar and header out of the way. */

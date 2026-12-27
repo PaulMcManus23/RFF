@@ -1,4 +1,4 @@
-import { demoDraftSeason, demoSetupSeason } from '@/test-fixtures/demo-draft'
+import { demoByePlanning, demoDraftSeason, demoSetupSeason } from '@/test-fixtures/demo-draft'
 import { createDemoGateway } from '@/test-fixtures/demo-season'
 import { renderWithLeague } from '@/test-utils/league'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -229,6 +229,42 @@ describe('useDraftPage', () => {
       expect(personal().drawers.hidden).toBe('Wish list and My players')
       await act(() => personal().drawers.show())
       expect(personal().drawers.right).not.toBeNull()
+    })
+
+    it('shows the rounds AFL byes leave short, going by the positions tagged', async () => {
+      const { season, jottings } = demoByePlanning()
+      const { result, act } = await renderWithLeague(() => useDraftPage(), {
+        gateway: createDemoGateway(season, { jottings }),
+      })
+      await expect.poll(() => result.current.ready).toBe(true)
+      await act(() => ready(result.current).personal!.toggle())
+      const byes = () => ready(result.current).personal!.positions.byes
+      await expect.poll(() => byes().rounds.map((r) => [r.label, r.short])).toEqual([
+        ['R12', 'F 2/3'],
+        ['R13', 'R 0/1'],
+        ['R21', null],
+      ])
+      expect(byes().rounds[0]).toMatchObject({
+        name: 'AFL round 12 byes: short at forward (2 for 3 spots)',
+        clubs: 'Adelaide, Collingwood, Geelong and Sydney',
+        off: 'Yours: Jack Hollis (F), Riley Sutton (F, M), Finn Nolan (T) and Ollie Merritt',
+        shortages: 'Short at forward (2 for 3 spots)',
+      })
+      expect(byes().rounds[2]).toMatchObject({ name: 'AFL round 21 byes', off: null, shortages: '' })
+
+      // Tagging another ruck covers the round.
+      const spare = ready(result.current).personal!.positions.players.find((p) => p.player === 'Ollie Merritt')!
+      await act(() => spare.tags.find((t) => t.code === 'R')!.toggle())
+      expect(byes().rounds[1].short).toBeNull()
+    })
+
+    it('says when the byes aren’t in', async () => {
+      const { result, act } = await render()
+      await act(() => ready(result.current).personal!.toggle())
+      expect(ready(result.current).personal!.positions.byes).toMatchObject({
+        rounds: [],
+        help: expect.stringMatching(/aren’t in yet/),
+      })
     })
 
     it('pins each tab to a side, and remembers it', async () => {

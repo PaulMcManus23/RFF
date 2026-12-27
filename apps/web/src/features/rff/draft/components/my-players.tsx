@@ -1,5 +1,6 @@
 import { Badge } from '@/components/ui/badge'
 import type { PersonalView } from '../use-personal-view'
+import { ByeRounds } from './bye-rounds'
 import { PlayerJotting } from './player-jotting'
 
 type Props = { positions: PersonalView['positions'] }
@@ -22,6 +23,7 @@ export function MyPlayers({ positions }: Props) {
             </li>
           ))}
         </ul>
+        <ByeRounds byes={positions.byes} />
       </div>
       <div className='min-h-0 flex-1 overflow-auto px-4 pb-3'>
         {positions.players.length === 0 && (

@@ -284,12 +284,15 @@ describe('useMyTeam', () => {
       expect(few.slice(first).every((f) => /^\d games?$/.test(f!))).toBe(true)
     })
 
-    it('keeps the list’s own order without stats', async () => {
-      const gateway = { ...createDemoGateway(season), getPlayerForm: async () => ({ year: 2025, rounds: 0, players: [] }) }
+    it('leaves last year’s stats out, and keeps the list’s own order until this season has some', async () => {
+      const demo = createDemoGateway(season)
+      const gateway = { ...demo, getPlayerForm: vi.fn(async () => ({ ...(await demo.getPlayerForm(2026)), year: 2025 })) }
       const { result } = await renderWithLeague(() => useMyTeam(), { gateway, address: '/my-team?round=14' })
       await expect.poll(() => result.current.ready).toBe(true)
+      await expect.poll(() => gateway.getPlayerForm.mock.settledResults.length).toBeGreaterThan(0)
       const [slot] = open(result.current).starters.rows[0].slots
       expect(slot.figuresTitle).toBeNull()
+      expect(slot.options.every((o) => o.figures === null)).toBe(true)
       expect(slot.options.map((o) => o.player)).toEqual(season.lists.alex.filter((p) => !p.delisted && (p.fromRound ?? 0) <= 14).map((p) => p.player))
     })
   })
