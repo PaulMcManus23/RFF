@@ -71,7 +71,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
   - Each round has an AFL round (`aflRound`, its own number when left out) and a lockout (`locksAt`, the AFL round's first bounce), set by `setLockouts` on the Fixture page or Claude's `set_lockouts`.
   - Teams lock at `locksAt` (`isOpenForTeams(season, round, now)`). An admin's `override` gets past the lockout time, never into a locked round or one with scores in (`whyClosed`: naming a team would clear its scores).
   - AFL byes (`afl-rounds.ts`, C# `AflByes.cs`): `season.aflByes` lists the clubs with a bye by AFL round, not the league's, so changing a round's `aflRound` brings its byes with it. "A bye" alone means the league's own (a match with no away side).
-    An admin fetches them (Fixture page, `PUT afl-byes`, `IAflFixture`), and `submitLineup` then refuses a player whose club has one, even with an override. Without them nothing is refused. They're kept in Cosmos only (`SeasonItem`), not the old SQL store.
+    An admin fetches them (Fixture page, `PUT afl-byes`, `IAflFixture`), and `submitLineup` then refuses a player whose club has one, even with an override. Without them nothing is refused. They're kept on `SeasonItem`.
     A team that carries over keeps its players with a bye: they just don't play, and are back next round. Never blank them there, or they'd be lost from every later round.
   - A lockout time must say its time zone (`Z` or `+11:00`); both sides refuse one without.
   - Rules that need the time are handed it, never read the clock: on the web the gateway passes `now`, in C# `SeasonCommandRunner` gives an `IClockedSeasonCommand` the time it stamps in the log. Views use `useNow()`.
