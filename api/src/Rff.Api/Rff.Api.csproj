@@ -12,7 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Rff.Cosmos\Rff.Cosmos.csproj" />
-    <ProjectReference Include="..\Rff.Data\Rff.Data.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Update="host.json" CopyToOutputDirectory="PreserveNewest" />

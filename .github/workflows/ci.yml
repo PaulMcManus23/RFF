@@ -5,10 +5,8 @@
 #  - an Entra app registration with a federated credential for this repo's `production` environment,
 #    and Contributor on the resource group
 #  - a GitHub environment `production` holding:
-#      variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, RFF_RESOURCE_GROUP,
-#                 and optionally RFF_STORE
+#      variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, RFF_RESOURCE_GROUP
 #      secrets:   RFF_ADMIN_EMAILS, and optionally RFF_AGENT_TOKEN_HASHES and RFF_LIVE_UPDATES
-#                 (RFF_SQL_ADMIN_PASSWORD and RFF_SQL_APP_PASSWORD only to go back to SQL)
 
 name: CI
 
@@ -60,20 +58,8 @@ jobs:
       run:
         working-directory: api
     services:
-      # A throwaway SQL Server for the store tests: it lives for one job and holds no league data.
-      sql:
-        image: mcr.microsoft.com/mssql/server:2022-latest
-        ports:
-          - 1433:1433
-        env:
-          ACCEPT_EULA: 'Y'
-          MSSQL_SA_PASSWORD: Ci-only-throwaway-1
-        options: >-
-          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Ci-only-throwaway-1 -Q 'SELECT 1'"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 12
-      # The same for Cosmos DB. The key is the emulator's own, the same for everyone.
+      # A throwaway Cosmos DB emulator for the store tests: it lives for one job and holds no league data.
+      # The key is the emulator's own, the same for everyone.
       cosmos:
         image: mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-latest
         ports:
@@ -91,30 +77,22 @@ jobs:
       - name: Wait for the Cosmos DB emulator
         run: curl --silent --fail --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8080/ready
       - name: Check formatting
-        run: dotnet tool restore && dotnet format --verify-no-changes
+        run: dotnet format --verify-no-changes
       - name: Test
         run: dotnet test
         env:
-          RFF_SQL_TESTS: Server=localhost,1433;User Id=sa;Password=Ci-only-throwaway-1;TrustServerCertificate=true
           RFF_COSMOS_TESTS: AccountEndpoint=https://localhost:8081/;AccountKey=C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw==;DisableServerCertificateValidation=true
       - name: Check the Bicep
         working-directory: infra
         run: az bicep build --file main.bicep --stdout > /dev/null
       - name: Publish
-        run: |
-          dotnet publish src/Rff.Api -c Release -o "$RUNNER_TEMP/api"
-          dotnet publish src/Rff.Tools -c Release -o "$RUNNER_TEMP/tools"
+        run: dotnet publish src/Rff.Api -c Release -o "$RUNNER_TEMP/api"
       - uses: actions/upload-artifact@v4
         with:
           name: api
           path: ${{ runner.temp }}/api
           if-no-files-found: error
           include-hidden-files: true
-      - uses: actions/upload-artifact@v4
-        with:
-          name: tools
-          path: ${{ runner.temp }}/tools
-          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: infra
@@ -129,7 +107,7 @@ jobs:
     environment:
       name: production
       url: ${{ steps.azure.outputs.web-url }}
-    # One deploy at a time; a newer push waits rather than cancelling a migration half way.
+    # One deploy at a time; a newer push waits rather than cancelling one half way.
     concurrency:
       group: production
       cancel-in-progress: false
@@ -140,9 +118,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: ${{ github.workspace }}
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.x'
       - uses: azure/login@v2
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
@@ -151,14 +126,11 @@ jobs:
       - name: Azure resources
         id: azure
         shell: pwsh
-        run: ./infra/deploy.ps1 -ResourceGroup '${{ vars.RFF_RESOURCE_GROUP }}' -Infra ./infra -Tools ./tools
+        run: ./infra/deploy.ps1 -ResourceGroup '${{ vars.RFF_RESOURCE_GROUP }}' -Infra ./infra
         env:
-          RFF_SQL_ADMIN_PASSWORD: ${{ secrets.RFF_SQL_ADMIN_PASSWORD }}
-          RFF_SQL_APP_PASSWORD: ${{ secrets.RFF_SQL_APP_PASSWORD }}
           RFF_ADMIN_EMAILS: ${{ secrets.RFF_ADMIN_EMAILS }}
           RFF_AGENT_TOKEN_HASHES: ${{ secrets.RFF_AGENT_TOKEN_HASHES }}
           RFF_LIVE_UPDATES: ${{ secrets.RFF_LIVE_UPDATES }}
-          RFF_STORE: ${{ vars.RFF_STORE }}
       - name: Site and API
         uses: Azure/static-web-apps-deploy@v1
         with:

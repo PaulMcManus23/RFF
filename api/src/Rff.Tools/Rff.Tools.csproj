@@ -6,7 +6,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Rff.Import\Rff.Import.csproj" />
     <ProjectReference Include="..\Rff.Cosmos\Rff.Cosmos.csproj" />
-    <ProjectReference Include="..\Rff.Data\Rff.Data.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Rff.Domain" />

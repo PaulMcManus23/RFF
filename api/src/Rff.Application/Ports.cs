@@ -10,7 +10,7 @@ public sealed record LeagueUser(string Email, string Name, bool IsAgent = false)
 /// <summary>A season as stored, with the token that detects someone else saving first.</summary>
 public sealed record StoredSeason(Season Season, string Version);
 
-/// <summary>Where seasons live. The API uses SQL; tests and offline dev use memory.</summary>
+/// <summary>Where seasons live. The API uses Cosmos DB; tests and offline dev use memory.</summary>
 public interface ISeasonStore
 {
     Task<IReadOnlyList<int>> YearsAsync(CancellationToken cancellationToken);
