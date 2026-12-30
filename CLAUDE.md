@@ -151,6 +151,7 @@ Text for the league's WhatsApp chat comes from `lib/rff/share-text.ts` (`*bold*`
   CHROMIUM_PATH=/opt/pw-browsers/chromium pnpm test
   CHROMIUM_PATH=/opt/pw-browsers/chromium pnpm screenshots
   ```
+- Before you edit, run `git fetch` and bring `main` up to date (`git pull --ff-only`): cloud sessions push to it too, so a checkout can be days behind.
 - Before you push, run `pnpm exec tsc -b`, `pnpm lint`, `pnpm test` and `pnpm build`. All must pass.
 - C#: from `api`, run `dotnet format --verify-no-changes` and `dotnet test`. Warnings are errors.
   - Set `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `TESTINGPLATFORM_TELEMETRY_OPTOUT=1`.
