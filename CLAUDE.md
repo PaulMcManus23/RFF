@@ -165,6 +165,7 @@ Text for the league's WhatsApp chat comes from `lib/rff/share-text.ts` (`*bold*`
 ## Platform
 
 - Hosting: Azure Static Web Apps Free, with managed C# .NET isolated Functions.
+- Address: `rff.bypmac.dev` (DNS at Cloudflare, DNS only), set by the GitHub variable `RFF_CUSTOM_DOMAIN`. The `azurestaticapps.net` address works too, so SignalR's allowed origins need both.
 - Who opens the app: `IVisitLog` (`CosmosVisitLog`), noted when the app asks `/api/me`; admins see it on the Coaches page.
 - Errors and slow requests: Application Insights, through the Functions host (daily cap in `infra/main.bicep`). Never log an email or a coach's name.
 - Database: Cosmos DB free tier. Don't move to Azure SQL's free offer: its monthly allowance ran out in 5 days (December 2026) and took RFF down.

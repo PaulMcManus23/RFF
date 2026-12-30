@@ -5,7 +5,8 @@
 #  - an Entra app registration with a federated credential for this repo's `production` environment,
 #    and Contributor on the resource group
 #  - a GitHub environment `production` holding:
-#      variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, RFF_RESOURCE_GROUP
+#      variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, RFF_RESOURCE_GROUP,
+#                 and optionally RFF_CUSTOM_DOMAIN
 #      secrets:   RFF_ADMIN_EMAILS, and optionally RFF_AGENT_TOKEN_HASHES and RFF_LIVE_UPDATES
 
 name: CI
@@ -131,6 +132,7 @@ jobs:
           RFF_ADMIN_EMAILS: ${{ secrets.RFF_ADMIN_EMAILS }}
           RFF_AGENT_TOKEN_HASHES: ${{ secrets.RFF_AGENT_TOKEN_HASHES }}
           RFF_LIVE_UPDATES: ${{ secrets.RFF_LIVE_UPDATES }}
+          RFF_CUSTOM_DOMAIN: ${{ vars.RFF_CUSTOM_DOMAIN }}
       - name: Site and API
         uses: Azure/static-web-apps-deploy@v1
         with:

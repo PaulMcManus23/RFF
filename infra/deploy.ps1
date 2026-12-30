@@ -9,7 +9,8 @@
      action, and web-url.
 
   Reads these from the environment, all optional: RFF_ADMIN_EMAILS and RFF_AGENT_TOKEN_HASHES (both
-  comma-separated) and RFF_LIVE_UPDATES (false: no SignalR Service).
+  comma-separated), RFF_LIVE_UPDATES (false: no SignalR Service) and RFF_CUSTOM_DOMAIN (the site's
+  own domain; see docs/deploy.md).
 #>
 param(
     [Parameter(Mandatory)] [string] $ResourceGroup,

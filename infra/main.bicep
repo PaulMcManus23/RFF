@@ -24,6 +24,9 @@ param agentTokenHashes array = []
 @description('Live updates through Azure SignalR Service Free. A subscription can have only one Free SignalR Service: set false if yours already has one, and the app polls instead.')
 param liveUpdates bool = true
 
+@description('A domain of your own for the site, such as rff.example.com. Its CNAME record must already point at the site: Azure checks it on every deploy. Empty: only the azurestaticapps.net address.')
+param customDomain string = ''
+
 @description('API requests and errors in Application Insights. False: no monitoring resources.')
 param monitoring bool = true
 
@@ -114,9 +117,12 @@ resource live 'Microsoft.SignalRService/signalR@2024-03-01' = if (liveUpdates) {
     features: [
       { flag: 'ServiceMode', value: 'Serverless' }
     ]
-    // Browsers connect from the site only.
+    // Browsers connect from the site only, at either of its addresses.
     cors: {
-      allowedOrigins: ['https://${web.properties.defaultHostname}']
+      allowedOrigins: concat(
+        ['https://${web.properties.defaultHostname}'],
+        empty(customDomain) ? [] : ['https://${customDomain}']
+      )
     }
   }
 }
@@ -160,6 +166,14 @@ resource web 'Microsoft.Web/staticSites@2024-04-01' = {
     allowConfigFileUpdates: true
   }
 
+  // Azure makes and renews the certificate. The azurestaticapps.net address keeps working.
+  resource domain 'customDomains' = if (!empty(customDomain)) {
+    name: empty(customDomain) ? 'none' : customDomain
+    properties: {
+      validationMethod: 'cname-delegation'
+    }
+  }
+
   resource settings 'config' = {
     name: 'appsettings'
     properties: union(
@@ -176,5 +190,5 @@ resource web 'Microsoft.Web/staticSites@2024-04-01' = {
 }
 
 output webName string = web.name
-output webUrl string = 'https://${web.properties.defaultHostname}'
+output webUrl string = 'https://${empty(customDomain) ? web.properties.defaultHostname : customDomain}'
 output cosmosName string = cosmos.name

@@ -45,6 +45,8 @@ Deploying runs `infra/deploy.ps1`, which:
    - `AZURE_CLIENT_ID`: the app registration's client ID.
    - `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`.
    - `RFF_RESOURCE_GROUP`: `rff`, or your group's name.
+   - `RFF_CUSTOM_DOMAIN` (optional): the site's own domain. See
+     [A domain of your own](#a-domain-of-your-own).
 
    Secrets:
    - `RFF_ADMIN_EMAILS`: comma-separated sign-ins that are admins in every season. You need one to
@@ -54,6 +56,24 @@ Deploying runs `infra/deploy.ps1`, which:
      See [docs/claude.md](claude.md).
 4. **First deploy.** Push to `main`, or run the CI workflow by hand (Actions, CI, Run workflow, on
    `main`).
+
+## A domain of your own
+
+RFF is at `rff.bypmac.dev`, with its DNS at Cloudflare. The `azurestaticapps.net` address still works.
+The Free plan allows two custom domains, and Azure makes and renews the certificate.
+
+1. Add a DNS record: type `CNAME`, name `rff`, target the site's `azurestaticapps.net` address. In
+   Cloudflare set it to **DNS only** (grey cloud). Proxied hides the CNAME, so Azure can't check it.
+2. Set the variable `RFF_CUSTOM_DOMAIN` in the `production` environment, and run the CI workflow.
+   That adds the domain to the site, and lets browsers there connect to SignalR.
+
+Add the record first, and keep it: a deploy fails if Azure can't find it.
+
+- **Sign-in** needs no change: Static Web Apps' built-in Microsoft sign-in works at any of the site's addresses.
+- **Each address is its own app to a browser.** People sign in again at the new one, and reinstall the
+  app from there. What's kept in the browser (such as pinned drawers) starts afresh.
+- **Clearing the variable doesn't remove the domain.** Use `az staticwebapp hostname delete`, then delete
+  the DNS record.
 
 ## Load the history
 
