@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import {
   useDraftDrawerStore,
   type DrawerSide,
@@ -10,11 +11,19 @@ const TABS: { id: DrawerTab; label: string }[] = [
   { id: 'players', label: 'My players' },
 ]
 const OPEN = { left: false, right: false }
+const CLOSED = { left: true, right: true }
 
-/** The personal view's drawers: a tab each for the wish list and the coach's players, on either side. */
-export function useDrawers() {
+/**
+ * The personal view's drawers: a tab each for the wish list and the coach's players, on either side.
+ * `tucked` starts them closed on a narrow screen, where they'd cover a page nobody has seen yet.
+ */
+export function useDrawers({ tucked }: { tucked: boolean }) {
   const { sides, pin } = useDraftDrawerStore()
-  const [closed, setClosed] = useState(OPEN)
+  // Below Tailwind's xl, where both tabs share the sheet.
+  const narrow = useMediaQuery('(width < 80rem)')
+  /** What the coach has opened and closed, once they have. */
+  const [chosen, setClosed] = useState<typeof OPEN | null>(null)
+  const closed = chosen ?? (tucked && narrow ? CLOSED : OPEN)
   /** The tab chosen last: it's in front when both share a drawer. */
   const [front, setFront] = useState<DrawerTab>('wishes')
 
@@ -53,11 +62,11 @@ export function useDrawers() {
     right,
     /** On a narrow screen both tabs share one drawer that slides over the page. */
     sheet: {
-      open: !!left || !!right,
+      open: narrow && (!!left || !!right),
       tabs: TABS,
       active: activeOf(TABS),
       select: setFront,
-      close: () => setClosed({ left: true, right: true }),
+      close: () => setClosed(CLOSED),
     },
     /** Names the tabs in closed drawers, for the button that brings them back. */
     hidden: hidden.length ? hidden.map((t) => t.label).join(' and ') : null,

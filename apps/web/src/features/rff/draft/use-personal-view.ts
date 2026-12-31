@@ -59,15 +59,18 @@ function byeRound({ round, name, clubs, off, short }: ReturnType<typeof byeCover
 
 /**
  * A coach's own planning during the draft: their wish list, and a note and the positions they could
- * fill for any player (the API keeps them for the coach alone, on all their devices). Off until they turn it on, so sharing the draft
- * page doesn't give it away. Null for someone who doesn't coach this season.
+ * fill for any player (the API keeps them for the coach alone, on all their devices). Before the draft
+ * opens it's what the page is for, so it's always on. From then on it's off until they turn it on, so
+ * sharing the draft page doesn't give it away. Null for someone who doesn't coach this season.
  */
 export function usePersonalView(
   season: Season | undefined,
   coachId: string | null
 ) {
-  const [open, setOpen] = useState(false)
-  const drawers = useDrawers()
+  const [on, setOn] = useState(false)
+  const planning = season?.status === 'setup'
+  const open = planning || on
+  const drawers = useDrawers({ tucked: planning })
   const [filter, setFilter] = useState(NO_FILTER)
   const coaching = !!season?.coaches.some((c) => c.id === coachId)
   const jottings = useJottings(
@@ -167,8 +170,10 @@ export function usePersonalView(
 
   return {
     open,
+    /** Whether it can be turned off: not before the draft opens. */
+    optional: !planning,
     toggle: () => {
-      setOpen(!open)
+      setOn(!on)
       drawers.show()
     },
     /** There's something to show and change. */

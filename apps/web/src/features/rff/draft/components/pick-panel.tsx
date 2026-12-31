@@ -33,6 +33,8 @@ type Props = {
   onChoose: (p: PoolPlayer) => void
   /** The coach's wish list, while their personal view is on. */
   wishes?: Pick<PersonalView['wishes'], 'isWished' | 'toggle'>
+  /** Take the whole page, when there's no board beside it. */
+  fill?: boolean
 }
 
 export function PickPanel({
@@ -42,10 +44,18 @@ export function PickPanel({
   canPick,
   onChoose,
   wishes,
+  fill = false,
 }: Props) {
   const vm = useAvailablePlayers(season)
   return (
-    <Card className='gap-3 xl:h-1/2 xl:min-h-96 xl:shrink-0 xl:@2xl:h-auto xl:@2xl:min-h-0 xl:@2xl:w-80'>
+    <Card
+      className={cn(
+        'gap-3 xl:min-h-96 xl:@2xl:min-h-0',
+        fill
+          ? 'xl:h-full xl:@2xl:flex-1'
+          : 'xl:h-1/2 xl:shrink-0 xl:@2xl:h-auto xl:@2xl:w-80'
+      )}
+    >
       <CardHeader>
         <CardTitle className='flex items-center gap-2'>
           <Timer className='size-5 text-primary' /> {heading}
@@ -76,7 +86,12 @@ export function PickPanel({
         </div>
         <FormControls form={vm.form} />
       </CardHeader>
-      <CardContent className='max-h-[28rem] overflow-auto xl:max-h-none xl:min-h-0 xl:flex-1'>
+      <CardContent
+        className={cn(
+          'overflow-auto xl:max-h-none xl:min-h-0 xl:flex-1',
+          fill ? 'max-h-[60svh]' : 'max-h-[28rem]'
+        )}
+      >
         <ul className='divide-y'>
           {vm.shown.map((p) => (
             <li

@@ -3,7 +3,6 @@ import { PanelLeft, PanelRight, X } from 'lucide-react'
 import type { DrawerTab } from '@/stores/draft-drawer-store'
 import type { PoolPlayer } from '@/lib/rff/list-rules'
 import { cn } from '@/lib/utils'
-import { useMediaQuery } from '@/hooks/use-media-query'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -67,12 +66,10 @@ export function DockedDrawer({ drawer, ...props }: Props & { drawer: Drawer }) {
 
 /** Both tabs in one drawer that slides over the page. Narrow screens only. */
 export function SheetDrawer(props: Props) {
-  // Below Tailwind's xl, where the docked drawers are hidden.
-  const narrow = useMediaQuery('(width < 80rem)')
   const { sheet } = props.personal.drawers
   return (
     <Sheet
-      open={narrow && sheet.open}
+      open={sheet.open}
       onOpenChange={(open) => !open && sheet.close()}
     >
       <SheetContent

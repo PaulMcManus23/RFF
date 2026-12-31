@@ -21,12 +21,13 @@ The repo is public. Never commit league data: coach names, emails, scores, money
     An admin can undo the last pick, or reset the draft (`resetDraft`): every list and named team cleared, back to setup, refused once a round has a score. It also closes an open draft with no picks (all undone).
   - The draft's spectator view (`/draft/spectate`) is for sharing in a meeting: its hook reads nothing about the signed-in person. `staticData.fullScreen` on a route drops the sidebar and header.
   - The draft's personal view is private to a coach and starts off on every visit. Never put any of it in the season, the activity log or the spectator view.
+    Before the draft opens (setup) it's all the page shows and can't be turned off: the players to star and the wish list, no board. Opening the draft turns it off, so the board can be shared. Someone who isn't coaching sees just the players.
     The wish list (`wish-list.ts`, C# `Jottings.cs`) has each player's note and the positions they could fill (toggle buttons, `PlayerJotting`). The API keeps it for the coach alone (`IJottings`), so it's on all their devices.
     `useJottings` shows a change at once and saves it soon after, as only the fields that changed: two devices can change the same player. `withLocalWishLists` brings over lists kept in a browser before that.
     Notes and positions are kept by player, so they follow them to My players, which counts them (`position-cover.ts`). The wish list also has S for a smokie, which My players leaves out.
     Filtering the wish list (`matchesFilter`): any of the positions chosen, and only smokies among them when S is on.
     The API still has planned positions (C# `PlannedPositions.cs`, `IPlannedPositions`), one a player and private to the coach. The web app no longer uses them.
-    Both show in drawers (`use-drawers.ts`): a tab each, pinned left or right (remembered in the browser). Below `xl` they share one sheet.
+    Both show in drawers (`use-drawers.ts`): a tab each, pinned left or right (remembered in the browser). Below `xl` they share one sheet, which starts closed before the draft opens so it doesn't cover the players.
     My players also shows the rounds AFL byes leave short at a position (`byeCover`), counting tags as `positionCover` does: a player tagged for two positions counts at both. Before there's a fixture the rounds are the AFL's (`byeRounds`), so an admin can fetch byes without one.
   - `PageShell`'s `fit` makes a page fill the window from `xl` up, so its panels scroll and not the page. `useFullScreen` lets a page hide the sidebar and header in place, keeping its state.
   - A command takes a season and input and returns a `CommandResult {season, action, detail}`.

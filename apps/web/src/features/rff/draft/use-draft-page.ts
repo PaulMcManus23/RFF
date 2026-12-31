@@ -65,6 +65,7 @@ export function useDraftPage() {
     }
 
   const state = draftState(season)
+  const planning = season.status === 'setup'
   const name = (id: string) =>
     season.coaches.find((c) => c.id === id)?.name ?? id
   const isAdmin = role.isAdmin
@@ -84,7 +85,7 @@ export function useDraftPage() {
   const n = state.order.length
 
   const description =
-    season.status === 'setup'
+    planning
       ? `Snake order: 1 to ${n}, then ${n} to 1. ${state.rounds} rounds once the draft opens.`
       : next
         ? `Pick ${next.overall} of ${state.total}, round ${next.round}. ${mine ? "You're on the clock." : `${onClockName} is on the clock.`}`
@@ -127,19 +128,24 @@ export function useDraftPage() {
     description,
     fullScreen,
     live: { status: liveStatus, label: liveLabels[liveStatus] },
-    order: state.order,
-    rows: board(season, state.order, state.picks, next?.overall ?? null).map(
-      (row) => ({
-        ...row,
-        cells: row.cells.map((c) => ({
-          ...c,
-          tags:
-            c.pick && c.key === myId
-              ? personal?.tagLabel(c.pick)
-              : undefined,
-        })),
-      })
-    ),
+    /** The picks, once the draft opens. */
+    board: planning
+      ? null
+      : {
+          order: state.order,
+          rows: board(season, state.order, state.picks, next?.overall ?? null).map(
+            (row) => ({
+              ...row,
+              cells: row.cells.map((c) => ({
+                ...c,
+                tags:
+                  c.pick && c.key === myId
+                    ? personal?.tagLabel(c.pick)
+                    : undefined,
+              })),
+            })
+          ),
+        },
     progress: { made: state.picks.length, total: state.total },
 
     /** The signed-in coach's own planning, or null when they don't coach this season. */
@@ -148,10 +154,14 @@ export function useDraftPage() {
     canPickWish: mine,
 
     /** Before the draft opens, the pool to build a wish list from. */
-    browse:
-      !next && season.status === 'setup' && personal?.open
-        ? { heading: 'AFL players', note: 'Star players for your wish list.' }
-        : null,
+    browse: planning
+      ? {
+          heading: 'AFL players',
+          note: personal
+            ? 'Star players for your wish list. Only you can see it.'
+            : "The draft hasn't opened yet.",
+        }
+      : null,
 
     /** Shown while the draft is open. */
     clock: next
@@ -176,7 +186,7 @@ export function useDraftPage() {
         }
       : null,
 
-    canOpen: isAdmin && season.status === 'setup',
+    canOpen: isAdmin && planning,
     openDraft: () =>
       run(
         () => open.mutateAsync(),

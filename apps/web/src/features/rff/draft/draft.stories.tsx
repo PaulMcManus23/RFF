@@ -17,6 +17,7 @@ export const Draft: Story = {
   parameters: { path: '/draft' },
   render: () => <DraftPage />,
 }
+/** Before the draft opens the page is a coach's wish list and the players to fill it from. */
 export const DraftBeforeItOpens: Story = {
   name: 'Before it opens',
   parameters: { path: '/draft', season: demoSetupSeason() },
@@ -104,14 +105,11 @@ export const DraftPersonal: Story = {
     await userEvent.click(screen.getByRole('tab', { name: 'Wish list' }))
   },
 }
-/** Before the draft opens a coach can already build their wish list. */
+/** The same with a wish list under way. */
 export const DraftPersonalBeforeItOpens: Story = {
-  name: 'Personal view before it opens',
+  name: 'Wish list before it opens',
   parameters: { path: '/draft', season: demoSetupSeason(), jottings: wishesFor(demoSetupSeason(), [[3, 'First choice'], [12, '']]) },
   render: () => <DraftPage />,
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: 'Personal view' }))
-  },
 }
 /** The wish list narrowed to forwards and midfielders who are smokies. */
 export const DraftWishListFiltered: Story = {

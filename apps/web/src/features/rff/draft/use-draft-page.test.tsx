@@ -1,7 +1,8 @@
 import { demoByePlanning, demoDraftSeason, demoSetupSeason } from '@/test-fixtures/demo-draft'
 import { createDemoGateway } from '@/test-fixtures/demo-season'
 import { renderWithLeague } from '@/test-utils/league'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { page } from 'vitest/browser'
 import { useAuthStore } from '@/stores/auth-store'
 import { useDraftDrawerStore } from '@/stores/draft-drawer-store'
 import { useFullScreenStore } from '@/stores/full-screen-store'
@@ -33,6 +34,7 @@ describe('useDraftPage', () => {
     const { result, act } = await render(demoSetupSeason(3))
     expect(ready(result.current).canOpen).toBe(true)
     expect(ready(result.current).clock).toBeNull()
+    expect(ready(result.current).board).toBeNull()
 
     await act(async () => {
       await ready(result.current).openDraft()
@@ -46,7 +48,7 @@ describe('useDraftPage', () => {
       heading: 'Your pick',
     })
     expect(vm.description).toBe("Pick 1 of 24, round 1. You're on the clock.")
-    expect(vm.rows[0].cells[0].onClock).toBe(true)
+    expect(vm.board!.rows[0].cells[0].onClock).toBe(true)
   })
 
   it('shows a coach who is waiting when their next pick comes', async () => {
@@ -186,6 +188,9 @@ describe('useDraftPage', () => {
       })
     })
 
+    // Vitest's own size.
+    afterEach(() => page.viewport(414, 896))
+
     /** The draft page with the personal view on and its list fetched. */
     async function renderPersonal(season?: Parameters<typeof render>[0]) {
       const r = await render(season)
@@ -215,6 +220,58 @@ describe('useDraftPage', () => {
       expect(ready(result.current).personal?.open).toBe(false)
       signIn('nobody', true)
       await expect.poll(() => ready(result.current).personal).toBeNull()
+    })
+
+    it('is what the page is for before the draft opens, and off once it does', async () => {
+      const { result, act, gateway } = await render(demoSetupSeason(3))
+      const vm = () => ready(result.current)
+      expect(vm().board).toBeNull()
+      expect(vm().personal).toMatchObject({ open: true, optional: false })
+      expect(vm().browse?.note).toBe('Star players for your wish list. Only you can see it.')
+      await expect.poll(() => vm().personal!.ready).toBe(true)
+      const [player] = availablePlayers(vm().season)
+      await act(() => vm().personal!.wishes.toggle(player))
+      expect(vm().personal!.wishes.available.map((w) => w.player)).toEqual([player.player])
+      await expect.poll(() => gateway.getJottings(2026, 'alex'), { timeout: 3000 }).toHaveLength(1)
+
+      await act(async () => {
+        await vm().openDraft()
+      })
+
+      await expect.poll(() => vm().season.status).toBe('drafting')
+      expect(vm().board).not.toBeNull()
+      expect(vm().browse).toBeNull()
+      expect(vm().personal).toMatchObject({ open: false, optional: true })
+    })
+
+    it('shows someone who isn’t coaching only the players before the draft opens', async () => {
+      signIn('nobody', true)
+      const { result } = await render(demoSetupSeason(3))
+      expect(ready(result.current)).toMatchObject({
+        board: null,
+        personal: null,
+        browse: { note: "The draft hasn't opened yet." },
+      })
+    })
+
+    it('leaves the drawers closed on a narrow screen before the draft opens, until asked for', async () => {
+      await page.viewport(390, 844)
+      const { result, act } = await render(demoSetupSeason(3))
+      const drawers = () => ready(result.current).personal!.drawers
+      expect(drawers().sheet.open).toBe(false)
+      expect(drawers().hidden).toBe('Wish list and My players')
+      await act(() => drawers().show())
+      expect(drawers().sheet.open).toBe(true)
+      await act(() => drawers().sheet.close())
+      expect(drawers().sheet.open).toBe(false)
+    })
+
+    it('has the drawers open on a wide screen before the draft opens', async () => {
+      await page.viewport(1440, 900)
+      const { result } = await render(demoSetupSeason(3))
+      const { right, sheet, hidden } = ready(result.current).personal!.drawers
+      expect(right).toMatchObject({ active: 'wishes' })
+      expect([sheet.open, hidden]).toEqual([false, null])
     })
 
     it('closes the drawers without turning the personal view off', async () => {
@@ -294,7 +351,7 @@ describe('useDraftPage', () => {
         demoDraftSeason(2, 3)
       )
       const personal = () => ready(result.current).personal!
-      const cell = () => ready(result.current).rows[0].cells[0]
+      const cell = () => ready(result.current).board!.rows[0].cells[0]
       expect(personal().positions.players).toHaveLength(1)
       expect(cell().tags).toBeUndefined()
 

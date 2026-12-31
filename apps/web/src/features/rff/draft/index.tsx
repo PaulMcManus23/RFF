@@ -18,7 +18,7 @@ import { DockedDrawer, SheetDrawer } from './components/personal-drawer'
 import { PickPanel } from './components/pick-panel'
 import { useDraftPage } from './use-draft-page'
 
-/** The draft: a live board while it runs, and the season's picks after. */
+/** The draft: a coach's wish list before it opens, a live board while it runs, and the picks after. */
 export function DraftPage() {
   const vm = useDraftPage()
   if (!vm.ready)
@@ -40,7 +40,7 @@ export function DraftPage() {
       actions={
         <div className='flex flex-wrap items-center gap-2'>
           <LiveBadge status={vm.live.status} label={vm.live.label} />
-          {vm.personal && (
+          {vm.personal?.optional && (
             <Button
               variant={vm.personal.open ? 'secondary' : 'outline'}
               onClick={vm.personal.toggle}
@@ -122,13 +122,16 @@ export function DraftPage() {
               canPick={false}
               onChoose={vm.confirm.choose}
               wishes={vm.personal?.ready ? vm.personal.wishes : undefined}
+              fill
             />
           )}
-          <DraftBoard
-            order={vm.order}
-            rows={vm.rows}
-            className='min-w-0 xl:min-h-72 xl:flex-1 xl:@2xl:max-h-full xl:@2xl:min-h-0 xl:@2xl:self-start'
-          />
+          {vm.board && (
+            <DraftBoard
+              order={vm.board.order}
+              rows={vm.board.rows}
+              className='min-w-0 xl:min-h-72 xl:flex-1 xl:@2xl:max-h-full xl:@2xl:min-h-0 xl:@2xl:self-start'
+            />
+          )}
         </div>
       </div>
       {drawers && <SheetDrawer {...drawers.props} />}
