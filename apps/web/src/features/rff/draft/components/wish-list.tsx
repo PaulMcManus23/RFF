@@ -165,8 +165,9 @@ function AvailableRow({
         transition,
       }}
       className={cn(
-        'bg-background py-1.5',
-        isDragging && 'relative z-10 rounded-md shadow-lg ring-1 ring-primary'
+        'py-1.5',
+        isDragging &&
+          'relative z-10 rounded-md bg-background shadow-lg ring-1 ring-primary'
       )}
     >
       <div className='flex items-center gap-2'>

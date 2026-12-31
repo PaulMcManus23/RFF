@@ -17,7 +17,7 @@ export const Draft: Story = {
   parameters: { path: '/draft' },
   render: () => <DraftPage />,
 }
-/** Before the draft opens the page is a coach's wish list and the players to fill it from. */
+/** Before the draft opens the page is the players beside a coach's wish list, or a tab each on a phone. */
 export const DraftBeforeItOpens: Story = {
   name: 'Before it opens',
   parameters: { path: '/draft', season: demoSetupSeason() },
@@ -105,10 +105,24 @@ export const DraftPersonal: Story = {
     await userEvent.click(screen.getByRole('tab', { name: 'Wish list' }))
   },
 }
-/** The same with a wish list under way. */
+/** The same with a wish list under way and the draft order set, so it says which picks they have. */
 export const DraftPersonalBeforeItOpens: Story = {
   name: 'Wish list before it opens',
-  parameters: { path: '/draft', season: demoSetupSeason(), jottings: wishesFor(demoSetupSeason(), [[3, 'First choice'], [12, '']]) },
+  parameters: { path: '/draft', season: { ...demoSetupSeason(), draftOrderSet: true }, jottings: wishesFor(demoSetupSeason(), [[3, 'First choice'], [12, '']]) },
+  render: () => <DraftPage />,
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByText('AFL players')
+    // Only a narrow screen has tabs.
+    const tab = canvas.queryByRole('tab', { name: /^Wish list/ })
+    if (tab) await userEvent.click(tab)
+  },
+}
+const setup = demoSetupSeason()
+const withoutAlex = { ...setup, coaches: setup.coaches.filter((c) => c.id !== 'alex') }
+/** Someone who isn't coaching has no wish list, so they see just the players. */
+export const DraftNotCoachingBeforeItOpens: Story = {
+  name: 'Before it opens, not coaching',
+  parameters: { path: '/draft', season: withoutAlex },
   render: () => <DraftPage />,
 }
 /** The wish list narrowed to forwards and midfielders who are smokies. */

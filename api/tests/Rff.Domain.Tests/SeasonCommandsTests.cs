@@ -104,6 +104,20 @@ public class SeasonCommandsTests
     }
 
     [Fact]
+    public void Knows_whether_the_draft_order_has_been_set()
+    {
+        Assert.Null(Setup.DraftOrderSet);
+
+        // Even when it's drawn as it already was.
+        var drawn = new SetDraftOrder([.. Setup.Coaches.Select(c => c.Id)]).Apply(Setup).Season;
+        Assert.True(drawn.DraftOrderSet);
+
+        // Taking a coach out closes the gap. Someone new goes last, which nobody chose.
+        Assert.True(new RemoveCoach("drew").Apply(drawn).Season.DraftOrderSet);
+        Assert.Null(new AddCoach("Indy").Apply(drawn).Season.DraftOrderSet);
+    }
+
+    [Fact]
     public void Describes_coach_updates()
     {
         var result = new UpdateCoach("drew", new CoachPatch(Paid: true)).Apply(season);

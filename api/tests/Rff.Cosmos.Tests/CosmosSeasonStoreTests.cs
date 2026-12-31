@@ -213,6 +213,22 @@ public class CosmosSeasonStoreTests(CosmosDatabase database) : IClassFixture<Cos
     }
 
     [Fact]
+    public async Task A_set_draft_order_is_stored_and_outlasts_other_saves()
+    {
+        CosmosDatabase.SkipWithoutEmulator();
+        var stored = await store.AddAsync(Fresh() with { Status = SeasonStatus.Setup }, Token);
+        Assert.Null((await store.GetAsync(stored.Season.Year, Token))!.Season.DraftOrderSet);
+
+        var order = stored.Season.Coaches.Select(c => c.Id).Reverse().ToList();
+        stored = await store.SaveAsync(stored, SeasonCommandRunner.Run(stored.Season, new SetDraftOrder(order), "Alex", At), Token);
+        stored = await store.SaveAsync(stored, SeasonCommandRunner.Run(stored.Season, new UpdateCoach(order[0], new CoachPatch(Paid: true)), "Alex", At), Token);
+
+        var read = (await store.GetAsync(stored.Season.Year, Token))!.Season;
+        SameSeason.Equal(stored.Season, read);
+        Assert.True(read.DraftOrderSet);
+    }
+
+    [Fact]
     public async Task A_rename_is_stored_in_the_coaches_honour_roll_and_records()
     {
         CosmosDatabase.SkipWithoutEmulator();

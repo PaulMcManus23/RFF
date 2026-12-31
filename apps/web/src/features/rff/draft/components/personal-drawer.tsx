@@ -3,6 +3,7 @@ import { PanelLeft, PanelRight, X } from 'lucide-react'
 import type { DrawerTab } from '@/stores/draft-drawer-store'
 import type { PoolPlayer } from '@/lib/rff/list-rules'
 import { cn } from '@/lib/utils'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -11,12 +12,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { LoadError } from '../../components/load-error'
 import type { Drawer } from '../use-drawers'
 import type { PersonalView } from '../use-personal-view'
 import { MyPlayers } from './my-players'
+import { PersonalBody } from './personal-body'
 import { WishList } from './wish-list'
 
 type Props = {
@@ -66,10 +66,12 @@ export function DockedDrawer({ drawer, ...props }: Props & { drawer: Drawer }) {
 
 /** Both tabs in one drawer that slides over the page. Narrow screens only. */
 export function SheetDrawer(props: Props) {
+  // Below Tailwind's xl, where the docked drawers are hidden.
+  const narrow = useMediaQuery('(width < 80rem)')
   const { sheet } = props.personal.drawers
   return (
     <Sheet
-      open={sheet.open}
+      open={narrow && sheet.open}
       onOpenChange={(open) => !open && sheet.close()}
     >
       <SheetContent
@@ -126,18 +128,8 @@ function DrawerTabs({
         </TabsList>
         {children}
       </div>
-      {personal.problem && (
-        <div className='p-4'>
-          <LoadError message={personal.problem} />
-        </div>
-      )}
-      {!personal.ready && !personal.problem && (
-        <div className='p-4' role='status' aria-label='Loading your wish list'>
-          <Skeleton className='h-40' />
-        </div>
-      )}
-      {personal.ready &&
-        tabs.map((t) => (
+      <PersonalBody personal={personal}>
+        {tabs.map((t) => (
           <TabsContent
             key={t.id}
             value={t.id}
@@ -146,14 +138,7 @@ function DrawerTabs({
             {panels[t.id]}
           </TabsContent>
         ))}
-      {personal.ready && (
-        <p
-          role='status'
-          className='border-t px-4 py-2 text-xs text-muted-foreground'
-        >
-          {personal.saved}
-        </p>
-      )}
+      </PersonalBody>
     </Tabs>
   )
 }

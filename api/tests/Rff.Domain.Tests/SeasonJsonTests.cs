@@ -69,6 +69,17 @@ public class SeasonJsonTests
     }
 
     [Fact]
+    public void A_set_draft_order_reads_as_the_web_app_writes_it_and_is_left_out_until_then()
+    {
+        var season = TestSeason.Build();
+        Assert.DoesNotContain("draftOrderSet", SeasonJson.Write(season), StringComparison.Ordinal);
+
+        var json = SeasonJson.Write(season with { DraftOrderSet = true });
+        Assert.Contains("\"draftOrderSet\":true", json, StringComparison.Ordinal);
+        Assert.True(SeasonJson.Read(json).DraftOrderSet);
+    }
+
+    [Fact]
     public void Score_edits_tell_a_cleared_score_from_a_missing_one()
     {
         var edits = System.Text.Json.JsonSerializer.Deserialize<ScoreEdit[]>(

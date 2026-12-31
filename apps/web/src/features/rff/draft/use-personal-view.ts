@@ -60,8 +60,8 @@ function byeRound({ round, name, clubs, off, short }: ReturnType<typeof byeCover
 /**
  * A coach's own planning during the draft: their wish list, and a note and the positions they could
  * fill for any player (the API keeps them for the coach alone, on all their devices). Before the draft
- * opens it's what the page is for, so it's always on. From then on it's off until they turn it on, so
- * sharing the draft page doesn't give it away. Null for someone who doesn't coach this season.
+ * opens the wish list is half the page, so it's always on. From then on it's in drawers, off until they
+ * turn it on, so sharing the draft page doesn't give it away. Null for someone who doesn't coach this season.
  */
 export function usePersonalView(
   season: Season | undefined,
@@ -70,7 +70,7 @@ export function usePersonalView(
   const [on, setOn] = useState(false)
   const planning = season?.status === 'setup'
   const open = planning || on
-  const drawers = useDrawers({ tucked: planning })
+  const drawers = useDrawers()
   const [filter, setFilter] = useState(NO_FILTER)
   const coaching = !!season?.coaches.some((c) => c.id === coachId)
   const jottings = useJottings(
@@ -92,6 +92,12 @@ export function usePersonalView(
   const tagged: Mine[] = mine.map((p) => ({ player: p.player, club: p.club, positions: couldFill(p) }))
   const wishes = wishAvailability(season, list)
   const available = wishes.filter((w) => !w.takenBy)
+  /** Nobody has any players before the draft opens, so there's nothing to say about who has whom. */
+  const summary = planning
+    ? wishes.length > 1
+      ? `${wishes.length} players, best first. Drag them into order.`
+      : '1 player.'
+    : `${available.length} of ${wishes.length} still available.`
   const shown = (w: Wish) => matchesFilter(w, filter)
   /** A coach's note on a player, and the positions they could fill. The same in both tabs. */
   const jotting = (p: PoolPlayer) => {
@@ -157,11 +163,13 @@ export function usePersonalView(
     ...wishJotting(w),
     detail: [
       w.club,
-      w.takenBy === null
-        ? 'Available'
-        : w.takenBy === coachId
-          ? 'On your list'
-          : `Taken by ${coachName(season, w.takenBy)}`,
+      planning
+        ? null
+        : w.takenBy === null
+          ? 'Available'
+          : w.takenBy === coachId
+            ? 'On your list'
+            : `Taken by ${coachName(season, w.takenBy)}`,
     ]
       .filter(Boolean)
       .join(' · '),
@@ -181,6 +189,8 @@ export function usePersonalView(
     /** Why there isn't. */
     problem: jottings.error?.message ?? null,
     saved: saveLabels[jottings.state],
+    /** The wish list's tab, with how many are on it: starring someone in the other tab shows here. */
+    wishesLabel: wishes.length ? `Wish list (${wishes.length})` : 'Wish list',
     /** Closing them leaves the stars and planned positions showing. */
     drawers,
 
@@ -213,9 +223,7 @@ export function usePersonalView(
     },
 
     wishes: {
-      summary: wishes.length
-        ? `${available.length} of ${wishes.length} still available.`
-        : 'Star players in the list to add them.',
+      summary: wishes.length ? summary : 'Star players to add them here.',
       isWished: (p: PoolPlayer) => isWished(list, p),
       toggle: (p: PoolPlayer) => update((l) => toggleWish(l, p)),
       filters: wishes.length

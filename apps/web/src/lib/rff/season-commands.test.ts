@@ -74,6 +74,16 @@ describe('season commands', () => {
     expect(() => setDraftOrder(setup, order.slice(1))).toThrow(/every coach/)
   })
 
+  it('knows whether the draft order has been set', () => {
+    expect(setup.draftOrderSet).toBeUndefined()
+    // Even when it's drawn as it already was.
+    const { season } = setDraftOrder(setup, setup.coaches.map((c) => c.id))
+    expect(season.draftOrderSet).toBe(true)
+    // Taking a coach out closes the gap. Someone new goes last, which nobody chose.
+    expect(removeCoach(season, 'gus').season.draftOrderSet).toBe(true)
+    expect(addCoach(season, { name: 'Indy' }, []).season.draftOrderSet).toBeUndefined()
+  })
+
   it('describes coach updates', () => {
     expect(updateCoach(demoSeason, 'gus', { paid: true }).detail).toBe('Gus marked paid')
   })

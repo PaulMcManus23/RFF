@@ -16,6 +16,7 @@ import { DraftBoard } from './components/draft-board'
 import { LiveBadge } from './components/live-badge'
 import { DockedDrawer, SheetDrawer } from './components/personal-drawer'
 import { PickPanel } from './components/pick-panel'
+import { Planning } from './components/planning'
 import { useDraftPage } from './use-draft-page'
 
 /** The draft: a coach's wish list before it opens, a live board while it runs, and the picks after. */
@@ -24,14 +25,15 @@ export function DraftPage() {
   if (!vm.ready)
     return <PageShell title='Draft' loading={vm.isLoading} error={vm.error} />
 
-  const drawers = vm.personal?.open && {
-    ...vm.personal.drawers,
-    props: {
-      personal: vm.personal,
-      canPick: vm.canPickWish,
-      onChoose: vm.confirm.choose,
-    },
-  }
+  const drawers = vm.personal?.optional &&
+    vm.personal.open && {
+      ...vm.personal.drawers,
+      props: {
+        personal: vm.personal,
+        canPick: vm.canPickWish,
+        onChoose: vm.confirm.choose,
+      },
+    }
   return (
     <PageShell
       fit
@@ -49,9 +51,9 @@ export function DraftPage() {
               <UserRound /> Personal view
             </Button>
           )}
-          {vm.personal?.open && vm.personal.drawers.hidden && (
-            <Button variant='outline' onClick={vm.personal.drawers.show}>
-              <PanelsTopLeft /> {vm.personal.drawers.hidden}
+          {drawers && drawers.hidden && (
+            <Button variant='outline' onClick={drawers.show}>
+              <PanelsTopLeft /> {drawers.hidden}
             </Button>
           )}
           <Button
@@ -97,43 +99,40 @@ export function DraftPage() {
         )
       }
     >
+      {vm.planning && (
+        <Planning
+          season={vm.season}
+          players={vm.planning.players}
+          personal={vm.personal}
+          onChoose={vm.confirm.choose}
+        />
+      )}
       {/* The search goes beside the board where there's room, or above it between two drawers. */}
-      <div className='@container xl:min-h-0 xl:flex-1 xl:overflow-y-auto'>
-        <div className='flex flex-col gap-4 xl:h-full xl:@2xl:flex-row'>
-          {vm.clock && (
-            <PickPanel
-              season={vm.season}
-              heading={vm.clock.heading}
-              note={vm.clock.note}
-              canPick={vm.clock.canPick}
-              onChoose={vm.confirm.choose}
-              wishes={
-                vm.personal?.open && vm.personal.ready
-                  ? vm.personal.wishes
-                  : undefined
-              }
-            />
-          )}
-          {vm.browse && (
-            <PickPanel
-              season={vm.season}
-              heading={vm.browse.heading}
-              note={vm.browse.note}
-              canPick={false}
-              onChoose={vm.confirm.choose}
-              wishes={vm.personal?.ready ? vm.personal.wishes : undefined}
-              fill
-            />
-          )}
-          {vm.board && (
+      {vm.board && (
+        <div className='@container xl:min-h-0 xl:flex-1 xl:overflow-y-auto'>
+          <div className='flex flex-col gap-4 xl:h-full xl:@2xl:flex-row'>
+            {vm.clock && (
+              <PickPanel
+                season={vm.season}
+                heading={vm.clock.heading}
+                note={vm.clock.note}
+                canPick={vm.clock.canPick}
+                onChoose={vm.confirm.choose}
+                wishes={
+                  vm.personal?.open && vm.personal.ready
+                    ? vm.personal.wishes
+                    : undefined
+                }
+              />
+            )}
             <DraftBoard
               order={vm.board.order}
               rows={vm.board.rows}
               className='min-w-0 xl:min-h-72 xl:flex-1 xl:@2xl:max-h-full xl:@2xl:min-h-0 xl:@2xl:self-start'
             />
-          )}
+          </div>
         </div>
-      </div>
+      )}
       {drawers && <SheetDrawer {...drawers.props} />}
 
       <ConfirmDialog

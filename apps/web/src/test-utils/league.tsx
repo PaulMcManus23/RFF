@@ -1,8 +1,8 @@
-// Test harness for view-model hooks: a fresh query cache and an in-memory demo gateway.
+// Test harness for view-model hooks, and views bound to one: a fresh query cache and an in-memory demo gateway.
 import { createContext, useContext } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
-import { renderHook } from 'vitest-browser-react'
+import { render, renderHook } from 'vitest-browser-react'
 import { ChosenSeasonProvider } from '@/lib/league/chosen-season'
 import { LeagueGatewayProvider } from '@/lib/league/gateway-context'
 import type { LeagueGateway } from '@/lib/league/gateway'
@@ -39,7 +39,7 @@ async function onePageRouter(address: string) {
   return router
 }
 
-export async function renderWithLeague<T>(hook: () => T, opts: Options = {}) {
+async function leagueFor(opts: Options) {
   const gateway = opts.gateway ?? createDemoGateway(opts.season, { years: opts.years })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   const router = await onePageRouter(opts.address ?? '/')
@@ -55,6 +55,16 @@ export async function renderWithLeague<T>(hook: () => T, opts: Options = {}) {
       </LeagueGatewayProvider>
     </QueryClientProvider>
   )
-  const rendered = await renderHook(hook, { wrapper })
-  return { ...rendered, gateway, client, router }
+  return { wrapper, gateway, client, router }
+}
+
+export async function renderWithLeague<T>(hook: () => T, opts: Options = {}) {
+  const { wrapper, ...league } = await leagueFor(opts)
+  return { ...(await renderHook(hook, { wrapper })), ...league }
+}
+
+/** The same around a view, for what only shows once it's drawn. */
+export async function renderViewWithLeague(view: React.ReactNode, opts: Options = {}) {
+  const { wrapper, ...league } = await leagueFor(opts)
+  return { ...(await render(view, { wrapper })), ...league }
 }

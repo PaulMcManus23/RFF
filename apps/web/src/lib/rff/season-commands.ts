@@ -78,13 +78,19 @@ export type NewCoach = { name: string } | { personId: string }
 /**
  * Adds a coach to a season being set up: a former coach rejoins as the same person (history and
  * sign-in included), and someone new gets an id nobody in the league has had. `people` is everyone
- * who has coached in the league (the gateway supplies it).
+ * who has coached in the league (the gateway supplies it). They go last in the draft order, which
+ * then needs setting again.
  */
 export function addCoach(season: Season, input: NewCoach, people: LeaguePerson[]): CommandResult {
   requireSetup(season)
   const coach = 'personId' in input ? formerCoach(season, input.personId, people) : newCoach(season, input.name, people)
   return {
-    season: { ...season, coaches: [...season.coaches, coach], lists: { ...season.lists, [coach.id]: [] } },
+    season: {
+      ...season,
+      coaches: [...season.coaches, coach],
+      draftOrderSet: undefined,
+      lists: { ...season.lists, [coach.id]: [] },
+    },
     action: 'coaches',
     detail: `${coach.name} ${'personId' in input ? 'rejoins' : 'added to'} ${season.season}`,
   }
@@ -182,7 +188,11 @@ export function setDraftOrder(season: Season, order: string[], was?: string[]): 
   if (was && now !== was.join() && now !== order.join())
     throw new ChangedError('Someone else changed the draft order. Check it, then try again.')
   return {
-    season: { ...season, coaches: season.coaches.map((c) => ({ ...c, draftPosition: order.indexOf(c.id) + 1 })) },
+    season: {
+      ...season,
+      coaches: season.coaches.map((c) => ({ ...c, draftPosition: order.indexOf(c.id) + 1 })),
+      draftOrderSet: true,
+    },
     action: 'coaches',
     detail: `Draft order: ${order.map((id) => coachName(season, id)).join(', ')}`,
   }

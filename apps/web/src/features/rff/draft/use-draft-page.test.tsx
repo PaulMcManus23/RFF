@@ -1,8 +1,7 @@
 import { demoByePlanning, demoDraftSeason, demoSetupSeason } from '@/test-fixtures/demo-draft'
 import { createDemoGateway } from '@/test-fixtures/demo-season'
 import { renderWithLeague } from '@/test-utils/league'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { page } from 'vitest/browser'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { useAuthStore } from '@/stores/auth-store'
 import { useDraftDrawerStore } from '@/stores/draft-drawer-store'
 import { useFullScreenStore } from '@/stores/full-screen-store'
@@ -49,6 +48,23 @@ describe('useDraftPage', () => {
     })
     expect(vm.description).toBe("Pick 1 of 24, round 1. You're on the clock.")
     expect(vm.board!.rows[0].cells[0].onClock).toBe(true)
+  })
+
+  it('tells a coach which picks they have before the draft opens, once the order is set', async () => {
+    signIn('casey', false)
+    const { result, act, gateway, client } = await render(demoSetupSeason())
+    const description = () => ready(result.current).description
+    const snake = 'Snake order: 1 to 8, then 8 to 1. 20 rounds once the draft opens.'
+    expect(description()).toBe(`The draft order isn't set yet. ${snake}`)
+
+    const ids = ready(result.current).season.coaches.map((c) => c.id)
+    await gateway.setDraftOrder(2026, ids, ids)
+    await act(() => client.invalidateQueries({ queryKey: ['season'] }))
+    await expect.poll(description).toBe(`You have pick 3, then 14 and 19. ${snake}`)
+
+    // Someone who isn't coaching has none.
+    await act(() => signIn('nobody', true))
+    expect(description()).toBe(snake)
   })
 
   it('shows a coach who is waiting when their next pick comes', async () => {
@@ -188,9 +204,6 @@ describe('useDraftPage', () => {
       })
     })
 
-    // Vitest's own size.
-    afterEach(() => page.viewport(414, 896))
-
     /** The draft page with the personal view on and its list fetched. */
     async function renderPersonal(season?: Parameters<typeof render>[0]) {
       const r = await render(season)
@@ -227,11 +240,14 @@ describe('useDraftPage', () => {
       const vm = () => ready(result.current)
       expect(vm().board).toBeNull()
       expect(vm().personal).toMatchObject({ open: true, optional: false })
-      expect(vm().browse?.note).toBe('Star players for your wish list. Only you can see it.')
+      expect(vm().planning?.players.note).toBe('Star players for your wish list.')
       await expect.poll(() => vm().personal!.ready).toBe(true)
+      expect(vm().personal!.wishesLabel).toBe('Wish list')
       const [player] = availablePlayers(vm().season)
       await act(() => vm().personal!.wishes.toggle(player))
-      expect(vm().personal!.wishes.available.map((w) => w.player)).toEqual([player.player])
+      expect(vm().personal!.wishes.available).toMatchObject([{ player: player.player, detail: player.club }])
+      expect(vm().personal!.wishes.summary).toBe('1 player.')
+      expect(vm().personal!.wishesLabel).toBe('Wish list (1)')
       await expect.poll(() => gateway.getJottings(2026, 'alex'), { timeout: 3000 }).toHaveLength(1)
 
       await act(async () => {
@@ -240,7 +256,7 @@ describe('useDraftPage', () => {
 
       await expect.poll(() => vm().season.status).toBe('drafting')
       expect(vm().board).not.toBeNull()
-      expect(vm().browse).toBeNull()
+      expect(vm().planning).toBeNull()
       expect(vm().personal).toMatchObject({ open: false, optional: true })
     })
 
@@ -250,28 +266,8 @@ describe('useDraftPage', () => {
       expect(ready(result.current)).toMatchObject({
         board: null,
         personal: null,
-        browse: { note: "The draft hasn't opened yet." },
+        planning: { players: { note: "The draft hasn't opened yet." } },
       })
-    })
-
-    it('leaves the drawers closed on a narrow screen before the draft opens, until asked for', async () => {
-      await page.viewport(390, 844)
-      const { result, act } = await render(demoSetupSeason(3))
-      const drawers = () => ready(result.current).personal!.drawers
-      expect(drawers().sheet.open).toBe(false)
-      expect(drawers().hidden).toBe('Wish list and My players')
-      await act(() => drawers().show())
-      expect(drawers().sheet.open).toBe(true)
-      await act(() => drawers().sheet.close())
-      expect(drawers().sheet.open).toBe(false)
-    })
-
-    it('has the drawers open on a wide screen before the draft opens', async () => {
-      await page.viewport(1440, 900)
-      const { result } = await render(demoSetupSeason(3))
-      const { right, sheet, hidden } = ready(result.current).personal!.drawers
-      expect(right).toMatchObject({ active: 'wishes' })
-      expect([sheet.open, hidden]).toEqual([false, null])
     })
 
     it('closes the drawers without turning the personal view off', async () => {

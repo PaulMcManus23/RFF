@@ -64,6 +64,7 @@ public sealed class CosmosSeasonStore(Container league) : ISeasonStore
             Part<IReadOnlyList<AuditEntry>>(4))
         {
             AflByes = item.Resource.AflByes,
+            DraftOrderSet = item.Resource.DraftOrderSet,
         };
         return new StoredSeason(season, new Version(item.ETag, people.ETag).ToString());
     }

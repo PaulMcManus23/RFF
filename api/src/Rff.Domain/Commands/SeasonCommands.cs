@@ -112,6 +112,8 @@ public sealed record AddCoach(string? Name = null, string? PersonId = null) : IS
             season with
             {
                 Coaches = [.. season.Coaches, coach],
+                // They go last, which nobody chose: the order needs setting again.
+                DraftOrderSet = null,
                 Lists = new Dictionary<string, IReadOnlyList<ListEntry>>(season.Lists) { [coach.Id] = [] },
             },
             AuditAction.Coaches,
@@ -247,7 +249,11 @@ public sealed record SetDraftOrder(IReadOnlyList<string> Order, IReadOnlyList<st
 
         var order = Order.ToList();
         return new(
-            season with { Coaches = [.. season.Coaches.Select(c => c with { DraftPosition = order.IndexOf(c.Id) + 1 })] },
+            season with
+            {
+                Coaches = [.. season.Coaches.Select(c => c with { DraftPosition = order.IndexOf(c.Id) + 1 })],
+                DraftOrderSet = true,
+            },
             AuditAction.Coaches,
             $"Draft order: {string.Join(", ", Order.Select(season.CoachName))}");
     }

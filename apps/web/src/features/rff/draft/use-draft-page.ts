@@ -6,6 +6,7 @@ import { useSeasonRole } from '@/lib/league/season-scope'
 import {
   draftSlot,
   draftState,
+  overallPick,
   undoablePick,
   draftReset,
   type DraftPick,
@@ -15,6 +16,7 @@ import {
 import type { PoolPlayer } from '@/lib/rff/list-rules'
 import type { Season } from '@/lib/rff/types'
 import { useFullScreen } from '@/hooks/use-full-screen'
+import { listOf } from '../format'
 import { board, liveLabels } from './board'
 import { usePersonalView } from './use-personal-view'
 
@@ -33,6 +35,18 @@ function picksUntil(
       return { overall, wait: overall - from }
   }
   return null
+}
+
+/** How many of a coach's picks to name before the draft opens. */
+const FIRST_PICKS = 3
+
+/** Before the draft opens: which picks a coach has, once an admin has set the order. */
+function picksToCome(season: Season, coachId: string | null) {
+  if (!season.draftOrderSet) return "The draft order isn't set yet."
+  if (!coachId) return null
+  const rounds = Math.min(FIRST_PICKS, season.settings.draftRounds)
+  const [first, ...then] = Array.from({ length: rounds }, (_, i) => overallPick(season, coachId, i + 1))
+  return `You have pick ${first}${then.length ? `, then ${listOf(then.map(String))}` : ''}.`
 }
 
 /** Draft page: the board, whose pick it is, and (for the coach on the clock or an admin) making it. */
@@ -86,7 +100,12 @@ export function useDraftPage() {
 
   const description =
     planning
-      ? `Snake order: 1 to ${n}, then ${n} to 1. ${state.rounds} rounds once the draft opens.`
+      ? [
+          picksToCome(season, myId),
+          `Snake order: 1 to ${n}, then ${n} to 1. ${state.rounds} rounds once the draft opens.`,
+        ]
+          .filter(Boolean)
+          .join(' ')
       : next
         ? `Pick ${next.overall} of ${state.total}, round ${next.round}. ${mine ? "You're on the clock." : `${onClockName} is on the clock.`}`
         : `Snake order: 1 to ${n}, then ${n} to 1. ${state.picks.length} picks.`
@@ -153,13 +172,15 @@ export function useDraftPage() {
     /** Whether the wish list can draft straight away: only for the coach's own pick. */
     canPickWish: mine,
 
-    /** Before the draft opens, the pool to build a wish list from. */
-    browse: planning
+    /** Before the draft opens, in place of the board: the pool to build a wish list from. */
+    planning: planning
       ? {
-          heading: 'AFL players',
-          note: personal
-            ? 'Star players for your wish list. Only you can see it.'
-            : "The draft hasn't opened yet.",
+          players: {
+            heading: 'AFL players',
+            note: personal
+              ? 'Star players for your wish list.'
+              : "The draft hasn't opened yet.",
+          },
         }
       : null,
 

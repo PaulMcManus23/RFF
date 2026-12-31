@@ -43,6 +43,9 @@ internal sealed record SeasonItem(
     /// <summary>AFL clubs with a bye, by AFL round. Null until they're fetched, and in seasons saved before there were any.</summary>
     public IReadOnlyDictionary<int, IReadOnlyList<string>>? AflByes { get; init; }
 
+    /// <summary>True once the draft order is set. Null until then, and in seasons saved before this was kept.</summary>
+    public bool? DraftOrderSet { get; init; }
+
     public static string IdOf(int year) => Cosmos.Pk.Id(Kind, year);
 
     public static SeasonItem Of(Season season, DateTimeOffset at) => new(
@@ -59,6 +62,7 @@ internal sealed record SeasonItem(
         at)
     {
         AflByes = season.AflByes,
+        DraftOrderSet = season.DraftOrderSet,
     };
 }
 

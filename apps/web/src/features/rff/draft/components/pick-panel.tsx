@@ -33,7 +33,7 @@ type Props = {
   onChoose: (p: PoolPlayer) => void
   /** The coach's wish list, while their personal view is on. */
   wishes?: Pick<PersonalView['wishes'], 'isWished' | 'toggle'>
-  /** Take the whole page, when there's no board beside it. */
+  /** Fill the space it's in, when there's no board beside it. */
   fill?: boolean
 }
 
@@ -50,10 +50,10 @@ export function PickPanel({
   return (
     <Card
       className={cn(
-        'gap-3 xl:min-h-96 xl:@2xl:min-h-0',
+        'gap-3',
         fill
-          ? 'xl:h-full xl:@2xl:flex-1'
-          : 'xl:h-1/2 xl:shrink-0 xl:@2xl:h-auto xl:@2xl:w-80'
+          ? 'xl:min-h-0 xl:flex-1'
+          : 'xl:h-1/2 xl:min-h-96 xl:shrink-0 xl:@2xl:h-auto xl:@2xl:min-h-0 xl:@2xl:w-80'
       )}
     >
       <CardHeader>

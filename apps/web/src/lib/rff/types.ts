@@ -150,6 +150,8 @@ export type Season = {
   lockedRounds: number[]
   settings: SeasonSettings
   coaches: Coach[]
+  /** An admin has set or drawn the draft order. Until then coaches' positions are only the order they were added in. */
+  draftOrderSet?: boolean
   rounds: Round[]
   lists: Record<string, ListEntry[]>
   /** This season's AFL club lists: the pool coaches draft and pick from. */

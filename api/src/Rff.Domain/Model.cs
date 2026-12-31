@@ -190,6 +190,12 @@ public sealed record Season(
     /// <summary>AFL clubs with a bye, by AFL round. Null until they're fetched from the AFL.</summary>
     public IReadOnlyDictionary<int, IReadOnlyList<string>>? AflByes { get; init; }
 
+    /// <summary>
+    /// True once an admin has set or drawn the draft order. Null until then: coaches' positions are
+    /// only the order they were added in.
+    /// </summary>
+    public bool? DraftOrderSet { get; init; }
+
     [JsonIgnore]
     public SeasonHead Head => new(Year, Status, Coaches);
 
