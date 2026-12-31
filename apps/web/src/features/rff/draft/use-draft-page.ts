@@ -207,6 +207,9 @@ export function useDraftPage() {
         }
       : null,
 
+    /** There's nothing to watch until the draft opens. */
+    canSpectate: !planning,
+
     canOpen: isAdmin && planning,
     openDraft: () =>
       run(

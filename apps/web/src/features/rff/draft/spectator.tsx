@@ -76,7 +76,9 @@ export function SpectatorPage() {
           <LiveBadge status={vm.live.status} label={vm.live.label} />
         </div>
       </header>
-      <DraftBoard order={vm.order} rows={vm.rows} follow />
+      {vm.board && (
+        <DraftBoard order={vm.board.order} rows={vm.board.rows} follow />
+      )}
     </main>
   )
 }

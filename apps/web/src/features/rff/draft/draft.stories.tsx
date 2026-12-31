@@ -194,3 +194,9 @@ export const DraftSpectator: Story = {
   beforeEach: () => useLiveStore.setState({ status: 'live' }),
   render: () => <SpectatorPage />,
 }
+/** Someone who opens its address too early. The board comes in when the draft opens. */
+export const DraftSpectatorBeforeItOpens: Story = {
+  ...DraftSpectator,
+  name: 'Spectator view before it opens',
+  parameters: { ...DraftSpectator.parameters, season: demoSetupSeason() },
+}

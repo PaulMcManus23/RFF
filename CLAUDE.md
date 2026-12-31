@@ -19,7 +19,7 @@ The repo is public. Never commit league data: coach names, emails, scores, money
 - **Domain** (`src/lib/rff/`): pure functions with no React and no I/O.
   - The draft (`draft.ts`, C# `Draft/DraftRules.cs`) is derived from the lists: a coach's pick "3" is their round 3 pick.
     An admin can undo the last pick, or reset the draft (`resetDraft`): every list and named team cleared, back to setup, refused once a round has a score. It also closes an open draft with no picks (all undone).
-  - The draft's spectator view (`/draft/spectate`) is for sharing in a meeting: its hook reads nothing about the signed-in person. `staticData.fullScreen` on a route drops the sidebar and header.
+  - The draft's spectator view (`/draft/spectate`) is for sharing in a meeting: its hook reads nothing about the signed-in person. The draft page links to it once the draft opens; before that it only says the draft hasn't opened. `staticData.fullScreen` on a route drops the sidebar and header.
   - The draft's personal view is private to a coach and starts off on every visit. Never put any of it in the season, the activity log or the spectator view.
     Before the draft opens (setup) there's no board, no drawers and no My players: `Planning` puts the players to star on the left and the wish list on the right, or a tab each below `lg`. It can't be turned off then. Opening the draft turns it off, so the board can be shared. Someone who isn't coaching sees just the players.
     It tells a coach which picks they have once the order is set (`draftOrderSet`, set by `setDraftOrder`). Every coach has a `draftPosition` from the start, so don't show one as theirs before that. Adding a coach unsets it.

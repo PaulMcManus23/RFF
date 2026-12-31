@@ -20,7 +20,7 @@ describe('useSpectatorPage', () => {
     expect(vm.clock?.detail).toBe('Pick 2 of 24, round 1')
     expect(vm.comingUp.map((c) => c.overall)).toEqual([3, 4, 5])
     expect(vm.lastPick?.label).toBe('Pick 1, Alex')
-    expect(vm.rows[0].cells[1].onClock).toBe(true)
+    expect(vm.board?.rows[0].cells[1].onClock).toBe(true)
   })
 
   it('names nobody past the last pick', async () => {
@@ -30,9 +30,12 @@ describe('useSpectatorPage', () => {
   })
 
   it('says when the draft is still to open, or done', async () => {
-    expect((await render(demoSetupSeason(3))).message).toMatch(/hasn't opened/)
+    const before = await render(demoSetupSeason(3))
+    expect(before.message).toMatch(/hasn't opened/)
+    expect(before.board).toBeNull()
     const done = await render(demoDraftSeason(24, 3))
     expect(done.clock).toBeNull()
     expect(done.message).toBe('The draft is complete')
+    expect(done.board).not.toBeNull()
   })
 })

@@ -240,6 +240,7 @@ describe('useDraftPage', () => {
       const vm = () => ready(result.current)
       expect(vm().board).toBeNull()
       expect(vm().personal).toMatchObject({ open: true, optional: false })
+      expect(vm().canSpectate).toBe(false)
       expect(vm().planning?.players.note).toBe('Star players for your wish list.')
       await expect.poll(() => vm().personal!.ready).toBe(true)
       expect(vm().personal!.wishesLabel).toBe('Wish list')
@@ -258,6 +259,7 @@ describe('useDraftPage', () => {
       expect(vm().board).not.toBeNull()
       expect(vm().planning).toBeNull()
       expect(vm().personal).toMatchObject({ open: false, optional: true })
+      expect(vm().canSpectate).toBe(true)
     })
 
     it('shows someone who isn’t coaching only the players before the draft opens', async () => {

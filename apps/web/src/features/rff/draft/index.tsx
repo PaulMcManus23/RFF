@@ -64,11 +64,13 @@ export function DraftPage() {
             {vm.fullScreen.on ? <Minimize /> : <Maximize />}
             {vm.fullScreen.label}
           </Button>
-          <Button variant='outline' asChild>
-            <Link to='/draft/spectate' target='_blank'>
-              <MonitorPlay /> Spectator view
-            </Link>
-          </Button>
+          {vm.canSpectate && (
+            <Button variant='outline' asChild>
+              <Link to='/draft/spectate' target='_blank'>
+                <MonitorPlay /> Spectator view
+              </Link>
+            </Button>
+          )}
           {vm.undo && (
             <Button variant='outline' onClick={() => vm.undo?.setOpen(true)}>
               <Undo2 /> {vm.undo.label}

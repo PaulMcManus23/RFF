@@ -29,8 +29,11 @@ export function useSpectatorPage() {
     ready: true as const,
     title: `${season.season} draft`,
     live: { status, label: liveLabels[status] },
-    order,
-    rows: board(season, order, picks, next?.overall ?? null),
+    /** The picks, once the draft opens. A page opened before then shows the message, and gets the board when it does. */
+    board:
+      season.status === 'setup'
+        ? null
+        : { order, rows: board(season, order, picks, next?.overall ?? null) },
     clock: next
       ? {
           coach: coach(next.coachId),
