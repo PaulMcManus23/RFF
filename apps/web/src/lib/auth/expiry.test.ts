@@ -93,17 +93,25 @@ describe('an expired sign-in the provider can renew', () => {
   afterEach(() => vi.useRealTimers())
 
   it('is renewed once without asking, however many calls were turned away', () => {
-    signInExpired()
-    signInExpired()
+    expect(signInExpired()).toBe(true)
+    expect(signInExpired()).toBe(true)
     expect(renew).toHaveBeenCalledTimes(1)
     expect(askToSignIn).not.toHaveBeenCalled()
     expect(useAuthStore.getState().session).toEqual(session)
   })
 
+  it('is tried again, without asking, when the browser never left the page', () => {
+    signInExpired()
+    vi.setSystemTime(Date.now() + 31 * 1000)
+    expect(signInExpired()).toBe(true)
+    expect(renew).toHaveBeenCalledTimes(2)
+    expect(askToSignIn).not.toHaveBeenCalled()
+  })
+
   it('asks when renewing has just been tried, so it cannot loop', () => {
     signInExpired()
     loadPage()
-    signInExpired()
+    expect(signInExpired()).toBe(false)
     expect(renew).toHaveBeenCalledTimes(1)
     expect(askToSignIn).toHaveBeenCalledTimes(1)
     expect(useAuthStore.getState().session).toBeNull()
